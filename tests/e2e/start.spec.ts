@@ -30,7 +30,11 @@ test('from an empty app: first run, LPDN2 from its template, check in two chips,
   await barcode.press('Enter');
   await expect(page.getByLabel(/Above square/)).toBeFocused();
   await page.keyboard.type('152.5');
-  await expect(page.getByRole('radio', { name: 'OK' }).first()).toHaveAttribute('aria-checked', 'true');
+  // Checks start blank (never log a check nobody made); ALL OK sets every one in a tap.
+  const oks = page.getByRole('radio', { name: 'OK' });
+  await expect(oks.first()).toHaveAttribute('aria-checked', 'false');
+  await page.getByRole('button', { name: 'Set every check to OK' }).click();
+  for (const ok of await oks.all()) await expect(ok).toHaveAttribute('aria-checked', 'true');
   await button(page, 'SAVE · NEXT CHIP').click();
   await expect(page.getByRole('heading', { name: 'This session · 1' })).toBeVisible();
   const first = page.locator('.row').filter({ hasText: 'E2E-0001' });

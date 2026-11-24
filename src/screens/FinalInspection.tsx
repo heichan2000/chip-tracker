@@ -5,7 +5,7 @@ import { usePhotoCapture } from '../app/photo';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipId, FieldDef, FieldValue, FinalInspectionView } from '../data';
-import { Body, Caption, ChipGroup, Field, IconButton, Panel, renderField, RouteProgress, Row, SaveButton, Screen, Segmented, ToggleRow, useMotion, useToast, tokenMs, type Option } from '../ui';
+import { Body, Caption, Chip, ChipGroup, Field, IconButton, Panel, renderField, RouteProgress, Row, SaveButton, Screen, Segmented, ToggleRow, useMotion, useToast, tokenMs, type Option } from '../ui';
 import './finish.css';
 
 type Result = 'pass' | 'rework' | 'fail';
@@ -178,7 +178,11 @@ function Inspect({ view, onSaved }: { view: FinalInspectionView; onSaved: (messa
   return (
     <>
       {view.fields.length > 0 && (
-        <Panel title="Checks" delay={1}>
+        <Panel
+          title="Checks"
+          delay={1}
+          right={checks.length > 0 ? <Chip label="Set every check to OK" onClick={() => setVals((s) => ({ ...s, ...Object.fromEntries(checks.map((f) => [f.id, 'pass'])) }))}>ALL OK</Chip> : undefined}
+        >
           {checks.map((f) => field(f, 'row'))}
           {half.length > 0 && <div className="grid2 fi-half">{half.map((f) => field(f))}</div>}
           {full.map((f) => field(f))}

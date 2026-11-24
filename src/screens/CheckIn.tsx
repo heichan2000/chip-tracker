@@ -5,7 +5,7 @@ import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipId, ChipTypeId, CheckInResult, CheckInSessionRow, FieldDef, FieldDefId, FieldValue } from '../data';
-import { Badge, Body, Button, Caption, ChipGroup, Field, IconButton, Panel, PassFail, Photo, Row, SaveButton, Screen, Segmented, Track, formatUm, useToast, type PassFailValue } from '../ui';
+import { Badge, Body, Button, Caption, Chip, ChipGroup, Field, IconButton, Panel, PassFail, Photo, Row, SaveButton, Screen, Segmented, Track, formatUm, useToast, type PassFailValue } from '../ui';
 import { useScannerKeys } from './useScannerKeys';
 
 type Result = 'accept' | 'reject';
@@ -15,8 +15,11 @@ const RESULTS = [
 ] as const;
 const SAVED_MS = 1200;
 
-/** Check fields start at OK (handoff §7.2: Save resets the checks); everything else starts blank. */
-const freshValues = (fields: FieldDef[]): Record<string, FieldValue> => Object.fromEntries(fields.filter((f) => f.type === 'passfail').map((f) => [f.id, 'pass']));
+/**
+ * Every field starts blank, checks included (rule 8: never log a value nobody entered).
+ * ALL OK on the checks panel sets every check to OK in one tap for speed with gloves.
+ */
+const freshValues = (_fields: FieldDef[]): Record<string, FieldValue> => ({});
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -228,7 +231,11 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
         {showForm && (
           <>
             {checks.length > 0 && (
-              <Panel title={`${code.trim() || 'Chip'} · checks`} delay={1}>
+              <Panel
+                title={`${code.trim() || 'Chip'} · checks`}
+                delay={1}
+                right={<Chip label="Set every check to OK" onClick={() => setValues((s) => ({ ...s, ...Object.fromEntries(checks.map((f) => [f.id, 'pass'])) }))}>ALL OK</Chip>}
+              >
                 {checks.map((f) => (
                   <div key={f.id} style={checkRow}>
                     <span>{f.label}</span>
