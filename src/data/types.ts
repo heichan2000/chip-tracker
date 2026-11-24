@@ -338,6 +338,8 @@ export interface CheckInInput {
 
 export interface CheckInResult {
   chipId: ChipId;
+  /** The Check-In visit record: attach Check-In photos to it (`addPhoto({ recordId, fieldDefId })`). */
+  stepRecordId: RecordId;
   row: CheckInSessionRow;
   next: ExpectedChipRef | null;
   progress: { done: number; total: number } | null;

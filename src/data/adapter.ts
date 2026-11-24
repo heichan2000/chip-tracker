@@ -190,7 +190,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const ev = await t.query("SELECT id FROM chip_events WHERE chip_id = ? AND type IN ('accept','reject') ORDER BY at DESC, rowid DESC LIMIT 1", [plan.chipId]);
       const row = await views.checkInSessionRow(db, setup, str(ev[0]!, 'id'));
       const p = await views.expectedProgress(db, input.chipTypeId);
-      return { chipId: plan.chipId, row, next: p.current, progress: p.progress };
+      return { chipId: plan.chipId, stepRecordId: plan.stepRecordId, row, next: p.current, progress: p.progress };
     },
 
     mountView: (chipTypeId) => views.mountView(db, chipTypeId),

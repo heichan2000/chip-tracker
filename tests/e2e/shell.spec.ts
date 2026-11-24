@@ -5,7 +5,7 @@ import { expectNoUppercaseMu, expectScreen, openApp } from './helpers';
 const tab = (page: import('@playwright/test').Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
 
 test('shell renders Home with hazard stripe, title bar, tab bar and scan FAB', async ({ page }) => {
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await expectScreen(page, 'Home');
   await expect(page.locator('.hz')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
@@ -20,7 +20,7 @@ test('shell renders Home with hazard stripe, title bar, tab bar and scan FAB', a
 });
 
 test('tab switching keeps each tab its own stack', async ({ page }) => {
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await page.getByRole('button', { name: 'Grind & Polish' }).click();
   await expectScreen(page, 'GrindPolish');
 
@@ -38,7 +38,7 @@ test('tab switching keeps each tab its own stack', async ({ page }) => {
 });
 
 test('push and back, from the title bar and from the system back', async ({ page }) => {
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await page.getByRole('button', { name: '+ CHECK-IN' }).click();
   await expectScreen(page, 'CheckIn');
   await expect(tab(page, 'HOME')).toHaveAttribute('aria-current', 'page');
@@ -60,7 +60,7 @@ test('push and back, from the title bar and from the system back', async ({ page
 });
 
 test('full-screen tasks hide the tab bar and FAB', async ({ page }) => {
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await page.getByRole('button', { name: 'Scan a chip barcode' }).click();
   await expectScreen(page, 'Scan');
   await expect(page.locator('.tabbar')).toHaveCount(0);
@@ -72,7 +72,7 @@ test('full-screen tasks hide the tab bar and FAB', async ({ page }) => {
 });
 
 test('no uppercased µ anywhere in the shell or the gallery', async ({ page }) => {
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await expectNoUppercaseMu(page);
   await page.goto('/?gallery=1');
   await expect(page.getByRole('heading', { name: 'Gallery' })).toBeVisible();
@@ -83,7 +83,7 @@ test('no uppercased µ anywhere in the shell or the gallery', async ({ page }) =
 });
 
 test('the helper catches an uppercased µm', async ({ page }) => {
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await page.evaluate(() => {
     const el = document.createElement('div');
     el.style.textTransform = 'uppercase';
@@ -95,7 +95,7 @@ test('the helper catches an uppercased µm', async ({ page }) => {
 
 test('reduced motion turns every animation off', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await expect(page.locator('.app')).toHaveClass(/\bnomotion\b/);
   await expect(page.locator('.sweep')).toBeHidden();
   const anim = await page.locator('.panel').first().evaluate((el) => getComputedStyle(el).animationName);
@@ -104,7 +104,7 @@ test('reduced motion turns every animation off', async ({ page }) => {
 
 test('the Motion setting turns animation off without the OS asking', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await expect(page.locator('.app')).not.toHaveClass(/\bnomotion\b/);
   await tab(page, 'SETUP').click();
   await page.getByRole('button', { name: /Settings/ }).click();
@@ -133,7 +133,7 @@ test('save button sweeps, then runs onDone once', async ({ page }) => {
 test('screenshots', async ({ page }) => {
   const dir = process.env.EVIDENCE_DIR;
   test.skip(!dir, 'set EVIDENCE_DIR to write screenshots');
-  await openApp(page);
+  await openApp(page, '?demo=1');
   await expectScreen(page, 'Home');
   await page.screenshot({ path: join(dir!, 'shell-home.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Scan a chip barcode' }).click();
