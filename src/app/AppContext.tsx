@@ -1,29 +1,29 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { DataAdapter, Settings } from '../data';
 import type { Native } from '../platform/native';
 
-/** Display settings the shell reads. The integration step persists these through the adapter. */
-export interface Settings {
-  /** App Motion setting. Off = no animation anywhere (also off when the OS asks for reduced motion). */
-  motion: boolean;
-  /** 12ms vibration on save and scan. */
-  vibrate: boolean;
-}
-export const DEFAULT_SETTINGS: Settings = { motion: true, vibrate: true };
+export type { Settings };
+export const DEFAULT_SETTINGS: Settings = {
+  motion: true,
+  vibrate: true,
+  checkOutNowDefault: false,
+  snapshotOnClose: true,
+  cameraFallback: true,
+};
 
 export interface AppServices {
-  /** The DataAdapter. Typed at the integration step. */
-  adapter: unknown;
-  /** Phone services (camera scan, photos, snapshots, vibrate). null until wired. */
-  native: Native | null;
+  adapter: DataAdapter;
+  /** Phone services (camera scan, photos, snapshots, vibrate). */
+  native: Native;
   settings: Settings;
   setSettings: (patch: Partial<Settings>) => void;
 }
 
 const AppContext = createContext<AppServices | null>(null);
 
-export function AppProvider({ adapter = null, native = null, initialSettings = DEFAULT_SETTINGS, onSettingsChange, children }: {
-  adapter?: unknown;
-  native?: Native | null;
+export function AppProvider({ adapter, native, initialSettings = DEFAULT_SETTINGS, onSettingsChange, children }: {
+  adapter: DataAdapter;
+  native: Native;
   initialSettings?: Settings;
   onSettingsChange?: (next: Settings) => void;
   children: ReactNode;

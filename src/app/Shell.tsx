@@ -64,7 +64,7 @@ export function Shell() {
   const { settings, native } = useApp();
   const motion = useMotionSetting();
   const haptic = useCallback(() => {
-    if (settings.vibrate) native?.vibrate(12);
+    if (settings.vibrate) native.vibrate(12);
   }, [settings.vibrate, native]);
 
   const top = topEntry(nav.state);

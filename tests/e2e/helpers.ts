@@ -27,3 +27,12 @@ export async function expectNoUppercaseMu(page: Page): Promise<void> {
 export async function expectScreen(page: Page, id: string): Promise<void> {
   await expect(page.locator(`.scr[data-screen="${id}"]`)).toBeVisible();
 }
+
+/**
+ * Opens the app and waits for the first screen. Boot is async (sql.js wasm + migrations, and on a
+ * cold dev server Vite's first dependency pass), so the first screen gets a longer wait.
+ */
+export async function openApp(page: Page, query = ''): Promise<void> {
+  await page.goto(`/${query}`);
+  await expect(page.locator('.scr[data-screen]').first()).toBeVisible({ timeout: 30_000 });
+}

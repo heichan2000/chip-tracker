@@ -1,0 +1,9 @@
+ts	phase	decision	why	evidence	result
+2026-11-24T05:49:30Z	scope	asked Jin every open question before coding; scope = work loop + Chips + Scan + Settings backup/Excel, LPDN2 first	Jin going to bed, wanted all questions up front	memory v1-prototype-overnight-decisions.md	answered
+2026-11-24T05:49:31Z	repo	created private repo heichan2000/chip-tracker, main = docs, work on feat/v1-prototype	Jin chose private repo + PR	commit be99f84	pushed
+2026-11-24T05:49:31Z	toolchain	upgraded Node 20.15 to 26.13.1 LTS and npm to 11.20 at Jin's request	Vite 8, Vitest 5, Style Dictionary 5 need Node 22+	node --version	done
+2026-11-24T05:49:32Z	architecture	one TS domain layer over a SqlTransport; Rust runs each action's statements in one rusqlite transaction; sql.js in browser/tests	one schema and one implementation of every workflow rule; browser build runs the same SQL as the phone	src/data/transport.ts, src/platform/native.ts	contracts committed f878992
+2026-11-24T05:49:32Z	toolchain	pinned TypeScript 6.0.3 instead of 7	TS 7 is the new native compiler; avoid tooling surprises tonight	package.json	tsc -b green
+2026-11-24T05:51:47Z	phase2	fanned out 3 workers in worktrees: native (opus high), data (opus xhigh, hardest), ui-shell (opus high)	disjoint dirs, contracts fixed first so they can run in parallel	branches wip/native wip/data wip/ui-shell	running
+2026-11-24T06:13:18Z	ui-shell	merged ui-shell (tokens, fonts, HUD components, nav reducer, screen registry, gallery, Playwright)	reviewed diff: no hex, no radius, no network; shell screenshot matches 01-home frame, only data counts missing	789e354; chip-tracker-evidence/ui-shell/shell-home.png	typecheck + 23 unit tests green
+2026-11-24T08:01:17Z	phase2	resumed native and data workers after the 5-hour usage limit stopped both mid-task	their worktrees keep the work; resuming avoids redoing it	wip/native, wip/data	running

@@ -1,11 +1,12 @@
+import type { DataAdapter, Settings } from '../data';
+import type { Native } from '../platform/native';
 import { AppProvider } from './AppContext';
 import { NavProvider } from './nav';
 import { Shell } from './Shell';
 
-/** Root. The integration step passes the real adapter, native services and saved settings here. */
-export function App() {
+export function App({ adapter, native, settings }: { adapter: DataAdapter; native: Native; settings: Settings }) {
   return (
-    <AppProvider>
+    <AppProvider adapter={adapter} native={native} initialSettings={settings} onSettingsChange={(next) => void adapter.updateSettings(next)}>
       <NavProvider>
         <Shell />
       </NavProvider>
