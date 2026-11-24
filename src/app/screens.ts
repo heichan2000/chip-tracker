@@ -26,7 +26,8 @@ export type TabId = 'home' | 'chips' | 'analyze' | 'setup';
  */
 export interface ScreenParams {
   Home: undefined;
-  CheckIn: undefined;
+  /** `code`: a scanned chip ID that isn't in the app yet (Scan → "Check in this chip"). */
+  CheckIn: { code?: string } | undefined;
   Mount: { chipId?: string } | undefined;
   GrindPolish: undefined;
   FixtureRun: { runId: string; slot?: number };

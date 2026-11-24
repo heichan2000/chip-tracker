@@ -1,0 +1,72 @@
+/* Screen extras for Chips, Chip detail, Scan and Settings (handoff §5 "screen-level extras").
+   Tokens only. */
+
+/* Pinned filter bar above a scrolling list (Chips). */
+.filt { flex-shrink: 0; display: flex; flex-direction: column; gap: var(--space-2h); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); background: var(--surface-0); }
+.filt .q { display: flex; gap: var(--space-2); }
+.hscroll { display: flex; gap: var(--space-1h); overflow-x: auto; padding-right: var(--space-7); -webkit-mask-image: linear-gradient(90deg, black 85%, transparent); mask-image: linear-gradient(90deg, black 85%, transparent); }
+.hscroll > * { flex-shrink: 0; }
+.up { text-transform: uppercase; }
+.amb { color: var(--amber); }
+.ok { color: var(--cyan); }
+.ng { color: var(--fail); }
+.list { padding: var(--space-2) var(--space-3); }
+.list .ph { margin: var(--space-1) 0; }
+.sr-only { position: absolute; left: -9999px; }
+
+/* History timeline (Chip detail). */
+.tlr { position: relative; padding-left: var(--space-5); }
+.tlr::before { content: ''; position: absolute; left: var(--space-1h); top: var(--space-1h); bottom: var(--space-1h); width: 1px; background: var(--line-strong); }
+.ev { position: relative; padding-bottom: var(--space-3); }
+.ev:last-child { padding-bottom: 0; }
+.ev::before { content: ''; position: absolute; left: calc(-1 * var(--space-5) + 2px); top: var(--space-1h); width: var(--space-2); height: var(--space-2); background: var(--cyan); transform: rotate(45deg); }
+.ev.fail::before { background: var(--fail); }
+.ev.rework::before { background: var(--amber); }
+.ev.now::before { background: none; border: 1px solid var(--amber); }
+.ev .w1 { font: var(--font-sub); letter-spacing: var(--tracking-sub); color: var(--ink-muted); }
+.ev.now .w1 { color: var(--amber); }
+.ev .w2 { font: var(--font-body); }
+.ev .w3 { font: var(--font-sub); color: var(--ink-muted); }
+.ev .xp { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--touch-min); padding: 0; border: none; background: none; color: var(--ink); font: var(--font-body); text-align: left; cursor: pointer; }
+.ev .xp .arr { color: var(--amber); }
+.passes { margin-top: var(--space-2); background: var(--surface-1); border: 1px solid var(--line); padding: var(--space-1h) var(--space-2h); }
+.passes .kv:last-child { border-bottom: none; }
+.passes .hd { font: var(--font-sub); color: var(--ink-muted); }
+
+/* Route bar with the setup's step names. */
+.route-wrap { margin-top: var(--space-3); }
+.route-wrap .route-labels { gap: var(--space-hair); letter-spacing: .04em; }
+.route-wrap .route-labels span { flex: 1; min-width: 0; text-align: center; }
+.route-wrap .route-labels span:first-child { text-align: left; }
+.route-wrap .route-labels span:last-child { text-align: right; }
+
+/* Photo thumbnails. */
+.thumbs .photo { height: calc(var(--slot-h) + var(--space-3h)); }
+
+/* Scan. */
+.vf { position: relative; aspect-ratio: 6 / 5; width: 100%; border: 1px solid var(--line); background: repeating-linear-gradient(45deg, var(--surface-1) 0 var(--space-2h), var(--surface-0) var(--space-2h) var(--space-5)); color: var(--ink-2); cursor: pointer; padding: 0; font: var(--font-label); letter-spacing: .1em; }
+.vf .fr { position: absolute; left: 50%; top: 45%; width: 66%; aspect-ratio: 2 / 1; transform: translate(-50%, -50%); }
+.vf .fr i { position: absolute; width: var(--space-5); height: var(--space-5); border: 0 solid var(--amber); }
+.vf .fr i:nth-child(1) { left: 0; top: 0; border-top-width: 3px; border-left-width: 3px; }
+.vf .fr i:nth-child(2) { right: 0; top: 0; border-top-width: 3px; border-right-width: 3px; }
+.vf .fr i:nth-child(3) { left: 0; bottom: 0; border-bottom-width: 3px; border-left-width: 3px; }
+.vf .fr i:nth-child(4) { right: 0; bottom: 0; border-bottom-width: 3px; border-right-width: 3px; }
+.vf .sl { position: absolute; left: var(--space-2); right: var(--space-2); height: 2px; background: var(--amber); box-shadow: var(--shadow-glow-amber); animation: scanl calc(2 * var(--dur-bar)) ease-in-out infinite alternate; }
+@keyframes scanl { from { top: 10%; } to { top: 88%; } }
+.vf .msg { position: absolute; left: 0; right: 0; bottom: var(--space-3); text-align: center; text-transform: uppercase; }
+.vf:disabled { cursor: default; }
+.usb { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3); aspect-ratio: 6 / 5; border: 1px dashed var(--line-strong); text-align: center; padding: var(--space-5); box-sizing: border-box; }
+.usb b { font: var(--font-screen-title); letter-spacing: var(--tracking-dialog-title); color: var(--cyan); }
+.usb .cap { color: var(--ink-2); }
+.find { display: flex; gap: var(--space-2); }
+.find .btn { height: var(--input-h); flex-shrink: 0; }
+.result .now { font: var(--font-caption); color: var(--ink); margin-bottom: var(--space-3); }
+.result .grid2 .btn { height: var(--input-h); }
+
+/* Settings. */
+.st-msg { font: var(--font-sub); letter-spacing: var(--tracking-sub); color: var(--ink-muted); margin-top: var(--space-1h); }
+.st-msg.ok { color: var(--cyan); }
+.stack { display: flex; flex-direction: column; gap: var(--space-2); }
+.mt { margin-top: var(--space-3); }
+.center { text-align: center; }
+.wfull { width: 100%; }
