@@ -36,7 +36,6 @@
 
 /* Readings rows on Pass view */
 .rv { font: var(--font-value); color: var(--amber); font-variant-numeric: tabular-nums; }
-.row.cur { background: var(--amber-tint); box-shadow: inset 3px 0 0 var(--amber); }
 .cy { color: var(--cyan); }
 .am { color: var(--amber); }
 .mutedtx { color: var(--ink-muted); }
