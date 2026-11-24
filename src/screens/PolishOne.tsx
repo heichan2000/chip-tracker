@@ -55,7 +55,7 @@ export function PolishOne({ params }: ScreenProps<'PolishOne'>) {
       title={title}
       sub={sub}
       back
-      actions={cur ? <IconButton icon="camera" label="Take a photo" onClick={() => nav.push('Photo', { chipId: cur.chipId, tag: `slot ${cur.slot} · ${p.phase?.label ?? ''} polish` })} /> : undefined}
+      actions={cur ? <IconButton icon="camera" label="Take a photo" onClick={() => nav.push('Photo', { chipId: cur.chipId, tag: `slot ${cur.slot} · polish` })} /> : undefined}
     >
       <Body>
         {p.queue.length > 0 && (

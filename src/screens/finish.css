@@ -10,7 +10,7 @@
 .fi-save { margin-top: var(--space-3); }
 .fi-out .row { border-bottom: 1px solid var(--line-soft); }
 .fi-out:last-child .row { border-bottom: none; }
-.fi-tick { height: 40px; flex-shrink: 0; }
+.fi-tick { height: var(--touch-min); flex-shrink: 0; }
 .fi-out.leaving { animation: fiOut var(--dur-row) var(--ease-out) forwards; pointer-events: none; }
 @keyframes fiOut { to { opacity: 0; transform: translateX(var(--shift-push)); background: var(--cyan-tint); } }
 
