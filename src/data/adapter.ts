@@ -41,6 +41,8 @@ export interface AdapterOptions {
 /** Hooks for the sample seed and tests (not part of the screens' contract). */
 export interface AdapterInternals {
   transport: SqlTransport;
+  /** The clock commands stamp with. */
+  now(): () => Date;
   setNow(now: () => Date): void;
 }
 
@@ -416,6 +418,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
 
   internalsOf.set(adapter, {
     transport: t,
+    now: () => clock,
     setNow(now) {
       clock = now;
     },
