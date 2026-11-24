@@ -25,6 +25,7 @@ test('from an empty app: first run, LPDN2 from its template, check in two chips,
   await expect(page.getByText('LPDN2 · no expected list')).toBeVisible();
   const barcode = page.getByRole('textbox', { name: 'Chip barcode' });
   await expect(barcode).toBeFocused();
+  await expect(page.getByText('● USB SCANNER READY')).toBeVisible();
   await barcode.pressSequentially('E2E-0001');
   await barcode.press('Enter');
   await expect(page.getByLabel(/Above square/)).toBeFocused();

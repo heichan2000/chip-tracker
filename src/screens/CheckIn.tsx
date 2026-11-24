@@ -46,7 +46,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
   const [photos, setPhotos] = useState<Record<string, Uint8Array[]>>({});
   const [result, setResult] = useState<Result>('accept');
   const [reason, setReason] = useState<string | null>(null);
-  const [scanFocus, setScanFocus] = useState(false);
+  const [typing, setTyping] = useState(false); // another text field has focus: scanner keys go there
   const [newest, setNewest] = useState<ChipId | null>(null);
   const [justSaved, setJustSaved] = useState(false);
   const barcode = useRef<HTMLInputElement>(null);
@@ -201,11 +201,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
                   placeholder="Scan or type chip ID"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  onFocus={(e) => {
-                    setScanFocus(true);
-                    e.currentTarget.select();
-                  }}
-                  onBlur={() => setScanFocus(false)}
+                  onFocus={(e) => e.currentTarget.select()}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -216,7 +212,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
               )}
             </Field>
             <div style={statusLine}>
-              <span style={{ color: scanFocus ? 'var(--cyan)' : 'var(--ink-muted)' }}>{scanFocus ? '● USB SCANNER READY' : '○ TAP THE FIELD TO SCAN'}</span>
+              <span style={{ color: typing ? 'var(--ink-muted)' : 'var(--cyan)' }}>{typing ? '○ SCANNER PAUSED' : '● USB SCANNER READY'}</span>
               <button type="button" style={linkButton} onClick={() => void importList()}>
                 IMPORT EXPECTED LIST
               </button>
@@ -245,7 +241,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
             )}
             {numbers.length + photoFields.length + others.length > 0 && (
               <Panel title="Pre-measure" delay={2}>
-                <div ref={measure} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2h)' }}>
+                <div ref={measure} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2h)' }} onFocus={(e) => setTyping(e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement)} onBlur={() => setTyping(false)}>
                   {numbers.length > 0 && <div className="grid2">{numbers.map((f) => renderDataField(f, values[f.id] ?? null, setValue(f)))}</div>}
                   {photoFields.length + others.length > 0 && (
                     <div style={{ display: 'grid', gridTemplateColumns: photoFields.length ? 'calc(2 * var(--touch-min)) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 'var(--space-2h)' }}>

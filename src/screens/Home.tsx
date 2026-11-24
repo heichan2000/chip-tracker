@@ -49,17 +49,17 @@ export function Home(_props: ScreenProps<'Home'>) {
           <>
             <Panel title="Waiting for you" right="CHIPS PER STEP · TAP TO START">
               <div>
-              {h.steps.map((s) => (
-                <Row
-                  key={s.role}
-                  lead={<CountLead n={s.count} unit={plural(s.count, 'CHIP')} />}
-                  title={s.label}
-                  sub={STEP[s.role].sub(h)}
-                  zero={s.count === 0}
-                  label={`${s.label}: ${s.count} ${plural(s.count, 'chip')} ${STEP[s.role].waiting}`}
-                  onClick={() => nav.push(STEP[s.role].screen)}
-                />
-              ))}
+                {h.steps.map((s) => (
+                  <Row
+                    key={s.role}
+                    lead={<CountLead n={s.count} unit={plural(s.count, 'CHIP')} />}
+                    title={s.label}
+                    sub={STEP[s.role].sub(h)}
+                    zero={s.count === 0}
+                    label={`${s.label}: ${s.count} ${plural(s.count, 'chip')} ${STEP[s.role].waiting}`}
+                    onClick={() => nav.push(STEP[s.role].screen)}
+                  />
+                ))}
               </div>
               {h.failedForRework > 0 && (
                 <>
