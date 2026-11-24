@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { backDepth, initialNav, navReducer, topEntry, type NavAction, type NavState } from './navState';
+
+const run = (...actions: NavAction[]): NavState => actions.reduce(navReducer, initialNav());
+const top = (s: NavState) => topEntry(s).screen;
+const names = (s: NavState) => s.stacks[s.tab].map((e) => e.screen);
+
+describe('nav reducer', () => {
+  it('starts on Home with every tab at its root', () => {
+    const s = initialNav();
+    expect(s.tab).toBe('home');
+    expect(top(s)).toBe('Home');
+    expect(s.stacks.chips.map((e) => e.screen)).toEqual(['Chips']);
+    expect(backDepth(s)).toBe(0);
+  });
+
+  it('push adds a screen with params and slides from the right', () => {
+    const s = run({ type: 'push', entry: { screen: 'GrindPolish' } }, { type: 'push', entry: { screen: 'FixtureRun', params: { runId: 'r1' } } });
+    expect(names(s)).toEqual(['Home', 'GrindPolish', 'FixtureRun']);
+    expect(topEntry(s).params).toEqual({ runId: 'r1' });
+    expect(s.dir).toBe('push');
+  });
+
+  it('gives every entry a unique key, even for the same screen', () => {
+    const s = run({ type: 'push', entry: { screen: 'CheckIn' } }, { type: 'back' }, { type: 'push', entry: { screen: 'CheckIn' } });
+    const keys = Object.values(s.stacks).flat().map((e) => e.key);
+    expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('back pops and slides from the left', () => {
+    const s = run({ type: 'push', entry: { screen: 'CheckIn' } }, { type: 'back' });
+    expect(top(s)).toBe('Home');
+    expect(s.dir).toBe('back');
+  });
+
+  it('keeps a separate stack per tab', () => {
+    const s = run(
+      { type: 'push', entry: { screen: 'GrindPolish' } },
+      { type: 'switchTab', tab: 'chips' },
+      { type: 'push', entry: { screen: 'ChipDetail', params: { chipId: 'C-1' } } },
+      { type: 'switchTab', tab: 'home' },
+    );
+    expect(top(s)).toBe('GrindPolish');
+    expect(s.stacks.chips.map((e) => e.screen)).toEqual(['Chips', 'ChipDetail']);
+    expect(s.dir).toBe('fade');
+  });
+
+  it('tapping the current tab pops it to its root', () => {
+    const s = run({ type: 'push', entry: { screen: 'GrindPolish' } }, { type: 'push', entry: { screen: 'FixtureRun', params: { runId: 'r' } } }, { type: 'switchTab', tab: 'home' });
+    expect(names(s)).toEqual(['Home']);
+  });
+
+  it('back at the root of another tab returns to Home, then has nothing left', () => {
+    const s = run({ type: 'switchTab', tab: 'setup' }, { type: 'back' });
+    expect(s.tab).toBe('home');
+    expect(navReducer(s, { type: 'back' })).toBe(s);
+  });
+
+  it('replace swaps the top screen so Back skips it', () => {
+    const s = run({ type: 'push', entry: { screen: 'Scan' } }, { type: 'replace', entry: { screen: 'ChipDetail', params: { chipId: 'C-9' } } }, { type: 'back' });
+    expect(top(s)).toBe('Home');
+  });
+
+  it('reset after Start run: Back from the new run goes to Grind & Polish, not Mount', () => {
+    const s = run(
+      { type: 'push', entry: { screen: 'Mount' } },
+      { type: 'reset', entries: [{ screen: 'Home' }, { screen: 'GrindPolish' }, { screen: 'FixtureRun', params: { runId: 'FX-LP-02' } }] },
+    );
+    expect(top(s)).toBe('FixtureRun');
+    expect(top(navReducer(s, { type: 'back' }))).toBe('GrindPolish');
+  });
+
+  it('a sheet sits over the screen; back closes it first', () => {
+    const s = run({ type: 'push', entry: { screen: 'FixtureRun', params: { runId: 'r' } } }, { type: 'openSheet', sheet: { sheet: 'RemoveChip', params: { runId: 'r', slot: 4 } } });
+    expect(s.sheet?.sheet).toBe('RemoveChip');
+    expect(backDepth(s)).toBe(2);
+    const closed = navReducer(s, { type: 'back' });
+    expect(closed.sheet).toBeNull();
+    expect(top(closed)).toBe('FixtureRun');
+  });
+
+  it('navigating away closes an open sheet', () => {
+    const s = run({ type: 'openSheet', sheet: { sheet: 'RemoveChip', params: { runId: 'r', slot: 1 } } }, { type: 'push', entry: { screen: 'Photo' } });
+    expect(s.sheet).toBeNull();
+  });
+
+  it('backDepth counts every Back step before the app would exit', () => {
+    let s = run({ type: 'switchTab', tab: 'chips' }, { type: 'push', entry: { screen: 'ChipDetail', params: { chipId: 'x' } } }, { type: 'openSheet', sheet: { sheet: 'RemoveChip', params: { runId: 'r', slot: 1 } } });
+    let steps = 0;
+    while (backDepth(s) > 0) {
+      const next = navReducer(s, { type: 'back' });
+      expect(backDepth(next)).toBe(backDepth(s) - 1);
+      s = next;
+      steps++;
+    }
+    expect(steps).toBe(3);
+  });
+});

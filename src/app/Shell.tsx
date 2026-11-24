@@ -1,0 +1,89 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { Fab, ScreenChromeProvider, TabBar, Toast, UiEnvProvider, type TabItem, type UiEnv } from '../ui';
+import { useApp } from './AppContext';
+import { useNav } from './nav';
+import { topEntry, type Direction } from './navState';
+import { SCREENS, SHEETS, type TabId } from './screens';
+
+const TAB_ITEMS: readonly TabItem<TabId>[] = [
+  { id: 'home', label: 'HOME', icon: 'home' },
+  { id: 'chips', label: 'CHIPS', icon: 'chip' },
+  { id: 'analyze', label: 'ANALYZE', icon: 'analyze' },
+  { id: 'setup', label: 'SETUP', icon: 'setup' },
+];
+const ENTER: Record<Direction, string> = { push: 'in-r', back: 'in-l', fade: 'in-f' };
+const TOAST_MS = 2400;
+
+function usePrefersReducedMotion(): boolean {
+  const query = '(prefers-reduced-motion: reduce)';
+  const [reduced, setReduced] = useState(() => typeof matchMedia !== 'undefined' && matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const on = () => setReduced(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return reduced;
+}
+
+/**
+ * The app frame: hazard stripe, one screen at a time, tab bar, scan FAB, sheet, toast.
+ * Also provides the UI environment (motion, haptics, toast, sheet portal) to every component.
+ */
+export function AppFrame({ motion, haptic, children, overlay }: { motion: boolean; haptic: () => void; children: ReactNode; overlay?: (toast: string | null) => ReactNode }) {
+  const [portal, setPortal] = useState<HTMLElement | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const showToast = useCallback((message: string) => {
+    setToast(message);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), TOAST_MS);
+  }, []);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const env = useMemo<UiEnv>(() => ({ motion, haptic, toast: showToast, portal }), [motion, haptic, showToast, portal]);
+  return (
+    <UiEnvProvider value={env}>
+      <div className={motion ? 'app' : 'app nomotion'} ref={setPortal}>
+        <div className="hz" aria-hidden="true" />
+        {children}
+        {overlay?.(toast)}
+      </div>
+    </UiEnvProvider>
+  );
+}
+
+/** Motion is on only when the app setting says so and the OS doesn't ask for reduced motion. */
+export function useMotionSetting(): boolean {
+  const { settings } = useApp();
+  const reduced = usePrefersReducedMotion();
+  return settings.motion && !reduced;
+}
+
+export function Shell() {
+  const nav = useNav();
+  const { settings, native } = useApp();
+  const motion = useMotionSetting();
+  const haptic = useCallback(() => {
+    if (settings.vibrate) native?.vibrate(12);
+  }, [settings.vibrate, native]);
+
+  const top = topEntry(nav.state);
+  const def = SCREENS[top.screen];
+  const Screen = def.component as ComponentType<{ params: unknown }>;
+  const sheet = nav.state.sheet;
+  const SheetView = sheet ? (SHEETS[sheet.sheet] as ComponentType<{ params: unknown }>) : null;
+  const chrome = useMemo(() => ({ back: nav.back, tabsVisible: !def.fullScreen }), [nav.back, def.fullScreen]);
+
+  return (
+    <AppFrame motion={motion} haptic={haptic} overlay={(t) => t && <Toast message={t} low={def.fullScreen} />}>
+      <div key={`${nav.state.tab}:${top.key}`} className={`scr ${ENTER[nav.state.dir]}`} data-screen={top.screen}>
+        <ScreenChromeProvider value={chrome}>
+          <Screen params={top.params} />
+        </ScreenChromeProvider>
+      </div>
+      {def.fab && !def.fullScreen && !sheet && <Fab onClick={() => nav.push('Scan')} />}
+      {!def.fullScreen && <TabBar tabs={TAB_ITEMS} active={def.tab} onSelect={nav.switchTab} />}
+      {sheet && SheetView && <SheetView key={sheet.key} params={sheet.params} />}
+    </AppFrame>
+  );
+}
