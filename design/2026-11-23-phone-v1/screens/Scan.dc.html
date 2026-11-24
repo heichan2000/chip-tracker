@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scan</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}.sl{position:absolute;left:8px;right:8px;height:2px;background:#ffb000;box-shadow:0 0 12px #ffb000;animation:scanl 1.6s ease-in-out infinite alternate}@keyframes scanl{from{top:10%}to{top:88%}}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}" style="background: #05080a">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar" style="border-bottom: none">
+<a class="ib" href="Main.dc.html" aria-label="Close scanner">✕</a>
+<div class="tt"><h1>Scan</h1><div class="sub">Any chip, any step</div></div>
+</header>
+<div style="padding: 0 16px"><div class="seg"><sc-for list="{{modes}}" as="m" hint-placeholder-count="2"><button class="chip {{m.cls}}" onClick="{{m.pick}}">{{m.label}}</button></sc-for></div></div>
+<sc-if value="{{isCamera}}" hint-placeholder-val="{{true}}">
+<div style="margin: 14px 16px 0; height: 300px; position: relative; background: repeating-linear-gradient(45deg, #0d1316 0 10px, #0a0f12 10px 20px); border: 1px solid #27343c" role="img" aria-label="Camera viewfinder placeholder">
+<div style="position: absolute; left: 50%; top: 50%; width: 240px; height: 120px; transform: translate(-50%, -50%)">
+<span aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-top: 3px solid #ffb000; border-left: 3px solid #ffb000"></span>
+<span aria-hidden="true" style="position: absolute; right: 0; top: 0; width: 24px; height: 24px; border-top: 3px solid #ffb000; border-right: 3px solid #ffb000"></span>
+<span aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 24px; height: 24px; border-bottom: 3px solid #ffb000; border-left: 3px solid #ffb000"></span>
+<span aria-hidden="true" style="position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; border-bottom: 3px solid #ffb000; border-right: 3px solid #ffb000"></span>
+<div class="sl" aria-hidden="true"></div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 12px; color: #c3cfd5; letter-spacing: 0.1em">HOLD THE CHIP LABEL INSIDE THE FRAME</div>
+</div>
+</sc-if>
+<sc-if value="{{isUsb}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="margin: 14px 16px 0; height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px dashed #33444e; text-align: center; padding: 20px; box-sizing: border-box">
+<span style="font: 700 18px 'Chakra Petch', sans-serif; letter-spacing: 0.14em; color: #4fd1e8">● USB SCANNER CONNECTED</span>
+<span class="cap" style="color: #c3cfd5">Pull the trigger. The ID types straight into the app, so any screen with a scan field works the same way.</span>
+</div>
+</sc-if>
+<div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 8px"><label for="sc-man" style="position: absolute; left: -9999px">Type a chip ID</label><input class="in" id="sc-man" placeholder="Or type a chip ID"><button class="btn" onClick="{{simulate}}" style="height: 48px; padding: 0 16px"><span>FIND</span></button></div>
+<button class="sec" onClick="{{simulate}}">SIMULATE A SCAN (DEMO)</button>
+<sc-if value="{{hasResult}}" hint-placeholder-val="{{false}}">
+<section class="panel pop">
+<div class="ph"><span>{{r.id}}</span><span class="res {{r.res}}">{{r.badge}}</span></div>
+<p class="cap" style="color: #e6edf0; margin-bottom: 12px">{{r.where}}</p>
+<div class="grid2"><a class="btn" href="{{r.href1}}" style="height: 48px"><span>{{r.act1}}</span></a><a class="sec" href="{{r.href2}}">{{r.act2}}</a></div>
+</section>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'camera', n: 0 };
+    this.results = [
+      { id: 'LPDN2-0041', res: 'run', badge: 'IN PROGRESS', where: 'FX-LP-01 · slot 1 · 41.8 µm left', act1: 'OPEN RUN', href1: 'FixtureRun.dc.html', act2: 'HISTORY', href2: 'ChipDetail.dc.html' },
+      { id: 'LPDN2-0048', res: 'wait', badge: 'EXPECTED', where: 'Expected · not checked in yet', act1: 'START CHECK-IN', href1: 'Intake.dc.html', act2: 'HISTORY', href2: 'ChipDetail.dc.html' },
+      { id: 'ICE-0136', res: 'run', badge: 'FINAL', where: 'Waiting final inspection', act1: 'INSPECT', href1: 'FinalInspection.dc.html', act2: 'HISTORY', href2: 'ChipDetail.dc.html' },
+      { id: 'LPDN2-0045', res: 'rework', badge: 'REWORK ×1', where: 'Rework · waiting to mount', act1: 'MOUNT', href1: 'Mount.dc.html', act2: 'HISTORY', href2: 'ChipDetail.dc.html' }
+    ];
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      modes: [['camera', 'CAMERA'], ['usb', 'USB SCANNER']].map(([v, l]) => ({ label: l, cls: s.mode === v ? 'on' : '', pick: () => this.setState({ mode: v }) })),
+      isCamera: s.mode === 'camera', isUsb: s.mode === 'usb',
+      hasResult: s.n > 0,
+      r: this.results[(s.n + 1) % 2],
+      simulate: () => this.setState({ n: this.state.n + 1 })
+    };
+  }
+}
+</script>
+</body>
+</html>

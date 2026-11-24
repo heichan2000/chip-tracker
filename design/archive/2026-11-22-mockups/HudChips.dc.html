@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chip Tracker · Chip list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0f12}
+a{color:#ffb000}a:hover{color:#ffd36b}
+.root{width:1194px;height:834px;box-sizing:border-box;background:#0b0f12;color:#e6edf0;font-family:'IBM Plex Mono',ui-monospace,monospace;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.hz{height:6px;flex-shrink:0;background:repeating-linear-gradient(135deg,#ffb000 0 10px,#0b0f12 10px 20px)}
+.d{font-family:'Chakra Petch',sans-serif}
+.nav{display:flex;border:1px solid #27343c;background:#0e1418}
+.nl{display:flex;align-items:center;justify-content:center;width:108px;height:46px;color:#93a3ab;text-decoration:none;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:14px;letter-spacing:.12em;transition:color .2s,background .2s}
+.nl:hover{color:#e6edf0;background:#141c21}
+.nl.on,.nl.on:hover{background:#ffb000;color:#0b0f12;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.screen{flex:1;min-height:0;padding:20px 28px 24px;display:flex;flex-direction:column;gap:16px;position:relative}
+.sweep{position:absolute;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,#ffb000,transparent);box-shadow:0 0 14px #ffb000;animation:sweep .55s ease-in forwards;pointer-events:none;z-index:3}
+@keyframes sweep{0%{top:0;opacity:1}100%{top:100%;opacity:0}}
+.panel{position:relative;background:#11171b;border:1px solid #27343c;padding:18px 20px;box-sizing:border-box;animation:slideL .42s cubic-bezier(.2,.8,.2,1) both}
+.panel::before{content:'';position:absolute;top:-1px;left:-1px;width:18px;height:18px;border-top:2px solid #ffb000;border-left:2px solid #ffb000}
+.panel::after{content:'';position:absolute;bottom:-1px;right:-1px;width:18px;height:18px;border-bottom:2px solid #ffb000;border-right:2px solid #ffb000}
+@keyframes slideL{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.ph{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:15px;letter-spacing:.14em;color:#ffb000}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#0b0f12;background:#93a3ab;padding:2px 7px}
+.lb{display:block;font-size:12px;letter-spacing:.12em;color:#93a3ab;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:48px;background:#0b0f12;border:1px solid #33444e;border-left:3px solid #33444e;color:#e6edf0;font:inherit;font-size:16px;padding:0 14px;outline:none;border-radius:0;transition:border-color .2s}
+.in:focus{border-color:#ffb000}
+.in::placeholder{color:#8496a0}
+.chip{height:44px;padding:0 16px;border:none;background:#1a2328;color:#c3cfd5;font:inherit;font-weight:600;font-size:14px;cursor:pointer;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);transition:background .2s,color .2s}
+.chip:hover{background:#243038}
+.chip.on{background:#4fd1e8;color:#0b0f12}
+.ghost{height:44px;padding:0 18px;border:1px dashed #ffb000;background:transparent;color:#ffb000;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:14px;letter-spacing:.14em;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;transition:background .2s}
+.ghost:hover{background:rgba(255,176,0,.1);color:#ffb000}
+.thead{display:grid;grid-template-columns:170px minmax(0,1fr) 120px 120px 110px 180px 32px;gap:12px;padding:0 14px;height:32px;align-items:center;font-size:11px;letter-spacing:.14em;color:#93a3ab;border-bottom:1px solid #27343c}
+.row{display:grid;grid-template-columns:170px minmax(0,1fr) 120px 120px 110px 180px 32px;gap:12px;padding:0 14px;height:52px;align-items:center;font-size:15px;color:#e6edf0;text-decoration:none;border-bottom:1px solid #1e292f;font-variant-numeric:tabular-nums;transition:background .2s;animation:slideL .35s ease-out both}
+.row:hover{background:#151d22;color:#e6edf0}
+.row:hover .go{color:#ffb000;transform:translateX(3px)}
+.go{color:#5b6b73;transition:transform .2s,color .2s}
+.res{justify-self:start;font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:12px;letter-spacing:.14em;padding:4px 10px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+.res.pass{background:#4fd1e8;color:#0b0f12}
+.res.fail{background:#ff6b3d;color:#0b0f12}
+.nomotion *,.nomotion *::before,.nomotion *::after{animation:none !important;transition:none !important}
+.nomotion .sweep{display:none}
+@media (prefers-reduced-motion: reduce){.root *,.root *::before,.root *::after{animation:none !important;transition:none !important}.sweep{display:none}}
+</style>
+</helmet>
+<div class="root {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 0 28px; height: 78px; border-bottom: 1px solid #27343c; flex-shrink: 0">
+<div style="display: flex; align-items: baseline; gap: 14px">
+<div class="d" style="font-weight: 700; font-size: 22px; letter-spacing: 0.12em; color: #e6edf0">CHIP TRACKER</div>
+<div style="font-size: 12px; color: #93a3ab; letter-spacing: 0.12em">UNIT CT-01</div>
+</div>
+<nav class="nav" aria-label="Screens">
+<a class="nl" href="IndustrialHUD.dc.html">LOG</a>
+<a class="nl" href="IndustrialHUD.dc.html">SETUP</a>
+<a class="nl" href="IndustrialHUD.dc.html">ANALYZE</a>
+<a class="nl on" href="HudChips.dc.html" aria-current="page">CHIPS</a>
+<a class="nl" href="HudTools.dc.html">TOOLS</a>
+<a class="nl" href="HudRecipes.dc.html">RECIPES</a>
+</nav>
+</header>
+<main class="screen">
+<div class="sweep" aria-hidden="true"></div>
+<section class="panel" style="display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 24px; align-items: end">
+<div><label class="lb" for="h-search">SEARCH</label><input class="in" id="h-search" placeholder="Chip ID or chip name"></div>
+<div><span class="lb">CHIP TYPE</span><div style="display: flex; gap: 6px"><sc-for list="{{typeOpts}}" as="o" hint-placeholder-count="3"><button class="chip {{o.cls}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></div>
+<div><span class="lb">RESULT</span><div style="display: flex; gap: 6px"><sc-for list="{{resOpts}}" as="o" hint-placeholder-count="3"><button class="chip {{o.cls}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div></div>
+</section>
+<section class="panel" style="flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 18px 20px 12px; animation-delay: 80ms">
+<div class="ph"><span>ALL CHIPS · {{countLabel}}</span><span class="tag">SAMPLE DATA</span></div>
+<div class="thead"><span>CHIP ID</span><span>CHIP NAME</span><span>TYPE</span><span>OPERATIONS</span><span>RESULT</span><span>LOGGED</span><span></span></div>
+<div style="flex: 1; min-height: 0; overflow-y: auto">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<a class="row" href="HudChipDetail.dc.html" style="animation-delay: {{r.delay}}"><span style="color: #ffb000; font-weight: 600">{{r.id}}</span><span>{{r.name}}</span><span>{{r.type}}</span><span>{{r.ops}}</span><span class="res {{r.res}}">{{r.resLabel}}</span><span style="color: #93a3ab; font-size: 14px">{{r.logged}}</span><span class="go" aria-hidden="true">→</span></a>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><p style="color: #93a3ab; font-size: 14px; padding: 24px 14px; margin: 0">No chips match these filters.</p></sc-if>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { type: 'all', res: 'all' };
+    this.data = [
+      { id: 'LDPN2-0044', name: 'Sample 44', type: 'LDPN2', ops: '3', res: 'pass', logged: 'Nov 22 · 15:40' },
+      { id: 'LDPN2-0043', name: 'Sample 43', type: 'LDPN2', ops: '3', res: 'fail', logged: 'Nov 22 · 14:12' },
+      { id: 'ICE-0128', name: 'Sample 128', type: 'Iceman', ops: '2', res: 'pass', logged: 'Nov 22 · 11:05' },
+      { id: 'LDPN2-0042', name: 'Sample 42', type: 'LDPN2', ops: '3', res: 'pass', logged: 'Nov 21 · 16:48' },
+      { id: 'LDPN2-0041', name: 'Sample 41', type: 'LDPN2', ops: '3', res: 'fail', logged: 'Nov 21 · 14:02' },
+      { id: 'ICE-0127', name: 'Sample 127', type: 'Iceman', ops: '2', res: 'pass', logged: 'Nov 21 · 10:31' },
+      { id: 'ICE-0126', name: 'Sample 126', type: 'Iceman', ops: '2', res: 'pass', logged: 'Nov 20 · 15:19' },
+      { id: 'LDPN2-0040', name: 'Sample 40', type: 'LDPN2', ops: '3', res: 'pass', logged: 'Nov 20 · 13:57' }
+    ];
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const opt = (key, vals) => vals.map(([v, label]) => ({ label, cls: s[key] === v ? 'on' : '', pick: () => this.setState({ [key]: v }) }));
+    const shown = this.data.filter((r) => (s.type === 'all' || r.type === s.type) && (s.res === 'all' || r.res === s.res));
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      typeOpts: opt('type', [['all', 'ALL'], ['LDPN2', 'LDPN2'], ['Iceman', 'ICEMAN']]),
+      resOpts: opt('res', [['all', 'ALL'], ['pass', 'PASS'], ['fail', 'FAIL']]),
+      rows: shown.map((r, i) => ({ ...r, resLabel: r.res.toUpperCase(), delay: (i * 40) + 'ms' })),
+      countLabel: shown.length + ' SHOWN',
+      empty: shown.length === 0
+    };
+  }
+}
+</script>
+</body>
+</html>

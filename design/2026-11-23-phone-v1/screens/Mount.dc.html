@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mount</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="Main.dc.html" aria-label="Back to Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>Mount</h1><div class="sub">LPDN2 · only LPDN2 fixtures shown</div></div>
+<a class="ib" href="Scan.dc.html" aria-label="Scan with camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<span class="lb">Fixture</span>
+<div class="seg"><sc-for list="{{fixtures}}" as="f" hint-placeholder-count="2"><button class="chip {{f.cls}}" onClick="{{f.pick}}" style="height: 52px">{{f.label}}</button></sc-for></div>
+<p class="cap" style="margin-top: 8px">6 slots · angle fixed for LPDN2 · used 4 runs</p>
+</section>
+<section class="panel d1">
+<div class="ph"><span>Slots · {{filledLabel}}</span><span class="tag">SAMPLE</span></div>
+<div class="slots" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+<sc-for list="{{slots}}" as="s" hint-placeholder-count="6">
+<button class="slot {{s.cls}}" onClick="{{s.pick}}" aria-label="{{s.aria}}"><span class="n">{{s.n}}</span><span class="v" style="font-size: 13px">{{s.chip}}</span></button>
+</sc-for>
+</div>
+<div class="hint c" style="margin-top: 10px"><span aria-hidden="true">▸</span><span>{{prompt}}</span></div>
+<sc-if value="{{selFilled}}" hint-placeholder-val="{{false}}"><div class="pop" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px 10px; background: #11171b; border-left: 3px solid #ffb000"><span style="font-size: 13px">Slot {{selN}} · {{selChip}}</span><button class="chip" onClick="{{unmountSel}}" style="height: 40px; font-size: 12px">BACK TO WAITING</button></div></sc-if>
+<sc-if value="{{hasNote}}" hint-placeholder-val="{{false}}"><p class="cap pop" style="margin-top: 8px; color: #4fd1e8">{{note}}</p></sc-if>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Waiting · tap to place</span></div>
+<sc-for list="{{waiting}}" as="w" hint-placeholder-count="4">
+<button class="row" onClick="{{w.place}}" style="width: 100%; background: none; border-left: none; border-right: none; border-top: none; font: inherit; cursor: pointer; text-align: left"><div class="grow"><div class="t">{{w.id}}</div><div class="s">{{w.sub}}</div></div><sc-if value="{{w.rework}}" hint-placeholder-val="{{false}}"><span class="res rework">REWORK ×1</span></sc-if><span class="go" aria-hidden="true">+</span></button>
+</sc-for>
+<sc-if value="{{none}}" hint-placeholder-val="{{false}}"><p class="cap">Nothing waiting for LPDN2.</p></sc-if>
+</section>
+<a class="btn full" href="FixtureRun.dc.html"><span>START RUN · {{filledShort}}</span></a>
+</main>
+<nav class="tabbar" aria-label="Main">
+<a class="tab on" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab" href="Setup.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      fixture: 'FX-LP-02',
+      slots: ['LPDN2-0045', null, null, null, null, null],
+      target: 1,
+      note: '',
+      chips: [
+        { id: 'LPDN2-0045', sub: 'Rework · skew over tolerance', rework: true },
+        { id: 'LPDN2-0039', sub: 'Rework · skew over tolerance', rework: true },
+        { id: 'LPDN2-0047', sub: '148.7 µm above square' }
+      ]
+    };
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const filled = s.slots.filter(Boolean).length;
+    const firstEmpty = (arr) => arr.findIndex((x) => !x);
+    const short = (id) => id.replace('LPDN2-', '#');
+    const t = s.target;
+    const waiting = s.chips.filter((c) => !s.slots.includes(c.id)).sort((a, b) => (b.rework ? 1 : 0) - (a.rework ? 1 : 0));
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      fixtures: [['FX-LP-01', true], ['FX-LP-02', false]].map(([f, busy]) => ({ label: f + (busy ? ' · BUSY' : ''), cls: (s.fixture === f ? 'on' : '') + (busy ? ' off' : ''), pick: () => { if (!busy) this.setState({ fixture: f }); else this.setState({ note: f + ' is on the machine right now.' }); } })),
+      slots: s.slots.map((c, i) => ({
+        n: 'SLOT ' + (i + 1), chip: c ? short(c) : (i === t ? 'SCAN NOW' : 'empty'),
+        cls: (i === t ? 'cur ' : '') + (c ? 'done pop' : 'empty'),
+        aria: 'Slot ' + (i + 1),
+        pick: () => this.setState({ target: i, note: '' })
+      })),
+      prompt: t < 0 ? 'All 6 slots filled. Start the run, or tap a slot to change it.' : s.slots[t] ? 'Slot ' + (t + 1) + ' holds ' + short(s.slots[t]) + '. Tap a waiting chip to swap it in; ' + short(s.slots[t]) + ' goes back to waiting.' : 'Scan a chip or tap one below to place it in slot ' + (t + 1) + '.',
+      selFilled: t >= 0 && !!s.slots[t], selN: String(t + 1), selChip: t >= 0 && s.slots[t] ? s.slots[t] : '',
+      unmountSel: () => { const sl = s.slots.slice(); const old = sl[t]; sl[t] = null; this.setState({ slots: sl, note: old + ' is back in the waiting list.' }); },
+      hasNote: !!s.note, note: s.note,
+      filledLabel: filled + ' OF 6',
+      filledShort: filled + '/6',
+      waiting: waiting.map((w) => ({ ...w, rework: !!w.rework, place: () => {
+        const tt = this.state.target;
+        if (tt < 0) { this.setState({ note: 'All slots are full. Tap a slot to swap a chip.' }); return; }
+        const sl = this.state.slots.slice(); const old = sl[tt]; sl[tt] = w.id;
+        this.setState({ slots: sl, target: firstEmpty(sl), note: old ? w.id + ' in slot ' + (tt + 1) + '. ' + old + ' is back in the waiting list.' : '' });
+      } })),
+      none: waiting.length === 0
+    };
+  }
+}
+</script>
+</body>
+</html>

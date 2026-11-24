@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Final inspection</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="Main.dc.html" aria-label="Back to Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>Final inspection</h1><div class="sub">2 waiting · 2 to check out</div></div>
+<a class="ib" href="Scan.dc.html" aria-label="Scan with camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<label class="lb" for="fi-scan">Chip barcode</label>
+<input class="in" id="fi-scan" placeholder="Scan or type chip ID" value="ICE-0136">
+<div class="route" style="margin-top: 10px" aria-label="Route progress"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i></div>
+<div style="display: flex; justify-content: space-between; font-size: 11px; color: #93a3ab; margin-top: 6px; letter-spacing: 0.06em"><span>CHECK-IN</span><span>MOUNT</span><span>GRIND &amp; POLISH</span><span style="color: #ffb000">FINAL</span><span>CHECK-OUT</span></div>
+</section>
+<section class="panel d1">
+<div class="ph"><span>Checks</span><span class="tag">EXAMPLE FIELDS</span></div>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; border-bottom: 1px solid #1e292f"><span style="font-size: 14px">{{c.label}}</span><div class="seg" style="width: 136px"><button class="chip {{c.okCls}}" onClick="{{c.ok}}">OK</button><button class="chip {{c.ngCls}}" onClick="{{c.ng}}" style="{{c.ngStyle}}">NG</button></div></div>
+</sc-for>
+<div class="grid2" style="margin-top: 10px">
+<div><label class="lb" for="fi-th">Final thickness (<span class="mu">µm</span>)</label><input class="in" id="fi-th" inputmode="decimal" placeholder="0.0"></div>
+<a class="photo" href="Photo.dc.html" style="height: 74px; align-self: end; text-decoration: none; justify-content: center; align-items: center; color: #ffb000; font-size: 11px; letter-spacing: 0.1em">+ PHOTO</a>
+</div>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Result</span></div>
+<div class="grid3" style="margin-bottom: 10px"><sc-for list="{{outs}}" as="d" hint-placeholder-count="3"><button class="chip {{d.cls}}" onClick="{{d.pick}}" style="height: 52px; {{d.st}}">{{d.label}}</button></sc-for></div>
+<button class="toggle {{mesCls}}" onClick="{{toggleMes}}"><span>Check out now · already in the company MES</span><span class="knob" aria-hidden="true"></span></button>
+<button class="btn full {{saveCls}}" onClick="{{save}}" style="margin-top: 12px"><div class="fill" aria-hidden="true"></div><span>{{saveLabel}}</span></button>
+</section>
+<section class="panel d3">
+<div class="ph"><span>Check-Out · 2</span></div>
+<div class="row"><div class="grow"><div class="t">LPDN2-0036</div><div class="s">Passed · log in the company MES, then check out</div></div><button class="chip" style="height: 40px">✓ CHECK OUT</button></div>
+<div class="row" style="border-bottom: none"><div class="grow"><div class="t">ICE-0127</div><div class="s">Passed · log in the company MES, then check out</div></div><button class="chip" style="height: 40px">✓ CHECK OUT</button></div>
+</section>
+</main>
+<a class="fab" href="Scan.dc.html" aria-label="Scan a chip barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+<nav class="tabbar" aria-label="Main">
+<a class="tab on" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab" href="Setup.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { checks: { a: 'ok', b: 'ok', c: 'ok' }, result: 'pass', mes: false, saved: false };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const set = (k, v) => () => this.setState({ checks: { ...this.state.checks, [k]: v } });
+    const isFail = s.result !== 'pass';
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      checks: [['a', 'Surface finish'], ['b', 'Edge chipping'], ['c', 'At polish square']].map(([k, label]) => ({ label, okCls: s.checks[k] === 'ok' ? 'on' : '', ngCls: s.checks[k] === 'ng' ? 'on' : '', ngStyle: s.checks[k] === 'ng' ? 'background: #ff6b3d' : '', ok: set(k, 'ok'), ng: set(k, 'ng') })),
+      outs: [['pass', 'PASS'], ['rework', 'REWORK'], ['fail', 'FAIL']].map(([v, l]) => ({ label: l, cls: s.result === v ? 'on' : '', st: s.result === v && v === 'fail' ? 'background: #ff6b3d' : '', pick: () => this.setState({ result: v }) })),
+      isFail,
+      mesCls: s.mes ? 'on' : '',
+      toggleMes: () => this.setState({ mes: !this.state.mes }),
+      saveCls: s.saved ? 'saved' : '',
+      saveLabel: s.saved ? 'SAVED ✓' : ({ pass: s.mes ? 'SAVE · PASS · CHECK OUT' : 'SAVE · PASS', rework: 'SAVE · REWORK', fail: 'SAVE · FAIL' })[s.result],
+      save: () => { this.setState({ saved: true }); clearTimeout(this.t); this.t = setTimeout(() => this.setState({ saved: false }), 1400); }
+    };
+  }
+}
+</script>
+</body>
+</html>

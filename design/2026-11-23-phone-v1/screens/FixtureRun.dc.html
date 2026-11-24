@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FX-LP-01 · Fixture run</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.rowb{width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;cursor:pointer;text-align:left}.rowb.cur{background:rgba(255,176,0,.08);box-shadow:inset 3px 0 0 #ffb000}.rowb.last{border-bottom:none}
+.app button:active,.app a:active{transform:scale(.97);filter:brightness(1.25)}
+.pvo{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;background:#0b0f12;animation:pvIn .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pvIn{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
+.toast{position:absolute;left:16px;right:16px;bottom:20px;z-index:50;background:#1a2328;border-left:3px solid #4fd1e8;padding:12px 14px;font-size:14px;line-height:1.4;color:#e6edf0;box-shadow:0 12px 32px rgba(0,0,0,.55)}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="GrindPolish.dc.html" aria-label="Back to Grind &amp; Polish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>FX-LP-01</h1><div class="sub">LPDN2 · Grind &amp; Polish · recipe v3</div></div>
+<a class="ib" href="Photo.dc.html" aria-label="Take a photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg></a>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div class="ph"><span>Film phase</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab; letter-spacing: 0.06em">{{passLabel}}</span></div>
+<div class="grid4"><sc-for list="{{phases}}" as="p" hint-placeholder-count="4"><button class="chip {{p.cls}}" onClick="{{p.pick}}" style="height: 48px; padding: 0 4px">{{p.label}}</button></sc-for></div>
+<p class="cap" style="margin-top: 8px">{{phaseNote}}</p>
+</section>
+<section class="panel d1">
+<div class="ph"><span><span class="mu">µm</span> left to square</span><span class="tag">LAST READING</span></div>
+<div class="slots" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+<sc-for list="{{slots}}" as="s" hint-placeholder-count="6">
+<button class="slot {{s.cls}}" onClick="{{s.pick}}" aria-label="{{s.aria}}"><span style="display: flex; justify-content: space-between"><span class="n">{{s.n}}</span><span>{{s.chip}}</span></span><span class="v">{{s.v}}</span></button>
+</sc-for>
+</div>
+<div class="kv" style="margin-top: 10px"><span>{{sel.title}}</span><span>{{sel.state}}</span></div>
+<div class="kv"><span>Removed per pass (avg)</span><span>{{sel.rate}}</span></div>
+<button class="ghost" onClick="{{openExit}}" style="margin-top: 10px; width: 100%">{{removeLabel}}</button>
+</section>
+<div class="hint"><span aria-hidden="true">◆</span><span>{{hint}}</span></div>
+<section class="panel d2">
+<div class="ph"><span>Pass history</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab">TAP TO OPEN OR FIX</span></div>
+<sc-for list="{{hist}}" as="h" hint-placeholder-count="4"><button class="row rowb {{h.last}}" onClick="{{h.open}}" style="color: #e6edf0"><div class="grow"><div class="t">Pass {{h.p}} · {{h.g}} <span class="mu">µm</span></div><div class="s">{{h.sub}}</div></div><span style="font-size: 13px; color: #4fd1e8">{{h.avg}}</span><span class="go" aria-hidden="true">→</span></button></sc-for>
+</section>
+<button class="btn full" onClick="{{newPass}}"><span>+ NEW PASS {{nextPass}}</span></button>
+<a class="sec" href="PolishOne.dc.html">{{polishLabel}}</a>
+</main>
+<sc-if value="{{peOpen}}" hint-placeholder-val="{{false}}">
+<div class="pvo">
+<header class="bar"><button class="ib" onClick="{{pe.close}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>{{pe.title}}</h1><div class="sub">{{pe.sub}}</div></div></header>
+<div style="display: flex; gap: 4px; padding: 10px 16px 0"><button class="chip {{pe.s1}}" onClick="{{pe.step1}}" style="flex: 1">1 · BATCH INPUTS</button><button class="chip {{pe.s2}}" onClick="{{pe.step2}}" style="flex: 1">2 · READINGS</button></div>
+<sc-if value="{{pe.isStep1}}" hint-placeholder-val="{{true}}">
+<main class="body nt">
+<section class="panel">
+<div class="ph"><span>Shared by all slots</span><span class="tag">EXAMPLE FIELDS</span></div>
+<span class="lb">Film grit</span>
+<div class="grid4" style="margin-bottom: 12px"><sc-for list="{{pe.grits}}" as="g" hint-placeholder-count="4"><button class="chip {{g.cls}}" onClick="{{g.pick}}" style="padding: 0 4px">{{g.label}}</button></sc-for></div>
+<div class="kv" style="margin-bottom: 12px"><span>Film used</span><span>{{pe.film}}</span></div>
+<div class="grid2"><div><label class="lb" for="fx-pe-t">Time (m:ss)</label><input class="in" id="fx-pe-t" placeholder="—" value="{{pe.time}}" onChange="{{pe.onTime}}"></div><div><label class="lb" for="fx-pe-r">RPM</label><input class="in" id="fx-pe-r" inputmode="numeric" placeholder="—" value="{{pe.rpm}}" onChange="{{pe.onRpm}}"></div></div>
+</section>
+<button class="ghost" onClick="{{pe.same}}">{{pe.sameLabel}}</button>
+<button class="btn full" onClick="{{pe.step2}}"><span>NEXT · READINGS →</span></button>
+</main>
+</sc-if>
+<sc-if value="{{pe.isStep2}}" hint-placeholder-val="{{false}}">
+<main class="body nt" style="gap: 10px">
+<div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{pe.dots}}" as="d" hint-placeholder-count="4"><button class="slot {{d.cls}}" onClick="{{d.pick}}" style="flex: 1 0 17%; min-height: 50px; padding: 5px" aria-label="Slot {{d.n}}"><span class="n">S{{d.n}}</span><span style="font-size: 12px; color: #e6edf0">{{d.v}}</span></button></sc-for></div>
+<sc-if value="{{pe.entering}}" hint-placeholder-val="{{true}}">
+<section class="panel" style="padding: 12px 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font: 600 13px 'Chakra Petch', sans-serif; letter-spacing: 0.14em; color: #ffb000">SLOT {{pe.curN}} · {{pe.curChip}}</span><span style="font-size: 12px; color: #93a3ab">last {{pe.curLast}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 8px 0 2px; min-height: 44px"><span class="big">{{pe.entry}}</span><span style="color: #93a3ab; font-size: 14px"><span class="mu">µm</span> left to square</span></div>
+<div style="font-size: 12px; color: #93a3ab">{{pe.note}}</div>
+</section>
+<div class="keypad"><sc-for list="{{pe.keys}}" as="k" hint-placeholder-count="12"><button class="key {{k.cls}}" onClick="{{k.press}}" aria-label="{{k.aria}}">{{k.label}}</button></sc-for></div>
+<button class="btn full" onClick="{{pe.next}}" style="height: 48px"><span>{{pe.nextLabel}}</span></button>
+</sc-if>
+<sc-if value="{{pe.allDone}}" hint-placeholder-val="{{false}}">
+<section class="panel pop"><div class="ph"><span>{{pe.title}} · readings</span><span style="font-size: 12px; color: #93a3ab; font-family: 'IBM Plex Mono', monospace">TAP A SLOT TO FIX</span></div>
+<div class="hint" style="margin-top: 4px"><span aria-hidden="true">◆</span><span>{{pe.switchHint}}</span></div></section>
+<button class="btn full" onClick="{{pe.save}}"><span>SAVE {{pe.titleCaps}}</span></button>
+</sc-if>
+</main>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{pvOpen}}" hint-placeholder-val="{{false}}">
+<div class="pvo">
+<header class="bar"><button class="ib" onClick="{{pv.close}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>{{pv.title}}</h1><div class="sub">{{pv.sub}}</div></div></header>
+<main class="body nt">
+<section class="panel">
+<div class="ph"><span>Readings · <span class="mu">µm</span> left to square</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab">TAP TO FIX</span></div>
+<sc-for list="{{pv.rows}}" as="r" hint-placeholder-count="5"><button class="row rowb {{r.cls}}" onClick="{{r.edit}}" style="color: #e6edf0"><div class="grow"><div class="t">Slot {{r.n}} · {{r.chip}}</div><div class="s">{{r.sub}}</div></div><span style="font: 600 17px 'IBM Plex Mono', monospace; color: #ffb000">{{r.v}}</span><span class="go" aria-hidden="true">✎</span></button></sc-for>
+<div class="kv" style="margin-top: 8px"><span>Average removed this pass</span><span style="color: #4fd1e8">{{pv.avg}}</span></div>
+</section>
+<sc-if value="{{pv.editing}}" hint-placeholder-val="{{false}}">
+<section class="panel pop" style="padding: 12px 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font: 600 13px 'Chakra Petch', sans-serif; letter-spacing: 0.14em; color: #ffb000">FIX SLOT {{pv.curN}} · {{pv.curChip}}</span><span style="font-size: 12px; color: #93a3ab">was {{pv.was}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 8px 0 2px; min-height: 44px"><span class="big">{{pv.entry}}</span><span style="color: #93a3ab; font-size: 14px"><span class="mu">µm</span> left to square</span></div>
+<div style="font-size: 12px; color: #93a3ab; margin-bottom: 10px">{{pv.note}}</div>
+<div class="keypad"><sc-for list="{{pv.keys}}" as="k" hint-placeholder-count="12"><button class="key {{k.cls}}" onClick="{{k.press}}" aria-label="{{k.aria}}">{{k.label}}</button></sc-for></div>
+<div class="grid2" style="margin-top: 10px"><button class="sec" onClick="{{pv.cancel}}">CANCEL</button><button class="btn" onClick="{{pv.saveReading}}" style="height: 48px"><span>SAVE CORRECTION</span></button></div>
+</section>
+</sc-if>
+<section class="panel d1">
+<div class="ph"><span>Batch inputs</span><span class="tag">SHARED BY ALL SLOTS</span></div>
+<div class="kv"><span>Film grit</span><span>{{pv.grit}}</span></div>
+<div class="kv"><span>Film used</span><span>{{pv.film}}</span></div>
+<div class="grid2" style="margin-top: 10px"><div><label class="lb" for="fx-pv-t">Time (m:ss)</label><input class="in" id="fx-pv-t" placeholder="—" value="{{pv.time}}" onChange="{{pv.onTime}}"></div><div><label class="lb" for="fx-pv-r">RPM</label><input class="in" id="fx-pv-r" inputmode="numeric" placeholder="—" value="{{pv.rpm}}" onChange="{{pv.onRpm}}"></div></div>
+<button class="ghost" onClick="{{pv.saveBatch}}" style="margin-top: 10px; width: 100%">SAVE TIME &amp; RPM</button>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Edit log</span></div>
+<sc-for list="{{pv.edits}}" as="e" hint-placeholder-count="1"><div class="kv pop"><span>{{e.what}} · {{e.at}}</span><span><span style="color: #93a3ab">{{e.from}}</span> → <span style="color: #ffb000">{{e.to}}</span></span></div></sc-for>
+<sc-if value="{{pv.noEdits}}" hint-placeholder-val="{{true}}"><p class="cap">No corrections. Every fix is kept here with the old value, so the analysis can be trusted.</p></sc-if>
+</section>
+</main>
+</div>
+</sc-if>
+
+<sc-if value="{{exOpen}}" hint-placeholder-val="{{false}}">
+<div class="scrim" aria-hidden="true" onClick="{{ex.close}}" style="z-index: 45"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="fx-ex-t" style="z-index: 46">
+<div class="grab" aria-hidden="true"></div>
+<div class="sh"><div style="flex: 1"><h2 id="fx-ex-t" style="margin: 0; font: 700 17px 'Chakra Petch', sans-serif; letter-spacing: 0.12em; color: #ffb000">{{ex.title}}</h2><div class="sub">{{ex.sub}}</div></div><button class="ib" onClick="{{ex.close}}" aria-label="Close">✕</button></div>
+<div class="sb">
+<div><span class="lb">Status off the fixture</span><div class="grid3"><sc-for list="{{ex.outs}}" as="d" hint-placeholder-count="3"><button class="slot {{d.cls}}" onClick="{{d.pick}}" style="min-height: 84px"><span class="n">{{d.label}}</span><span style="font-size: 11px; color: #c3cfd5; line-height: 1.3">{{d.desc}}</span></button></sc-for></div></div>
+<sc-if value="{{ex.isPass}}" hint-placeholder-val="{{false}}"><div class="hint c pop"><span aria-hidden="true">▸</span><span>Reached the square early. It waits on stand by for Final inspection; the rest keep running.</span></div></sc-if>
+<sc-if value="{{ex.isFail}}" hint-placeholder-val="{{true}}"><div class="pop"><span class="lb">Reason · your list</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ex.reasons}}" as="r" hint-placeholder-count="4"><button class="chip {{r.cls}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for></div></div></sc-if>
+</div>
+<div class="sf"><button class="sec" onClick="{{ex.close}}" style="flex: 1">CANCEL</button><button class="btn" onClick="{{ex.confirm}}" style="flex: 2; height: 48px"><span>{{ex.confirmLabel}}</span></button></div>
+</section>
+</sc-if>
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}"><div class="toast" role="status">{{toast}}</div></sc-if>
+<nav class="tabbar" aria-label="Main">
+<a class="tab on" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab" href="Setup.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // Sample run: same numbers as the full prototype (data/build.py)
+    this.C = {"fx": "FX-LP-01", "type": "LPDN2", "recipe": "Recipe v3", "chips": ["LPDN2-0041", "LPDN2-0042", "LPDN2-0043", "LPDN2-0044", "LPDN2-0045", "LPDN2-0046"], "out": {"1": "FAIL", "4": "REWORK"}, "start": {"0": 152.4, "1": 128.6, "2": 166.1, "3": 174.3, "4": 141.8, "5": 135.2}, "phase": "9", "sel": 2, "film": {"9": "F9-007", "3": "F3-004", "0.5": "F05-002"}, "hist": [{"p": 4, "g": "9", "t": "3:00", "r": "300", "vals": {"0": 41.8, "2": 37.2, "3": 61.5, "4": 52.7, "5": 29.4}}, {"p": 3, "g": "9", "t": "3:00", "r": "300", "vals": {"0": 69.5, "2": 69.4, "3": 89.7, "4": 75.0, "5": 55.9}}, {"p": 2, "g": "9", "t": "3:00", "r": "300", "vals": {"0": 97.1, "1": 84.0, "2": 101.7, "3": 117.9, "4": 97.3, "5": 82.3}}, {"p": 1, "g": "9", "t": "3:00", "r": "300", "vals": {"0": 124.8, "1": 106.3, "2": 133.9, "3": 146.1, "4": 119.5, "5": 108.8}}], "polishOne": true};
+    this.state = this.fresh();
+  }
+  fresh() {
+    const c = this.C;
+    return { phase: c.phase, sel: c.sel, out: Object.assign({}, c.out), hist: c.hist.map((h) => Object.assign({}, h, { vals: Object.assign({}, h.vals), edits: [] })), pv: null, pe: null, ex: null, toast: '' };
+  }
+  componentWillUnmount() { clearTimeout(this.tt); }
+  say(m) { this.setState({ toast: m }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 2400); }
+  now() { const d = new Date(); return 'Today ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  prevOf(idx, k) { const prev = this.state.hist[idx + 1]; return prev ? prev.vals[k] : this.C.start[k]; }
+  avg(idx) {
+    const h = this.state.hist[idx];
+    const d = Object.keys(h.vals).map((k) => { const a = this.prevOf(idx, k); return a == null ? null : a - h.vals[k]; }).filter((x) => x != null);
+    return d.length ? (d.reduce((x, y) => x + y, 0) / d.length).toFixed(1) : null;
+  }
+  latest(k) { const h = this.state.hist.find((x) => x.vals[k] != null); return h ? h.vals[k] : null; }
+  live() { return this.C.chips.map((_, k) => k).filter((k) => !this.state.out[k]); }
+  near(phase, v) { return v != null && (phase === '9' ? v <= 40 : phase === '3' ? v <= 10 : false); }
+  keypad(get, set) {
+    return ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => ({ label: k === 'del' ? '⌫' : k, aria: k === 'del' ? 'Delete' : k, cls: k === 'del' || k === '.' ? 'alt' : '', press: () => {
+      const e = get();
+      if (k === 'del') return set(e.slice(0, -1));
+      if ((k === '.' && e.includes('.')) || e.length >= 6) return;
+      set(e + k);
+    } }));
+  }
+  setPv(p) { this.setState({ pv: Object.assign({}, this.state.pv, p) }); }
+  setPe(p) { this.setState({ pe: Object.assign({}, this.state.pe, p) }); }
+  editPass(p, fn) {
+    const idx = this.state.hist.findIndex((h) => h.p === p);
+    const hist = this.state.hist.slice();
+    hist[idx] = fn(Object.assign({}, hist[idx], { vals: Object.assign({}, hist[idx].vals), edits: hist[idx].edits.slice() }));
+    return hist;
+  }
+  renderVals() {
+    const s = this.state, c = this.C;
+    const motion = this.props.motion ?? true;
+    const short = (id) => '#' + id.split('-')[1];
+    const lastPass = s.hist.length ? s.hist[0].p : 0;
+    const live = this.live();
+    const nearSlots = live.filter((k) => this.near(s.phase, this.latest(k))).map((k) => k + 1);
+    const notes = { '9': '9 µm · batch', '6': '6 µm · not used in ' + c.recipe, '3': '3 µm · batch · down to about 10 µm above the square', '0.5': c.polishOne ? '0.5 µm · one at a time · polish the last ~10 µm to the square' : '0.5 µm · batch · polish the last ~10 µm to the square' };
+    const stateOf = (k) => s.out[k] ? s.out[k].toLowerCase() + ' · off the fixture' : (this.near(s.phase, this.latest(k)) ? 'running · near switch' : 'running');
+    const rate = (k) => { const rd = s.hist.filter((h) => h.vals[k] != null); return rd.length ? ((c.start[k] - rd[0].vals[k]) / rd.length).toFixed(1) + ' µm' : '—'; };
+    const hint = s.phase === '9' ? (nearSlots.length ? 'Slot ' + nearSlots.join(', ') + ' within 30 ± 10 µm of the square. ' + c.recipe + ': switch to 3 µm.' : 'No slot near the switch point yet. Stay on 9 µm.')
+      : s.phase === '3' ? (nearSlots.length ? 'Slot ' + nearSlots.join(', ') + ' at about 10 µm or less. ' + c.recipe + ': switch to 0.5 µm polish.' : 'No slot at about 10 µm yet. Stay on 3 µm.')
+      : s.phase === '0.5' ? (c.polishOne ? 'Polish the last ~10 µm to the square, one chip at a time.' : 'Batch polish the last ~10 µm to the square. Log each polish as a pass.') : '6 µm is not part of ' + c.recipe + '.';
+    const sel = s.sel;
+
+    // ----- pass view (open / fix a logged pass)
+    let pv = {};
+    const pvIdx = s.pv ? s.hist.findIndex((h) => h.p === s.pv.p) : -1;
+    if (pvIdx >= 0) {
+      const V = s.pv, h = s.hist[pvIdx];
+      const keys = Object.keys(h.vals).sort((a, b) => a - b);
+      const num = parseFloat(V.entry), a = this.avg(pvIdx);
+      pv = {
+        title: 'Pass ' + h.p, sub: c.fx + ' · ' + h.g + ' µm · ' + keys.length + ' readings', grit: h.g + ' µm', film: c.film[h.g] || '—', avg: a == null ? '—' : a + ' µm',
+        rows: keys.map((k) => { const pr = this.prevOf(pvIdx, k); return { n: String(+k + 1), chip: short(c.chips[k]), v: h.vals[k].toFixed(1), sub: pr == null ? 'No earlier reading' : 'Removed ' + (pr - h.vals[k]).toFixed(1) + ' µm this pass', cls: V.sel === k ? 'cur' : '', edit: () => this.setPv({ sel: k, entry: String(h.vals[k]) }) }; }),
+        editing: V.sel != null, curN: V.sel != null ? String(+V.sel + 1) : '', curChip: V.sel != null ? c.chips[V.sel] : '', was: V.sel != null ? h.vals[V.sel].toFixed(1) : '',
+        entry: V.entry || '—', note: V.sel == null || isNaN(num) ? 'Type the corrected reading' : 'Removed this pass becomes ' + (this.prevOf(pvIdx, V.sel) - num).toFixed(1) + ' µm',
+        keys: this.keypad(() => this.state.pv.entry, (e) => this.setPv({ entry: e })),
+        cancel: () => this.setPv({ sel: null, entry: '' }),
+        saveReading: () => {
+          const k = V.sel, from = h.vals[k], to = parseFloat(this.state.pv.entry);
+          if (isNaN(to)) { this.say('Type the corrected reading.'); return; }
+          if (to === from) { this.setPv({ sel: null, entry: '' }); this.say('No change.'); return; }
+          const at = this.now();
+          this.setState({ hist: this.editPass(h.p, (e) => { e.vals[k] = to; e.edits.push({ what: 'Slot ' + (+k + 1), from: from.toFixed(1) + ' µm', to: to.toFixed(1) + ' µm', at }); return e; }), pv: Object.assign({}, this.state.pv, { sel: null, entry: '' }) });
+          this.say('Slot ' + (+k + 1) + ' corrected ' + from.toFixed(1) + ' → ' + to.toFixed(1) + ' µm. Averages updated.');
+        },
+        time: V.time, onTime: (e) => this.setPv({ time: e.target.value }), rpm: V.rpm, onRpm: (e) => this.setPv({ rpm: e.target.value }),
+        saveBatch: () => {
+          const nt = this.state.pv.time.trim() || '—', nr = this.state.pv.rpm.trim() || '—';
+          if (nt === h.t && nr === h.r) { this.say('No change.'); return; }
+          const at = this.now();
+          this.setState({ hist: this.editPass(h.p, (e) => { if (nt !== e.t) e.edits.push({ what: 'Time', from: e.t, to: nt, at }); if (nr !== e.r) e.edits.push({ what: 'RPM', from: e.r, to: nr, at }); e.t = nt; e.r = nr; return e; }) });
+          this.say('Pass ' + h.p + ' time and rpm updated.');
+        },
+        edits: h.edits.slice().reverse(), noEdits: h.edits.length === 0,
+        close: () => this.setState({ pv: null, toast: '' })
+      };
+    }
+
+    // ----- new pass (batch inputs, then a reading per running slot)
+    let pe = {};
+    if (s.pe) {
+      const E = s.pe, list = live;
+      const cur = E.idx >= 0 ? list[E.idx] : null;
+      const done = Object.keys(E.vals).length === list.length && list.length > 0;
+      const num = parseFloat(E.entry);
+      const nearN = list.filter((k) => E.vals[k] !== undefined && this.near(E.grit, parseFloat(E.vals[k]))).map((k) => k + 1);
+      const prev = s.hist[0];
+      pe = {
+        title: 'Pass ' + (lastPass + 1), titleCaps: 'PASS ' + (lastPass + 1), sub: c.fx + ' · ' + c.type + ' · ' + list.length + ' chips running',
+        isStep1: E.step === 1, isStep2: E.step === 2, s1: E.step === 1 ? 'on' : '', s2: E.step === 2 ? 'on' : '',
+        step1: () => this.setPe({ step: 1 }), step2: () => this.setPe({ step: 2 }),
+        grits: ['9', '6', '3', '0.5'].map((g) => ({ label: g + ' µm', cls: E.grit === g ? 'on' : '', pick: () => this.setPe({ grit: g }) })),
+        film: c.film[E.grit] || 'No ' + E.grit + ' µm film in service',
+        time: E.time, onTime: (e) => this.setPe({ time: e.target.value }), rpm: E.rpm, onRpm: (e) => this.setPe({ rpm: e.target.value }),
+        same: () => { if (!prev) return; this.setPe({ grit: prev.g, time: prev.t === '—' ? '' : prev.t, rpm: prev.r === '—' ? '' : prev.r }); this.say('Copied film, time and rpm from pass ' + prev.p + '.'); },
+        sameLabel: prev ? 'SAME AS PASS ' + prev.p : 'SAME AS LAST',
+        dots: list.map((k, i) => ({ n: String(k + 1), v: E.vals[k] !== undefined ? E.vals[k] : '—', cls: (i === E.idx ? 'cur ' : '') + (E.vals[k] !== undefined ? 'done' : ''), pick: () => this.setPe({ idx: i, entry: E.vals[k] || '' }) })),
+        entering: !done && cur != null, allDone: done,
+        curN: cur != null ? String(cur + 1) : '', curChip: cur != null ? c.chips[cur] : '', curLast: cur != null && this.latest(cur) != null ? this.latest(cur).toFixed(1) + ' µm' : '—',
+        entry: E.entry || '—',
+        note: isNaN(num) || cur == null ? 'Type the microscope reading' : 'Removed this pass: ' + (this.latest(cur) - num).toFixed(1) + ' µm' + (this.near(E.grit, num) ? ' · near switch' : ''),
+        keys: this.keypad(() => this.state.pe.entry, (e) => this.setPe({ entry: e })),
+        nextLabel: Object.keys(E.vals).length >= list.length - 1 && E.vals[cur] === undefined ? 'LAST · DONE' : 'NEXT SLOT →',
+        next: () => {
+          const P = this.state.pe;
+          if (!P.entry) { this.say('Type the microscope reading first.'); return; }
+          const vals = Object.assign({}, P.vals, { [list[P.idx]]: P.entry });
+          const ni = list.findIndex((k) => vals[k] === undefined);
+          this.setPe({ vals, idx: ni, entry: ni >= 0 && vals[list[ni]] ? vals[list[ni]] : '' });
+        },
+        switchHint: E.grit === '9' ? (nearN.length ? 'Slot ' + nearN.join(', ') + ' within 30 ± 10 µm. Switch to 3 µm next pass.' : 'No slot near the switch point yet. Stay on 9 µm.') : E.grit === '3' ? (nearN.length ? 'Slot ' + nearN.join(', ') + ' at about 10 µm or less. Switch to 0.5 µm polish next.' : 'No slot at about 10 µm yet. Stay on 3 µm.') : 'Polish until each chip reaches the square.',
+        save: () => {
+          const P = this.state.pe, vals = {};
+          list.forEach((k) => { vals[k] = parseFloat(P.vals[k]); });
+          const p = lastPass + 1;
+          this.setState({ hist: [{ p, g: P.grit, t: P.time.trim() || '—', r: P.rpm.trim() || '—', vals, edits: [] }].concat(this.state.hist), phase: P.grit, pe: null });
+          this.say('Pass ' + p + ' logged for ' + list.length + ' chips.');
+        },
+        close: () => this.setState({ pe: null })
+      };
+    }
+
+    // ----- remove a chip from the fixture
+    let ex = {};
+    if (s.ex) {
+      const X = s.ex, k = X.slot;
+      ex = {
+        title: 'REMOVE SLOT ' + (k + 1), sub: c.chips[k] + ' · after pass ' + lastPass + (this.latest(k) != null ? ' · ' + this.latest(k).toFixed(1) + ' µm left' : ''),
+        isPass: X.out === 'STAND BY', isFail: X.out !== 'STAND BY',
+        outs: [['STAND BY', 'Reached the square early'], ['REWORK', 'Fixable · back to the queue, same ID'], ['FAIL', 'Done for good']].map(([v, d]) => ({ label: v, desc: d, cls: X.out === v ? 'cur' : '', pick: () => this.setState({ ex: Object.assign({}, this.state.ex, { out: v }) }) })),
+        reasons: ['Skew over tolerance', 'Past polish square', 'Split', 'Heavy damage'].map((r) => ({ label: r, cls: X.reason === r ? 'on' : '', pick: () => this.setState({ ex: Object.assign({}, this.state.ex, { reason: r }) }) })),
+        confirmLabel: 'REMOVE · ' + X.out,
+        confirm: () => {
+          const out = Object.assign({}, this.state.out, { [k]: X.out });
+          const left = c.chips.filter((_, i) => !out[i]).length;
+          this.setState({ out, ex: null });
+          this.say(c.chips[k] + ' removed · ' + (X.out === 'STAND BY' ? 'on stand by for final inspection' : X.out === 'REWORK' ? 'back in the rework queue' : 'marked fail') + (left ? '.' : '. Run ended, fixture free.'));
+        },
+        close: () => this.setState({ ex: null })
+      };
+    }
+
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      passLabel: lastPass ? 'PASS ' + lastPass + ' DONE' : 'NO PASSES YET',
+      phases: ['9', '6', '3', '0.5'].map((p) => ({ label: p + ' µm', cls: (s.phase === p ? 'on' : '') + (p === '6' && s.phase !== '6' ? ' off' : ''), pick: () => this.setState({ phase: p }) })),
+      phaseNote: notes[s.phase],
+      slots: c.chips.map((id, k) => ({ n: String(k + 1), chip: short(id), v: s.out[k] || (this.latest(k) != null ? this.latest(k).toFixed(1) : '—'), aria: 'Slot ' + (k + 1) + ' ' + stateOf(k), cls: (k === sel ? 'cur ' : '') + (s.out[k] ? 'out' : this.near(s.phase, this.latest(k)) ? 'near' : 'done'), pick: () => this.setState({ sel: k }) })),
+      sel: { n: String(sel + 1), title: 'Slot ' + (sel + 1) + ' · ' + c.chips[sel], state: stateOf(sel), rate: rate(sel) },
+      removeLabel: s.out[sel] ? 'SLOT ' + (sel + 1) + ' IS ALREADY OFF THE FIXTURE' : 'REMOVE SLOT ' + (sel + 1) + ' FROM FIXTURE',
+      openExit: () => { if (s.out[sel]) { this.say('Slot ' + (sel + 1) + ' is already off the fixture.'); return; } this.setState({ ex: { slot: sel, out: 'REWORK', reason: 'Skew over tolerance' } }); },
+      hint,
+      hist: s.hist.map((h, i) => { const a = this.avg(i); return { p: String(h.p), g: h.g, sub: (h.t === '—' ? 'time —' : h.t) + ' · ' + (h.r === '—' ? 'rpm —' : h.r + ' rpm') + ' · ' + Object.keys(h.vals).length + ' readings' + (h.edits.length ? ' · edited' : ''), avg: a == null ? '—' : '−' + a + ' avg', last: i === s.hist.length - 1 ? 'last' : '', open: () => this.setState({ pv: { p: h.p, sel: null, entry: '', time: h.t === '—' ? '' : h.t, rpm: h.r === '—' ? '' : h.r } }) }; }),
+      nextPass: String(lastPass + 1),
+      newPass: (grit) => { if (!live.length) { this.say('No chips running on this fixture.'); return; } this.setState({ pe: { step: 1, grit: typeof grit === 'string' ? grit : s.phase, time: '', rpm: '', idx: 0, entry: '', vals: {} } }); },
+      polishLabel: c.polishOne ? 'START 0.5 µm POLISH · ONE AT A TIME' : 'LOG A BATCH POLISH PASS · 0.5 µm',
+      polish: () => { if (!live.length) { this.say('No chips running on this fixture.'); return; } this.setState({ pe: { step: 1, grit: '0.5', time: '', rpm: '', idx: 0, entry: '', vals: {} } }); },
+      photo: () => this.say('Opens the camera tagged ' + c.chips[sel] + ' · slot ' + (sel + 1) + ' · after pass ' + lastPass + '.'),
+      pvOpen: pvIdx >= 0, pv, peOpen: !!s.pe, pe, exOpen: !!s.ex, ex,
+      hasToast: !!s.toast, toast: s.toast
+    };
+  }
+}
+</script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.rowb{width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;cursor:pointer;text-align:left}.rowb.cur{background:rgba(255,176,0,.08);box-shadow:inset 3px 0 0 #ffb000}.rowb.last{border-bottom:none}
+.app button:active,.app a:active{transform:scale(.97);filter:brightness(1.25)}
+.pvo{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;background:#0b0f12;animation:pvIn .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pvIn{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
+.toast{position:absolute;left:16px;right:16px;bottom:20px;z-index:50;background:#1a2328;border-left:3px solid #4fd1e8;padding:12px 14px;font-size:14px;line-height:1.4;color:#e6edf0;box-shadow:0 12px 32px rgba(0,0,0,.55)}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="GrindPolish.dc.html" aria-label="Back to Grind &amp; Polish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>FX-LP-01</h1><div class="sub">LPDN2 · Grind &amp; Polish · recipe v3</div></div>
+<a class="ib" href="Photo.dc.html" aria-label="Take a photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg></a>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div class="ph"><span>Film phase</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab; letter-spacing: 0.06em">PASS 4 DONE</span></div>
+<div class="grid4"><sc-for list="{{phases}}" as="p" hint-placeholder-count="4"><button class="chip {{p.cls}}" onClick="{{p.pick}}" style="height: 48px; padding: 0 4px">{{p.label}}</button></sc-for></div>
+<p class="cap" style="margin-top: 8px">{{phaseNote}}</p>
+</section>
+<section class="panel d1">
+<div class="ph"><span>µm left to square</span><span class="tag">LAST READING</span></div>
+<div class="slots" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+<sc-for list="{{slots}}" as="s" hint-placeholder-count="6">
+<button class="slot {{s.cls}}" onClick="{{s.pick}}" aria-label="{{s.aria}}"><span style="display: flex; justify-content: space-between"><span class="n">{{s.n}}</span><span>{{s.chip}}</span></span><span class="v">{{s.v}}</span></button>
+</sc-for>
+</div>
+<div class="kv" style="margin-top: 10px"><span>{{sel.title}}</span><span>{{sel.state}}</span></div>
+<div class="kv"><span>Removed per pass (avg)</span><span>{{sel.rate}}</span></div>
+<a class="ghost" href="ExitSheet.dc.html" style="margin-top: 10px">REMOVE SLOT {{sel.n}} FROM FIXTURE</a>
+</section>
+<div class="hint"><span aria-hidden="true">◆</span><span>{{hint}}</span></div>
+<section class="panel d2">
+<div class="ph"><span>Pass history</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab">TAP TO OPEN OR FIX</span></div>
+<sc-for list="{{hist}}" as="h" hint-placeholder-count="4"><button class="row rowb {{h.last}}" onClick="{{h.open}}" style="color: #e6edf0"><div class="grow"><div class="t">Pass {{h.p}} · {{h.g}} µm</div><div class="s">{{h.sub}}</div></div><span style="font-size: 13px; color: #4fd1e8">{{h.avg}}</span><span class="go" aria-hidden="true">→</span></button></sc-for>
+</section>
+<a class="btn full" href="PassEntry.dc.html"><span>+ NEW PASS 5</span></a>
+<a class="sec" href="PolishOne.dc.html">START 0.5 µm POLISH · ONE AT A TIME</a>
+</main>
+<sc-if value="{{pvOpen}}" hint-placeholder-val="{{false}}">
+<div class="pvo">
+<header class="bar"><button class="ib" onClick="{{pv.close}}" aria-label="Back to FX-LP-01"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>{{pv.title}}</h1><div class="sub">{{pv.sub}}</div></div></header>
+<main class="body nt">
+<section class="panel">
+<div class="ph"><span>Readings · µm left to square</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab">TAP TO FIX</span></div>
+<sc-for list="{{pv.rows}}" as="r" hint-placeholder-count="5"><button class="row rowb {{r.cls}}" onClick="{{r.edit}}" style="color: #e6edf0"><div class="grow"><div class="t">Slot {{r.n}} · {{r.chip}}</div><div class="s">{{r.sub}}</div></div><span style="font: 600 17px 'IBM Plex Mono', monospace; color: #ffb000">{{r.v}}</span><span class="go" aria-hidden="true">✎</span></button></sc-for>
+<div class="kv" style="margin-top: 8px"><span>Average removed this pass</span><span style="color: #4fd1e8">{{pv.avg}}</span></div>
+</section>
+<sc-if value="{{pv.editing}}" hint-placeholder-val="{{false}}">
+<section class="panel pop" style="padding: 12px 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font: 600 13px 'Chakra Petch', sans-serif; letter-spacing: 0.14em; color: #ffb000">FIX SLOT {{pv.curN}} · {{pv.curChip}}</span><span style="font-size: 12px; color: #93a3ab">was {{pv.was}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 8px 0 2px; min-height: 44px"><span class="big">{{pv.entry}}</span><span style="color: #93a3ab; font-size: 14px">µm left to square</span></div>
+<div style="font-size: 12px; color: #93a3ab; margin-bottom: 10px">{{pv.note}}</div>
+<div class="keypad"><sc-for list="{{pv.keys}}" as="k" hint-placeholder-count="12"><button class="key {{k.cls}}" onClick="{{k.press}}" aria-label="{{k.aria}}">{{k.label}}</button></sc-for></div>
+<div class="grid2" style="margin-top: 10px"><button class="sec" onClick="{{pv.cancel}}">CANCEL</button><button class="btn" onClick="{{pv.saveReading}}" style="height: 48px"><span>SAVE CORRECTION</span></button></div>
+</section>
+</sc-if>
+<section class="panel d1">
+<div class="ph"><span>Batch inputs</span><span class="tag">SHARED BY ALL SLOTS</span></div>
+<div class="kv"><span>Film grit</span><span>{{pv.grit}}</span></div>
+<div class="kv"><span>Film used</span><span>F9-007</span></div>
+<div class="grid2" style="margin-top: 10px"><div><label class="lb" for="fr-pv-t">Time (m:ss)</label><input class="in" id="fr-pv-t" placeholder="—" value="{{pv.time}}" onChange="{{pv.onTime}}"></div><div><label class="lb" for="fr-pv-r">RPM</label><input class="in" id="fr-pv-r" inputmode="numeric" placeholder="—" value="{{pv.rpm}}" onChange="{{pv.onRpm}}"></div></div>
+<button class="ghost" onClick="{{pv.saveBatch}}" style="margin-top: 10px; width: 100%">SAVE TIME &amp; RPM</button>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Edit log</span></div>
+<sc-for list="{{pv.edits}}" as="e" hint-placeholder-count="1"><div class="kv pop"><span>{{e.what}} · {{e.at}}</span><span><span style="color: #93a3ab">{{e.from}}</span> → <span style="color: #ffb000">{{e.to}}</span></span></div></sc-for>
+<sc-if value="{{pv.noEdits}}" hint-placeholder-val="{{true}}"><p class="cap">No corrections. Every fix is kept here with the old value, so the analysis can be trusted.</p></sc-if>
+</section>
+</main>
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}"><div class="toast" role="status">{{toast}}</div></sc-if>
+</div>
+</sc-if>
+<nav class="tabbar" aria-label="Main">
+<a class="tab on" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab" href="Setup.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    // FX-LP-01 sample run: same numbers as the full prototype (data/build.py)
+    this.chips = ['LPDN2-0041', 'LPDN2-0042', 'LPDN2-0043', 'LPDN2-0044', 'LPDN2-0045', 'LPDN2-0046'];
+    this.out = { 1: 'FAIL', 4: 'REWORK' };
+    this.start = { 0: 152.4, 1: 128.6, 2: 166.1, 3: 174.3, 4: 141.8, 5: 135.2 };
+    this.state = {
+      phase: '9', sel: 2, pv: null, toast: '',
+      hist: [
+        { p: 4, g: '9', t: '3:00', r: '300', vals: { 0: 41.8, 2: 37.2, 3: 61.5, 4: 52.7, 5: 29.4 }, edits: [] },
+        { p: 3, g: '9', t: '3:00', r: '300', vals: { 0: 69.5, 2: 69.4, 3: 89.7, 4: 75.0, 5: 55.9 }, edits: [] },
+        { p: 2, g: '9', t: '3:00', r: '300', vals: { 0: 97.1, 1: 84.0, 2: 101.7, 3: 117.9, 4: 97.3, 5: 82.3 }, edits: [] },
+        { p: 1, g: '9', t: '3:00', r: '300', vals: { 0: 124.8, 1: 106.3, 2: 133.9, 3: 146.1, 4: 119.5, 5: 108.8 }, edits: [] }
+      ]
+    };
+  }
+  componentWillUnmount() { clearTimeout(this.tt); }
+  say(m) { this.setState({ toast: m }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 2400); }
+  now() { const d = new Date(); return 'Today ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  prevOf(idx, k) { const prev = this.state.hist[idx + 1]; return prev ? prev.vals[k] : this.start[k]; }
+  avg(idx) {
+    const h = this.state.hist[idx];
+    const d = Object.keys(h.vals).map((k) => { const a = this.prevOf(idx, k); return a == null ? null : a - h.vals[k]; }).filter((x) => x != null);
+    return d.length ? (d.reduce((x, y) => x + y, 0) / d.length).toFixed(1) : null;
+  }
+  setPv(p) { this.setState({ pv: Object.assign({}, this.state.pv, p) }); }
+  editPass(fn) {
+    const idx = this.state.hist.findIndex((h) => h.p === this.state.pv.p);
+    const hist = this.state.hist.slice();
+    hist[idx] = fn(Object.assign({}, hist[idx], { vals: Object.assign({}, hist[idx].vals), edits: hist[idx].edits.slice() }));
+    return hist;
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const notes = { '9': '9 µm · batch', '6': '6 µm · not used in recipe v3', '3': '3 µm · batch · down to about 10 µm above the square', '0.5': '0.5 µm · one at a time · polish the last ~10 µm to the square' };
+    const latest = (k) => { const h = s.hist.find((x) => x.vals[k] != null); return h ? h.vals[k] : null; };
+    const near = (v) => v != null && v <= 40;
+    const live = [0, 1, 2, 3, 4, 5].filter((k) => !this.out[k]);
+    const nearSlots = live.filter((k) => near(latest(k))).map((k) => k + 1);
+    const rate = (k) => { const rd = s.hist.filter((h) => h.vals[k] != null); return rd.length ? ((this.start[k] - rd[0].vals[k]) / rd.length).toFixed(1) + ' µm' : '—'; };
+    const stateOf = (k) => this.out[k] ? this.out[k].toLowerCase() + ' · off the fixture' : (near(latest(k)) ? 'running · near switch' : 'running');
+    const short = (id) => '#' + id.split('-')[1];
+    let pv = {};
+    const pvIdx = s.pv ? s.hist.findIndex((h) => h.p === s.pv.p) : -1;
+    if (pvIdx >= 0) {
+      const V = s.pv, h = s.hist[pvIdx];
+      const keys = Object.keys(h.vals).sort((a, b) => a - b);
+      const num = parseFloat(V.entry);
+      const a = this.avg(pvIdx);
+      pv = {
+        title: 'Pass ' + h.p, sub: 'FX-LP-01 · ' + h.g + ' µm · ' + keys.length + ' readings', grit: h.g + ' µm', avg: a == null ? '—' : a + ' µm',
+        rows: keys.map((k) => { const pr = this.prevOf(pvIdx, k); return { n: String(+k + 1), chip: short(this.chips[k]), v: h.vals[k].toFixed(1), sub: pr == null ? 'No earlier reading' : 'Removed ' + (pr - h.vals[k]).toFixed(1) + ' µm this pass', cls: V.sel === k ? 'cur' : '', edit: () => this.setPv({ sel: k, entry: String(h.vals[k]) }) }; }),
+        editing: V.sel != null, curN: V.sel != null ? String(+V.sel + 1) : '', curChip: V.sel != null ? this.chips[V.sel] : '', was: V.sel != null ? h.vals[V.sel].toFixed(1) : '',
+        entry: V.entry || '—',
+        note: V.sel == null || isNaN(num) ? 'Type the corrected reading' : 'Removed this pass becomes ' + (this.prevOf(pvIdx, V.sel) - num).toFixed(1) + ' µm',
+        keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => ({ label: k === 'del' ? '⌫' : k, aria: k === 'del' ? 'Delete' : k, cls: k === 'del' || k === '.' ? 'alt' : '', press: () => {
+          const e = this.state.pv.entry;
+          if (k === 'del') return this.setPv({ entry: e.slice(0, -1) });
+          if ((k === '.' && e.includes('.')) || e.length >= 6) return;
+          this.setPv({ entry: e + k });
+        } })),
+        cancel: () => this.setPv({ sel: null, entry: '' }),
+        saveReading: () => {
+          const k = V.sel, from = h.vals[k], to = parseFloat(this.state.pv.entry);
+          if (isNaN(to)) { this.say('Type the corrected reading.'); return; }
+          if (to === from) { this.setPv({ sel: null, entry: '' }); this.say('No change.'); return; }
+          const at = this.now();
+          this.setState({ hist: this.editPass((e) => { e.vals[k] = to; e.edits.push({ what: 'Slot ' + (+k + 1), from: from.toFixed(1) + ' µm', to: to.toFixed(1) + ' µm', at }); return e; }), pv: Object.assign({}, this.state.pv, { sel: null, entry: '' }) });
+          this.say('Slot ' + (+k + 1) + ' corrected ' + from.toFixed(1) + ' → ' + to.toFixed(1) + ' µm. Averages updated.');
+        },
+        time: V.time, onTime: (e) => this.setPv({ time: e.target.value }),
+        rpm: V.rpm, onRpm: (e) => this.setPv({ rpm: e.target.value }),
+        saveBatch: () => {
+          const nt = this.state.pv.time.trim() || '—', nr = this.state.pv.rpm.trim() || '—';
+          if (nt === h.t && nr === h.r) { this.say('No change.'); return; }
+          const at = this.now();
+          this.setState({ hist: this.editPass((e) => { if (nt !== e.t) e.edits.push({ what: 'Time', from: e.t, to: nt, at }); if (nr !== e.r) e.edits.push({ what: 'RPM', from: e.r, to: nr, at }); e.t = nt; e.r = nr; return e; }) });
+          this.say('Pass ' + h.p + ' time and rpm updated.');
+        },
+        edits: h.edits.slice().reverse(), noEdits: h.edits.length === 0,
+        close: () => this.setState({ pv: null, toast: '' })
+      };
+    }
+    const sel = s.sel;
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      phases: ['9', '6', '3', '0.5'].map((p) => ({ label: p + ' µm', cls: (s.phase === p ? 'on' : '') + (p === '6' && s.phase !== '6' ? ' off' : ''), pick: () => this.setState({ phase: p }) })),
+      phaseNote: notes[s.phase],
+      slots: this.chips.map((id, k) => ({ n: String(k + 1), chip: short(id), v: this.out[k] || latest(k).toFixed(1), aria: 'Slot ' + (k + 1) + ' ' + stateOf(k), cls: (k === sel ? 'cur ' : '') + (this.out[k] ? 'out' : near(latest(k)) ? 'near' : 'done'), pick: () => this.setState({ sel: k }) })),
+      sel: { n: String(sel + 1), title: 'Slot ' + (sel + 1) + ' · ' + this.chips[sel], state: stateOf(sel), rate: rate(sel) },
+      hint: nearSlots.length ? 'Slot ' + nearSlots.join(', ') + ' within 30 ± 10 µm of the square. Recipe v3: switch to 3 µm.' : 'No slot near the switch point yet. Stay on 9 µm.',
+      hist: s.hist.map((h, i) => { const a = this.avg(i); return { p: String(h.p), g: h.g, sub: (h.t === '—' ? 'time —' : h.t) + ' · ' + (h.r === '—' ? 'rpm —' : h.r + ' rpm') + ' · ' + Object.keys(h.vals).length + ' readings' + (h.edits.length ? ' · edited' : ''), avg: a == null ? '—' : '−' + a + ' avg', last: i === s.hist.length - 1 ? 'last' : '', open: () => this.setState({ pv: { p: h.p, sel: null, entry: '', time: h.t === '—' ? '' : h.t, rpm: h.r === '—' ? '' : h.r } }) }; }),
+      pvOpen: pvIdx >= 0, pv,
+      hasToast: !!s.toast, toast: s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

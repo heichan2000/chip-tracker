@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pass entry</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="FixtureRun.dc.html" aria-label="Back to fixture run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>Pass 5</h1><div class="sub">FX-LP-01 · LPDN2 · 4 chips running</div></div>
+</header>
+<div style="display: flex; gap: 4px; padding: 10px 16px 0">
+<button class="chip {{s1Cls}}" onClick="{{goStep1}}" style="flex: 1">1 · BATCH INPUTS</button>
+<button class="chip {{s2Cls}}" onClick="{{goStep2}}" style="flex: 1">2 · READINGS</button>
+</div>
+<sc-if value="{{isStep1}}" hint-placeholder-val="{{true}}">
+<main class="body nt">
+<section class="panel">
+<div class="ph"><span>Shared by all slots</span><span class="tag">EXAMPLE FIELDS</span></div>
+<span class="lb">Film grit</span>
+<div class="grid4" style="margin-bottom: 12px"><sc-for list="{{grits}}" as="g" hint-placeholder-count="4"><button class="chip {{g.cls}}" onClick="{{g.pick}}" style="padding: 0 4px">{{g.label}}</button></sc-for></div>
+<label class="lb" for="pe-film">Film used</label>
+<div style="display: flex; gap: 8px; margin-bottom: 12px"><select class="in" id="pe-film"><option>{{filmLabel}}</option></select><a class="ib" href="Scan.dc.html" aria-label="Scan film label" style="height: 48px; width: 48px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a></div>
+<div class="grid2" style="margin-bottom: 12px">
+<div><label class="lb" for="pe-time">Time (m:ss)</label><input class="in" id="pe-time" inputmode="numeric" placeholder="3:00" value="{{timeVal}}"></div>
+<div><label class="lb" for="pe-rpm">RPM</label><input class="in" id="pe-rpm" inputmode="numeric" placeholder="0" value="{{rpmVal}}"></div>
+</div>
+<label class="lb" for="pe-set">Machine setting</label>
+<select class="in" id="pe-set"><option>{{setVal}}</option><option>Setting A</option><option>Setting C</option></select>
+</section>
+<div class="grid2">
+<button class="ghost" onClick="{{same}}">{{sameLabel}}</button>
+<button class="sec" onClick="{{toggleTimer}}">{{timerLabel}}</button>
+</div>
+<button class="btn full" onClick="{{goStep2}}"><span>NEXT · READINGS →</span></button>
+</main>
+</sc-if>
+<sc-if value="{{isStep2}}" hint-placeholder-val="{{false}}">
+<main class="body nt" style="gap: 10px">
+<div style="display: flex; gap: 6px"><sc-for list="{{dots}}" as="d" hint-placeholder-count="4"><button class="slot {{d.cls}}" onClick="{{d.pick}}" style="flex: 1; min-height: 56px; padding: 6px" aria-label="{{d.aria}}"><span class="n">S{{d.n}}</span><span style="font-size: 13px; color: #e6edf0">{{d.v}}</span></button></sc-for></div>
+<sc-if value="{{entering}}" hint-placeholder-val="{{true}}">
+<section class="panel" style="padding: 12px 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font: 600 13px 'Chakra Petch', sans-serif; letter-spacing: 0.14em; color: #ffb000">SLOT {{cur.n}} · {{cur.chip}}</span><span style="font-size: 12px; color: #93a3ab">last {{cur.last}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 8px 0 2px; min-height: 44px"><span class="big">{{entry}}</span><span style="color: #93a3ab; font-size: 14px"><span class="mu">µm</span> left to square</span></div>
+<div style="font-size: 12px; color: #93a3ab">{{removedNote}}</div>
+</section>
+<div class="keypad"><sc-for list="{{keys}}" as="k" hint-placeholder-count="12"><button class="key {{k.cls}}" onClick="{{k.press}}" aria-label="{{k.aria}}">{{k.label}}</button></sc-for></div>
+<div class="grid2">
+<a class="sec" href="ExitSheet.dc.html">DEFECT / REMOVE</a>
+<button class="btn" onClick="{{next}}" style="height: 48px"><span>{{nextLabel}}</span></button>
+</div>
+</sc-if>
+<sc-if value="{{allDone}}" hint-placeholder-val="{{false}}">
+<section class="panel pop">
+<div class="ph"><span>Pass 5 · readings</span><span class="tag">SAMPLE</span></div>
+<sc-for list="{{summary}}" as="r" hint-placeholder-count="4"><div class="kv"><span>Slot {{r.n}} · {{r.chip}}</span><span style="color: {{r.color}}">{{r.v}} <span class="mu">µm</span></span></div></sc-for>
+<div class="hint" style="margin-top: 10px"><span aria-hidden="true">◆</span><span>{{switchHint}}</span></div>
+</section>
+<button class="btn full {{saveCls}}" onClick="{{save}}"><div class="fill" aria-hidden="true"></div><span>{{saveLabel}}</span></button>
+</sc-if>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.slots = [
+      { n: '1', chip: '#0041', last: '41.8' },
+      { n: '3', chip: '#0043', last: '37.2' },
+      { n: '4', chip: '#0044', last: '61.5' },
+      { n: '6', chip: '#0046', last: '29.4' }
+    ];
+    this.state = { step: 1, grit: '9', same: false, timer: false, secs: 0, idx: 0, entry: '', vals: {}, saved: false };
+  }
+  componentWillUnmount() { clearInterval(this.iv); clearTimeout(this.t); }
+  toggleTimer() {
+    if (this.state.timer) { clearInterval(this.iv); this.setState({ timer: false }); return; }
+    this.iv = setInterval(() => this.setState({ secs: this.state.secs + 1 }), 1000);
+    this.setState({ timer: true });
+  }
+  press(k) {
+    const e = this.state.entry;
+    if (k === 'del') return this.setState({ entry: e.slice(0, -1) });
+    if (k === '.' && e.includes('.')) return;
+    if (e.length >= 6) return;
+    this.setState({ entry: e + k });
+  }
+  next() {
+    const s = this.state;
+    if (!s.entry) return;
+    const vals = { ...s.vals, [s.idx]: s.entry };
+    const nextIdx = this.slots.findIndex((_, i) => vals[i] === undefined);
+    this.setState({ vals, idx: nextIdx, entry: nextIdx >= 0 && vals[nextIdx] ? vals[nextIdx] : '' });
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const mm = Math.floor(s.secs / 60), ss = String(s.secs % 60).padStart(2, '0');
+    const cur = this.slots[s.idx] || this.slots[0];
+    const keyDefs = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
+    const done = Object.keys(s.vals).length === this.slots.length;
+    const num = parseFloat(s.entry);
+    const near = this.slots.filter((x, i) => s.vals[i] !== undefined && parseFloat(s.vals[i]) <= 40).map((x) => x.n);
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      isStep1: s.step === 1, isStep2: s.step === 2,
+      s1Cls: s.step === 1 ? 'on' : '', s2Cls: s.step === 2 ? 'on' : '',
+      goStep1: () => this.setState({ step: 1 }), goStep2: () => this.setState({ step: 2 }),
+      grits: ['9', '6', '3', '0.5'].map((g) => ({ label: g + ' µm', cls: s.grit === g ? 'on' : '', pick: () => this.setState({ grit: g }) })),
+      filmLabel: s.grit === '9' ? 'F9-007 · 24 uses' : s.grit === '3' ? 'F3-004 · 18 uses' : s.grit === '0.5' ? 'F05-002 · 16 uses' : 'No 6 µm film in service',
+      timeVal: s.same ? '3:00' : (s.timer || s.secs ? mm + ':' + ss : ''),
+      rpmVal: s.same ? '300' : '',
+      setVal: 'Setting B',
+      same: () => this.setState({ same: true }),
+      sameLabel: s.same ? 'COPIED ✓' : 'SAME AS PASS 4',
+      toggleTimer: () => this.toggleTimer(),
+      timerLabel: s.timer ? '■ STOP ' + mm + ':' + ss : '▶ TIMER',
+      dots: this.slots.map((x, i) => ({ n: x.n, v: s.vals[i] !== undefined ? s.vals[i] : '—', aria: 'Slot ' + x.n, cls: (i === s.idx ? 'cur ' : '') + (s.vals[i] !== undefined ? 'done' : ''), pick: () => this.setState({ idx: i, entry: s.vals[i] || '' }) })),
+      entering: !done || s.idx >= 0 && s.idx < this.slots.length && !done,
+      allDone: done,
+      cur: { n: cur.n, chip: 'LPDN2-' + cur.chip.slice(1), last: cur.last + ' µm' },
+      entry: s.entry || '—',
+      removedNote: isNaN(num) ? 'Type the microscope reading' : 'Removed this pass: ' + (parseFloat(cur.last) - num).toFixed(1) + ' µm',
+      keys: keyDefs.map((k) => ({ label: k === 'del' ? '⌫' : k, aria: k === 'del' ? 'Delete' : k, cls: k === 'del' || k === '.' ? 'alt' : '', press: () => this.press(k) })),
+      next: () => this.next(),
+      nextLabel: Object.keys(s.vals).length === this.slots.length - 1 && s.vals[s.idx] === undefined ? 'LAST · DONE' : 'NEXT SLOT →',
+      summary: this.slots.map((x, i) => ({ n: x.n, chip: x.chip, v: s.vals[i] || '—', color: parseFloat(s.vals[i]) <= 40 ? '#ffb000' : '#4fd1e8' })),
+      switchHint: near.length ? 'Slot ' + near.join(', ') + ' within 30 ± 10 µm. Recipe v3: switch to 3 µm next pass.' : 'No slot near the switch point yet. Stay on 9 µm.',
+      saveCls: s.saved ? 'saved' : '',
+      saveLabel: s.saved ? 'LOGGED ✓' : 'SAVE PASS 5',
+      save: () => { this.setState({ saved: true }); clearTimeout(this.t); this.t = setTimeout(() => this.setState({ saved: false }), 1400); }
+    };
+  }
+}
+</script>
+</body>
+</html>

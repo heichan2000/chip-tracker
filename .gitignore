@@ -1,0 +1,16 @@
+node_modules/
+dist/
+target/
+*.db
+*.db-wal
+*.db-shm
+.env
+*.keystore
+*.jks
+keystore.properties
+src-tauri/gen/android/app/build/
+src-tauri/gen/android/.gradle/
+src-tauri/gen/android/build/
+test-results/
+playwright-report/
+.DS_Store

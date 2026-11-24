@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chip Tracker · design viewer</title>
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="stylesheet" href="../hud.css">
+<style>
+  html, body { margin: 0; background: #05080a; }
+  .wrap { display: flex; gap: 24px; justify-content: center; align-items: flex-start; padding: 24px; font-family: 'IBM Plex Mono', monospace; color: #c3cfd5; }
+  .list { width: 230px; font-size: 13px; line-height: 1.9; }
+  .list b { display: block; color: #ffb000; font: 600 12px 'Chakra Petch', sans-serif; letter-spacing: .14em; margin: 10px 0 2px; }
+  .list a { color: #c3cfd5; text-decoration: none; display: block; }
+  .list a.on { color: #ffb000; }
+  #frame { width: 390px; height: 844px; border: 1px solid #27343c; box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  body.shot .list { display: none; } body.shot .wrap { padding: 0; } body.shot #frame { border: 0; box-shadow: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="list" id="list"></nav>
+  <div id="frame"></div>
+</div>
+<script src="dc-lite.js"></script>
+<script>
+  // Open with a local server from the phone-v1 folder:  python -m http.server 8000  →  http://localhost:8000/viewer/viewer.html
+  const SCREENS = [
+    ['Full app', [['Prototype.dc.html', '00 · Full app prototype']]],
+    ['Work loop', [['Main.dc.html', '01 · Home'], ['Intake.dc.html', '02 · Check-In'], ['Mount.dc.html', '03 · Mount'], ['GrindPolish.dc.html', '04 · Grind & Polish'],
+      ['FixtureRun.dc.html', '05 · Fixture run · FX-LP-01'], ['FixtureRunIce.dc.html', '06 · Fixture run · FX-ICE-02'], ['PassEntry.dc.html', '07 · Pass entry'],
+      ['PolishOne.dc.html', '08 · Polish one at a time'], ['ExitSheet.dc.html', '09 · Remove chip'], ['FinalInspection.dc.html', '10 · Final inspection']]],
+    ['Chips & shared', [['Chips.dc.html', '11 · Chips'], ['ChipDetail.dc.html', '12 · Chip detail'], ['Analyze.dc.html', '13 · Analyze'], ['Scan.dc.html', '14 · Scan'],
+      ['Photo.dc.html', '15 · Photo capture'], ['FirstRun.dc.html', '16 · First run']]],
+    ['Setup', [['Setup.dc.html', '17 · Setup'], ['ChipTypeEditor.dc.html', '18 · Chip type editor'], ['FieldSheet.dc.html', '19 · Add field'], ['Recipes.dc.html', '20 · Recipes'],
+      ['Tools.dc.html', '21 · Tools & films'], ['Settings.dc.html', '22 · Settings']]]
+  ];
+  const qs = new URLSearchParams(location.search);
+  if (qs.has('shot')) document.body.classList.add('shot');
+  const list = document.getElementById('list');
+  list.innerHTML = SCREENS.map(([g, items]) => '<b>' + g.toUpperCase() + '</b>' + items.map(([f, t]) => '<a href="?s=' + f + '" data-f="' + f + '">' + t + '</a>').join('')).join('');
+  window.__dcOpen = (f) => { history.pushState({}, '', '?s=' + f + (qs.has('shot') ? '&shot' : '')); open(f); };
+  list.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a) { e.preventDefault(); window.__dcOpen(a.dataset.f); } });
+  window.addEventListener('popstate', () => open(new URLSearchParams(location.search).get('s') || 'Prototype.dc.html'));
+  function open(f) {
+    list.querySelectorAll('a').forEach((a) => a.classList.toggle('on', a.dataset.f === f));
+    window.__dcLoad('../screens/' + f, document.getElementById('frame'));
+  }
+  open(qs.get('s') || 'Prototype.dc.html');
+</script>
+</body>
+</html>

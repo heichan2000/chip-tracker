@@ -1,0 +1,946 @@
+{
+ "recipes": {
+  "v1": "Nov 11",
+  "v2": "Nov 16",
+  "v3": "Nov 20"
+ },
+ "hist": [
+  {
+   "id": "LPDN2-0001",
+   "date": "Nov 11",
+   "fx": "FX-LP-01",
+   "slot": 1,
+   "recipe": "v1",
+   "above": 141.2,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Chipping showing early",
+   "sw": 20.8,
+   "gmin": 26.1
+  },
+  {
+   "id": "LPDN2-0002",
+   "date": "Nov 11",
+   "fx": "FX-LP-01",
+   "slot": 2,
+   "recipe": "v1",
+   "above": 143.3,
+   "out": "pass",
+   "reason": "",
+   "rework": 1,
+   "rwReason": "Skew over tolerance",
+   "dev": "",
+   "sw": 17.9,
+   "gmin": 24.1
+  },
+  {
+   "id": "LPDN2-0003",
+   "date": "Nov 11",
+   "fx": "FX-LP-01",
+   "slot": 3,
+   "recipe": "v1",
+   "above": 128.5,
+   "out": "fail",
+   "reason": "Skew over tolerance",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 18.9,
+   "gmin": 29.4
+  },
+  {
+   "id": "LPDN2-0004",
+   "date": "Nov 11",
+   "fx": "FX-LP-01",
+   "slot": 4,
+   "recipe": "v1",
+   "above": 136.2,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Chipping showing early",
+   "sw": 36.1,
+   "gmin": 33.9
+  },
+  {
+   "id": "LPDN2-0005",
+   "date": "Nov 11",
+   "fx": "FX-LP-01",
+   "slot": 5,
+   "recipe": "v1",
+   "above": 173.8,
+   "out": "fail",
+   "reason": "Past polish square",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 12.3,
+   "gmin": 22.7
+  },
+  {
+   "id": "LPDN2-0006",
+   "date": "Nov 11",
+   "fx": "FX-LP-01",
+   "slot": 6,
+   "recipe": "v1",
+   "above": 139.5,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 20.6,
+   "gmin": 27.1
+  },
+  {
+   "id": "LPDN2-0007",
+   "date": "Nov 12",
+   "fx": "FX-LP-02",
+   "slot": 1,
+   "recipe": "v1",
+   "above": 134.0,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 34.6,
+   "gmin": 33.7
+  },
+  {
+   "id": "LPDN2-0008",
+   "date": "Nov 12",
+   "fx": "FX-LP-02",
+   "slot": 2,
+   "recipe": "v1",
+   "above": 128.1,
+   "out": "fail",
+   "reason": "Past polish square",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 12.4,
+   "gmin": 20.1
+  },
+  {
+   "id": "LPDN2-0009",
+   "date": "Nov 12",
+   "fx": "FX-LP-02",
+   "slot": 3,
+   "recipe": "v1",
+   "above": 159.0,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Chipping showing early",
+   "sw": 29.7,
+   "gmin": 30.6
+  },
+  {
+   "id": "LPDN2-0010",
+   "date": "Nov 12",
+   "fx": "FX-LP-02",
+   "slot": 4,
+   "recipe": "v1",
+   "above": 140.0,
+   "out": "fail",
+   "reason": "Skew over tolerance",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 41.4,
+   "gmin": 43.6
+  },
+  {
+   "id": "LPDN2-0011",
+   "date": "Nov 12",
+   "fx": "FX-LP-02",
+   "slot": 5,
+   "recipe": "v1",
+   "above": 151.3,
+   "out": "pass",
+   "reason": "",
+   "rework": 1,
+   "rwReason": "Skew over tolerance",
+   "dev": "",
+   "sw": 44.0,
+   "gmin": 40.6
+  },
+  {
+   "id": "LPDN2-0012",
+   "date": "Nov 12",
+   "fx": "FX-LP-02",
+   "slot": 6,
+   "recipe": "v1",
+   "above": 130.9,
+   "out": "fail",
+   "reason": "Split",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 29.4,
+   "gmin": 30.6
+  },
+  {
+   "id": "LPDN2-0013",
+   "date": "Nov 13",
+   "fx": "FX-LP-01",
+   "slot": 1,
+   "recipe": "v1",
+   "above": 127.0,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Removal too slow",
+   "sw": 37.4,
+   "gmin": 36.6
+  },
+  {
+   "id": "LPDN2-0014",
+   "date": "Nov 13",
+   "fx": "FX-LP-01",
+   "slot": 2,
+   "recipe": "v1",
+   "above": 140.7,
+   "out": "fail",
+   "reason": "Past polish square",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 16.9,
+   "gmin": 24.2
+  },
+  {
+   "id": "LPDN2-0015",
+   "date": "Nov 13",
+   "fx": "FX-LP-01",
+   "slot": 3,
+   "recipe": "v1",
+   "above": 154.0,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Chipping showing early",
+   "sw": 30.6,
+   "gmin": 31.2
+  },
+  {
+   "id": "LPDN2-0016",
+   "date": "Nov 13",
+   "fx": "FX-LP-01",
+   "slot": 4,
+   "recipe": "v1",
+   "above": 158.2,
+   "out": "fail",
+   "reason": "Skew over tolerance",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 17.9,
+   "gmin": 32.3
+  },
+  {
+   "id": "LPDN2-0017",
+   "date": "Nov 13",
+   "fx": "FX-LP-01",
+   "slot": 5,
+   "recipe": "v1",
+   "above": 166.1,
+   "out": "fail",
+   "reason": "Heavy damage",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 25.1,
+   "gmin": 26.4
+  },
+  {
+   "id": "LPDN2-0018",
+   "date": "Nov 13",
+   "fx": "FX-LP-01",
+   "slot": 6,
+   "recipe": "v1",
+   "above": 148.1,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 21.4,
+   "gmin": 27.3
+  },
+  {
+   "id": "LPDN2-0019",
+   "date": "Nov 16",
+   "fx": "FX-LP-02",
+   "slot": 1,
+   "recipe": "v2",
+   "above": 131.5,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Chipping showing early",
+   "sw": 29.8,
+   "gmin": 29.2
+  },
+  {
+   "id": "LPDN2-0020",
+   "date": "Nov 16",
+   "fx": "FX-LP-02",
+   "slot": 2,
+   "recipe": "v2",
+   "above": 147.5,
+   "out": "fail",
+   "reason": "Skew over tolerance",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 39.7,
+   "gmin": 43.8
+  },
+  {
+   "id": "LPDN2-0021",
+   "date": "Nov 16",
+   "fx": "FX-LP-02",
+   "slot": 3,
+   "recipe": "v2",
+   "above": 138.9,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 29.2,
+   "gmin": 32.4
+  },
+  {
+   "id": "LPDN2-0022",
+   "date": "Nov 16",
+   "fx": "FX-LP-02",
+   "slot": 4,
+   "recipe": "v2",
+   "above": 132.5,
+   "out": "pass",
+   "reason": "",
+   "rework": 1,
+   "rwReason": "Skew over tolerance",
+   "dev": "",
+   "sw": 26.6,
+   "gmin": 29.1
+  },
+  {
+   "id": "LPDN2-0023",
+   "date": "Nov 16",
+   "fx": "FX-LP-02",
+   "slot": 5,
+   "recipe": "v2",
+   "above": 154.5,
+   "out": "fail",
+   "reason": "Past polish square",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 13.8,
+   "gmin": 20.1
+  },
+  {
+   "id": "LPDN2-0024",
+   "date": "Nov 16",
+   "fx": "FX-LP-02",
+   "slot": 6,
+   "recipe": "v2",
+   "above": 145.9,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Chipping showing early",
+   "sw": 33.3,
+   "gmin": 33.6
+  },
+  {
+   "id": "LPDN2-0025",
+   "date": "Nov 18",
+   "fx": "FX-LP-01",
+   "slot": 1,
+   "recipe": "v2",
+   "above": 150.8,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 35.5,
+   "gmin": 35.6
+  },
+  {
+   "id": "LPDN2-0026",
+   "date": "Nov 18",
+   "fx": "FX-LP-01",
+   "slot": 2,
+   "recipe": "v2",
+   "above": 164.0,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Removal too slow",
+   "sw": 38.0,
+   "gmin": 35.0
+  },
+  {
+   "id": "LPDN2-0027",
+   "date": "Nov 18",
+   "fx": "FX-LP-01",
+   "slot": 3,
+   "recipe": "v2",
+   "above": 130.2,
+   "out": "fail",
+   "reason": "Split",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 23.2,
+   "gmin": 26.1
+  },
+  {
+   "id": "LPDN2-0028",
+   "date": "Nov 18",
+   "fx": "FX-LP-01",
+   "slot": 4,
+   "recipe": "v2",
+   "above": 133.1,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Chipping showing early",
+   "sw": 23.1,
+   "gmin": 25.8
+  },
+  {
+   "id": "LPDN2-0029",
+   "date": "Nov 18",
+   "fx": "FX-LP-01",
+   "slot": 5,
+   "recipe": "v2",
+   "above": 130.1,
+   "out": "fail",
+   "reason": "Heavy damage",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 22.5,
+   "gmin": 27.3
+  },
+  {
+   "id": "LPDN2-0030",
+   "date": "Nov 18",
+   "fx": "FX-LP-01",
+   "slot": 6,
+   "recipe": "v2",
+   "above": 132.4,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 28.9,
+   "gmin": 28.9
+  },
+  {
+   "id": "LPDN2-0031",
+   "date": "Nov 20",
+   "fx": "FX-LP-02",
+   "slot": 1,
+   "recipe": "v3",
+   "above": 167.4,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 30.3,
+   "gmin": 29.5
+  },
+  {
+   "id": "LPDN2-0032",
+   "date": "Nov 20",
+   "fx": "FX-LP-02",
+   "slot": 2,
+   "recipe": "v3",
+   "above": 130.1,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 34.8,
+   "gmin": 32.3
+  },
+  {
+   "id": "LPDN2-0033",
+   "date": "Nov 20",
+   "fx": "FX-LP-02",
+   "slot": 3,
+   "recipe": "v3",
+   "above": 126.2,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "Chipping showing early",
+   "sw": 25.9,
+   "gmin": 28.9
+  },
+  {
+   "id": "LPDN2-0034",
+   "date": "Nov 20",
+   "fx": "FX-LP-02",
+   "slot": 4,
+   "recipe": "v3",
+   "above": 126.4,
+   "out": "pass",
+   "reason": "",
+   "rework": 0,
+   "rwReason": "",
+   "dev": "",
+   "sw": 35.2,
+   "gmin": 34.6
+  }
+ ],
+ "extra": {
+  "LPDN2-0035": {
+   "recipe": "v3",
+   "sw": 31.4,
+   "gmin": 31.9,
+   "out": "pass"
+  },
+  "LPDN2-0036": {
+   "recipe": "v3",
+   "sw": 28.7,
+   "gmin": 30.2,
+   "out": "pass"
+  },
+  "LPDN2-0037": {
+   "recipe": "v3",
+   "sw": 17.2,
+   "gmin": 24.8,
+   "out": "fail",
+   "reason": "Past polish square"
+  }
+ },
+ "ice": [
+  {
+   "id": "ICE-0117",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 1,
+   "above": 136.8,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0118",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 2,
+   "above": 141.5,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0119",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 3,
+   "above": 132.5,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0120",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 4,
+   "above": 159.7,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0121",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 5,
+   "above": 149.0,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0122",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 6,
+   "above": 160.1,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0123",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 7,
+   "above": 139.8,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0124",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 8,
+   "above": 135.0,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0125",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 9,
+   "above": 161.5,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0128",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 12,
+   "above": 169.3,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0129",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 13,
+   "above": 163.4,
+   "out": "fail",
+   "reason": "Heavy damage"
+  },
+  {
+   "id": "ICE-0130",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 14,
+   "above": 161.3,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0131",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 15,
+   "above": 161.8,
+   "out": "pass",
+   "reason": ""
+  },
+  {
+   "id": "ICE-0132",
+   "date": "Nov 22",
+   "fx": "FX-ICE-02",
+   "slot": 16,
+   "above": 158.3,
+   "out": "pass",
+   "reason": ""
+  }
+ ],
+ "stats": {
+  "pf": {
+   "v1": {
+    "rate": 56,
+    "n": 18
+   },
+   "v2": {
+    "rate": 67,
+    "n": 12
+   },
+   "v3": {
+    "rate": 75,
+    "n": 8
+   }
+  },
+  "pareto": [
+   [
+    "Skew over tolerance",
+    9
+   ],
+   [
+    "Past polish square",
+    5
+   ],
+   [
+    "Split",
+    3
+   ],
+   [
+    "Heavy damage",
+    2
+   ]
+  ],
+  "events": 19,
+  "chipsPerRecipe": {
+   "v1": 18,
+   "v2": 12,
+   "v3": 14
+  },
+  "devPerRecipe": {
+   "v1": {
+    "Chipping showing early": 4,
+    "Removal too slow": 1
+   },
+   "v2": {
+    "Chipping showing early": 3,
+    "Removal too slow": 1
+   },
+   "v3": {
+    "Chipping showing early": 1
+   }
+  },
+  "scatterN": 37
+ },
+ "scatter": [
+  {
+   "id": "LPDN2-0001",
+   "sw": 20.8,
+   "g": 26.1,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0002",
+   "sw": 17.9,
+   "g": 24.1,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0003",
+   "sw": 18.9,
+   "g": 29.4,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0004",
+   "sw": 36.1,
+   "g": 33.9,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0005",
+   "sw": 12.3,
+   "g": 22.7,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0006",
+   "sw": 20.6,
+   "g": 27.1,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0007",
+   "sw": 34.6,
+   "g": 33.7,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0008",
+   "sw": 12.4,
+   "g": 20.1,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0009",
+   "sw": 29.7,
+   "g": 30.6,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0010",
+   "sw": 41.4,
+   "g": 43.6,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0011",
+   "sw": 44.0,
+   "g": 40.6,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0012",
+   "sw": 29.4,
+   "g": 30.6,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0013",
+   "sw": 37.4,
+   "g": 36.6,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0014",
+   "sw": 16.9,
+   "g": 24.2,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0015",
+   "sw": 30.6,
+   "g": 31.2,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0016",
+   "sw": 17.9,
+   "g": 32.3,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0017",
+   "sw": 25.1,
+   "g": 26.4,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0018",
+   "sw": 21.4,
+   "g": 27.3,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0019",
+   "sw": 29.8,
+   "g": 29.2,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0020",
+   "sw": 39.7,
+   "g": 43.8,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0021",
+   "sw": 29.2,
+   "g": 32.4,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0022",
+   "sw": 26.6,
+   "g": 29.1,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0023",
+   "sw": 13.8,
+   "g": 20.1,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0024",
+   "sw": 33.3,
+   "g": 33.6,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0025",
+   "sw": 35.5,
+   "g": 35.6,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0026",
+   "sw": 38.0,
+   "g": 35.0,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0027",
+   "sw": 23.2,
+   "g": 26.1,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0028",
+   "sw": 23.1,
+   "g": 25.8,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0029",
+   "sw": 22.5,
+   "g": 27.3,
+   "f": true
+  },
+  {
+   "id": "LPDN2-0030",
+   "sw": 28.9,
+   "g": 28.9,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0031",
+   "sw": 30.3,
+   "g": 29.5,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0032",
+   "sw": 34.8,
+   "g": 32.3,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0033",
+   "sw": 25.9,
+   "g": 28.9,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0034",
+   "sw": 35.2,
+   "g": 34.6,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0035",
+   "sw": 31.4,
+   "g": 31.9,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0036",
+   "sw": 28.7,
+   "g": 30.2,
+   "f": false
+  },
+  {
+   "id": "LPDN2-0037",
+   "sw": 17.2,
+   "g": 24.8,
+   "f": true
+  }
+ ]
+}

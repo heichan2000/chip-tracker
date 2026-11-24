@@ -1,0 +1,1650 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chip Tracker prototype</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.scr{position:absolute;left:0;right:0;top:4px;bottom:0;display:flex;flex-direction:column;background:#0b0f12}
+.in-r{animation:inR .32s cubic-bezier(.2,.8,.2,1) both}@keyframes inR{from{opacity:0;transform:translateX(56px)}to{opacity:1;transform:none}}
+.in-l{animation:inL .32s cubic-bezier(.2,.8,.2,1) both}@keyframes inL{from{opacity:0;transform:translateX(-56px)}to{opacity:1;transform:none}}
+.in-f{animation:inF .26s ease-out both}@keyframes inF{from{opacity:0}to{opacity:1}}
+.scr .sweep{top:64px}
+.tab.on::before{display:none}
+.tind{position:absolute;top:-1px;left:0;width:25%;height:3px;transition:transform .32s cubic-bezier(.7,0,.2,1);pointer-events:none}
+.tind::after{content:'';position:absolute;left:24%;right:24%;top:0;bottom:0;background:#ffb000;box-shadow:0 0 10px rgba(255,176,0,.6)}
+.tind.p1{transform:translateX(100%)}.tind.p2{transform:translateX(200%)}.tind.p3{transform:translateX(300%)}
+.app button,.app a{-webkit-tap-highlight-color:transparent;transition:transform .09s ease-out,background .2s,color .2s,border-color .2s,filter .12s}
+.app button:active,.app a:active{transform:scale(.96);filter:brightness(1.25)}
+.toast{position:absolute;left:16px;right:16px;bottom:88px;z-index:30;background:#1a2328;border-left:3px solid #4fd1e8;padding:12px 14px;font-size:14px;line-height:1.4;color:#e6edf0;animation:toastIn .3s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 12px 32px rgba(0,0,0,.55)}
+.toast.low{bottom:20px}
+@keyframes toastIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.fxc{display:block;width:100%;text-align:left;font:inherit;color:#e6edf0;padding:10px;background:#0e1418;border:1px solid #27343c;margin-bottom:8px;cursor:pointer}
+.fxc:hover{border-color:#ffb000}
+.wq{gap:12px}.wq .wn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;line-height:1}
+.wq .wn b{font:700 22px 'Chakra Petch',sans-serif;color:#ffb000}.wq .wn small{font:600 9px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#93a3ab;margin-top:3px}
+.sts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.sts>span{display:inline-flex;align-items:center;gap:6px;font:600 10px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:#c3cfd5;padding:4px 7px;background:#11171b;border:1px solid #27343c}
+.sts i{display:inline-block;width:8px;height:8px}.sts b{color:#e6edf0;font-weight:700}.sts .zero{opacity:.42}
+.st-r i{background:#4fd1e8}.st-p i{background:#93a3ab}.st-w i{background:#ffb000}.st-f i{background:#ff6b3d}
+.sd{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#4fd1e8;animation:sdIn .4s ease-out both}.sd.f{border-radius:0;background:#ff6b3d}
+@keyframes sdIn{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+.sx,.sy{position:absolute;font:500 10px 'IBM Plex Mono',monospace;color:#93a3ab;transform:translateX(-50%);white-space:nowrap}.sy{left:0;transform:none}
+.rwdiv{margin-top:12px;padding-top:8px;border-top:1px dashed #33444e;font:600 10px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#93a3ab}
+.wq.rw .wn b{color:#ffb000}
+.wq.zero{opacity:.42}.wq.zero .wn b{color:#93a3ab}
+.row.pop{animation:rowIn .45s cubic-bezier(.2,.8,.2,1) both;background:rgba(79,209,232,.06)}
+@keyframes rowIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+.rowb.cur{background:rgba(255,176,0,.08);box-shadow:inset 3px 0 0 #ffb000}
+.rowb{width:100%;background:none;border-left:none;border-right:none;border-top:none;font:inherit;cursor:pointer;text-align:left}
+.ck{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-bottom:1px solid #1e292f}
+.ck .seg{width:136px}
+.ng.on{background:#ff6b3d !important}
+.st{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:58px;border-bottom:1px solid #1e292f}
+.st .k{font:700 15px 'Chakra Petch',sans-serif;color:#ffb000}
+.md{font:600 10px/1 'Chakra Petch',sans-serif;letter-spacing:.12em;padding:4px 6px;border:1px solid #33444e;color:#c3cfd5;white-space:nowrap}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-height:48px;border-bottom:1px solid #1e292f;font-size:14px}
+.ty{font-size:11px;letter-spacing:.08em;color:#4fd1e8;padding:3px 6px;background:#1a2328;white-space:nowrap}
+.gh{font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#93a3ab;margin:12px 0 2px}
+.tile{min-height:52px;border:1px solid #27343c;background:#0e1418;color:#c3cfd5;text-align:left;padding:6px 10px;font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.tile b{font:600 13px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:#e6edf0}.tile small{font-size:11px;color:#93a3ab}
+.tile.on{border-color:#4fd1e8;background:rgba(79,209,232,.1);box-shadow:inset 3px 0 0 #4fd1e8}
+.och{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 4px 0 10px;background:#1a2328;border-left:3px solid #ffb000;font-size:13px}
+.x{width:30px;height:30px;border:none;background:none;color:#93a3ab;font:inherit;cursor:pointer}
+.tl{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px;align-items:center;min-height:56px;border-bottom:1px solid #1e292f}
+.dot{animation:pop .4s ease-out both;transform-box:fill-box;transform-origin:center}
+.sl{position:absolute;left:8px;right:8px;height:2px;background:#ffb000;box-shadow:0 0 12px #ffb000;animation:scanl 1.6s ease-in-out infinite alternate}@keyframes scanl{from{top:10%}to{top:88%}}
+.flash{animation:flash .35s ease-out both}@keyframes flash{from{background:rgba(255,255,255,.55)}to{background:rgba(255,255,255,0)}}
+.shutter{width:76px;height:76px;border:3px solid #ffb000;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.shutter span{display:block;width:56px;height:56px;background:#ffb000;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.tlr{position:relative;padding-left:22px}
+.tlr::before{content:'';position:absolute;left:6px;top:6px;bottom:6px;width:1px;background:#33444e}
+.ev{position:relative;padding-bottom:12px}
+.ev::before{content:'';position:absolute;left:-20px;top:5px;width:9px;height:9px;background:#4fd1e8;transform:rotate(45deg)}
+.ev.f::before{background:#ff6b3d}.ev.w::before{background:#ffb000}
+.ev .w1{font-size:12px;color:#93a3ab}.ev .w2{font-size:14px;line-height:1.4}
+
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+
+<!-- ================= FLOOR ================= -->
+<sc-if value="{{isFloor}}" hint-placeholder-val="{{true}}">
+<div class="scr {{anim}}">
+<header class="bar"><div class="tt"><h1>Home</h1><div class="sub">{{fl.subtitle}}</div></div><button class="ib" onClick="{{fl.goIntake}}" aria-label="Check in chips"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div class="ph"><span>Waiting for you</span><span style="color: #93a3ab; font-size: 12px; font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.08em">CHIPS PER STEP · TAP TO START</span></div>
+<sc-for list="{{fl.wait}}" as="w" hint-placeholder-count="5"><button class="row rowb wq {{w.cls}}" onClick="{{w.go}}" style="color: #e6edf0" aria-label="{{w.aria}}"><span class="wn"><b>{{w.n}}</b><small>{{w.unit}}</small></span><div class="grow"><div class="t">{{w.label}}</div><div class="s">{{w.sub}}</div></div><span class="go" aria-hidden="true">→</span></button></sc-for>
+<sc-if value="{{fl.hasRework}}" hint-placeholder-val="{{true}}"><div class="rwdiv">OFF THE ROUTE · ONLY FOR FAILED CHIPS</div><button class="row rowb wq rw" onClick="{{fl.goRework}}" style="color: #e6edf0; border-bottom: none" aria-label="Failed chips set for rework: {{fl.rwN}}"><span class="wn"><b>{{fl.rwN}}</b><small>{{fl.rwUnit}}</small></span><div class="grow"><div class="t">Failed chips</div><div class="s">Set for rework · remount when ready</div></div><span class="go" aria-hidden="true">→</span></button></sc-if>
+</section>
+<div class="grid2"><button class="ghost" onClick="{{fl.goIntake}}">+ CHECK-IN</button><button class="sec" onClick="{{fl.goMount}}">MOUNT</button></div>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= CHECK-IN ================= -->
+<sc-if value="{{isIntake}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Check-In</h1><div class="sub">{{ik.progress}}</div></div><button class="ib" onClick="{{goScan}}" aria-label="Scan with camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></button></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<sc-if value="{{ik.has}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<span class="lb">Next expected chip</span>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="font: 700 22px 'Chakra Petch', sans-serif; letter-spacing: 0.06em; color: #ffb000">{{ik.id}}</span><span style="font-size: 12px; color: #4fd1e8; letter-spacing: 0.08em">● SCANNER READY</span></div>
+<div class="track" style="margin-top: 10px"><div class="bar-f" style="width: {{ik.pct}}"></div></div>
+</section>
+<section class="panel d1">
+<div class="ph"><span>Checks</span><span class="tag">EXAMPLE FIELDS</span></div>
+<sc-for list="{{ik.checks}}" as="c" hint-placeholder-count="3"><div class="ck"><span style="font-size: 14px">{{c.label}}</span><div class="seg"><button class="chip {{c.okCls}}" onClick="{{c.ok}}">OK</button><button class="chip ng {{c.ngCls}}" onClick="{{c.ng}}">NG</button></div></div></sc-for>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Pre-measure</span></div>
+<div class="grid2">
+<div><label class="lb" for="p-ik-sq">Above square (<span class="mu">µm</span>)</label><input class="in" id="p-ik-sq" inputmode="decimal" placeholder="e.g. 175" value="{{ik.above}}" onChange="{{ik.onAbove}}"></div>
+<div><label class="lb" for="p-ik-th">Thickness (<span class="mu">µm</span>)</label><input class="in" id="p-ik-th" inputmode="decimal" placeholder="0.0"></div>
+</div>
+<div style="display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; margin-top: 10px">
+<button class="photo" onClick="{{goPhoto}}" style="height: 88px; justify-content: center; align-items: center; color: #ffb000; font-size: 12px; letter-spacing: 0.1em; cursor: pointer">+ PHOTO</button>
+<div><label class="lb" for="p-ik-n">Notes</label><input class="in" id="p-ik-n" placeholder="Optional"></div>
+</div>
+</section>
+<section class="panel d3">
+<div class="ph"><span>Result</span></div>
+<div class="seg" style="margin-bottom: 12px"><button class="chip {{ik.accCls}}" onClick="{{ik.accept}}" style="height: 52px">ACCEPT → MOUNT</button><button class="chip ng {{ik.rejCls}}" onClick="{{ik.reject}}" style="height: 52px">REJECT</button></div>
+<sc-if value="{{ik.rejected}}" hint-placeholder-val="{{false}}"><div class="pop" style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px"><sc-for list="{{ik.reasons}}" as="r" hint-placeholder-count="3"><button class="chip {{r.cls}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for></div></sc-if>
+<button class="btn full" onClick="{{ik.save}}"><span>SAVE · NEXT CHIP</span></button>
+</section>
+</sc-if>
+<sc-if value="{{ik.allDone}}" hint-placeholder-val="{{false}}">
+<section class="panel pop"><div class="ph"><span>All expected chips received</span></div><p class="cap">Accepted chips are waiting to mount. Import another expected list from Settings, or scan a chip.</p></section>
+<button class="btn full" onClick="{{fl.goMount}}"><span>GO TO MOUNT</span></button>
+</sc-if>
+<section class="panel d4">
+<div class="ph"><span>This session · {{ik.logCount}}</span></div>
+<sc-for list="{{ik.log}}" as="l" hint-placeholder-count="3"><div class="row {{l.cls}}"><div class="grow"><div class="t">{{l.id}}</div><div class="s">{{l.sub}}</div></div><span class="res {{l.res}}">{{l.label}}</span></div></sc-for>
+<sc-if value="{{ik.noLog}}" hint-placeholder-val="{{false}}"><p class="cap">Nothing saved yet this session.</p></sc-if>
+</section>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= MOUNT ================= -->
+<sc-if value="{{isMount}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Mount</h1><div class="sub">LPDN2 · only LPDN2 fixtures</div></div><button class="ib" onClick="{{goScan}}" aria-label="Scan with camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></button></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<span class="lb">Fixture</span>
+<div class="seg"><sc-for list="{{mt.fixtures}}" as="f" hint-placeholder-count="2"><button class="chip {{f.cls}}" onClick="{{f.pick}}" style="height: 52px">{{f.label}}</button></sc-for></div>
+<p class="cap" style="margin-top: 8px">{{mt.info}}</p>
+</section>
+<sc-if value="{{mt.hasFx}}" hint-placeholder-val="{{true}}">
+<section class="panel d1">
+<div class="ph"><span>Slots · {{mt.filledLabel}}</span><span style="font-size: 12px; color: #93a3ab; font-family: 'IBM Plex Mono', monospace">TAP A SLOT TO SELECT</span></div>
+<div class="slots" style="grid-template-columns: repeat(3, minmax(0, 1fr))"><sc-for list="{{mt.slots}}" as="x" hint-placeholder-count="6"><button class="slot {{x.cls}}" onClick="{{x.pick}}" aria-label="{{x.aria}}"><span class="n">{{x.n}}</span><span class="v" style="font-size: 13px">{{x.chip}}</span></button></sc-for></div>
+<div class="hint c" style="margin-top: 10px"><span aria-hidden="true">▸</span><span>{{mt.prompt}}</span></div>
+<sc-if value="{{mt.selFilled}}" hint-placeholder-val="{{false}}"><div class="pop" style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 8px 10px; background: #11171b; border-left: 3px solid #ffb000"><span style="font-size: 13px">Slot {{mt.selN}} · {{mt.selChip}}</span><button class="chip" onClick="{{mt.unmountSel}}" style="height: 40px; font-size: 12px">BACK TO WAITING</button></div></sc-if>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Waiting · tap to place</span></div>
+<sc-for list="{{mt.waiting}}" as="w" hint-placeholder-count="3"><button class="row rowb" onClick="{{w.place}}" style="color: #e6edf0"><div class="grow"><div class="t">{{w.id}}</div><div class="s">{{w.sub}}</div></div><sc-if value="{{w.rework}}" hint-placeholder-val="{{false}}"><span class="res rework">{{w.rwLabel}}</span></sc-if><span class="go" aria-hidden="true">+</span></button></sc-for>
+<sc-if value="{{mt.none}}" hint-placeholder-val="{{false}}"><p class="cap">Nothing waiting for LPDN2. Accept chips at Check-In first.</p></sc-if>
+</section>
+<button class="btn full" onClick="{{mt.start}}"><span>START RUN · {{mt.filledShort}}</span></button>
+</sc-if>
+<sc-if value="{{mt.allBusy}}" hint-placeholder-val="{{false}}"><section class="panel pop"><p class="cap" style="color: #e6edf0">Every LPDN2 fixture is on the machine. Finish a run, or add a fixture in Setup.</p></section></sc-if>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= GRIND & POLISH ================= -->
+<sc-if value="{{isGp}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Grind &amp; Polish</h1><div class="sub">{{gp.sub}}</div></div><button class="ib" onClick="{{goScan}}" aria-label="Scan a chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></button></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div class="ph"><span>On the machine</span><span class="tag">SAMPLE DATA</span></div>
+<sc-for list="{{gp.runs}}" as="r" hint-placeholder-count="2">
+<button class="fxc" onClick="{{r.open}}">
+<span style="display: flex; justify-content: space-between; align-items: baseline"><span style="font: 700 16px 'Chakra Petch', sans-serif; letter-spacing: 0.08em; color: #ffb000">{{r.fx}}</span><span class="res run">{{r.badge}}</span></span>
+<span style="display: block; font-size: 13px; color: #c3cfd5; margin: 4px 0 8px">{{r.sub}}</span>
+<span class="mini" style="grid-template-columns: repeat({{r.cols}}, minmax(0, 1fr))"><sc-for list="{{r.mini}}" as="m" hint-placeholder-count="6"><i class="{{m.cls}}"></i></sc-for></span>
+<span class="sts"><sc-for list="{{r.sts}}" as="t" hint-placeholder-count="4"><span class="st-{{t.cls}} {{t.zero}}"><i></i>{{t.label}} <b>{{t.n}}</b></span></sc-for></span>
+<span style="display: block; text-align: right; font-size: 12px; color: #ffb000; margin-top: 8px">{{r.nearTxt}}</span>
+</button>
+</sc-for>
+<sc-if value="{{gp.noRuns}}" hint-placeholder-val="{{false}}"><p class="cap" style="padding: 8px 0">No fixture on the machine. Mount chips to start a run.</p></sc-if>
+</section>
+<div class="hint"><span aria-hidden="true">◆</span><span>{{gp.hint}}</span></div>
+<button class="ghost" onClick="{{fl.goMount}}">+ MOUNT ANOTHER FIXTURE</button>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= FIXTURE RUN ================= -->
+<sc-if value="{{isRun}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>{{rn.title}}</h1><div class="sub">{{rn.sub}}</div></div><button class="ib" onClick="{{goPhoto}}" aria-label="Take a photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg></button></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<sc-if value="{{rn.none}}" hint-placeholder-val="{{false}}"><section class="panel pop"><div class="ph"><span>Fixture is free</span></div><p class="cap">This run has ended. Its chips moved on to their next step.</p></section><button class="btn full" onClick="{{tFloor}}"><span>BACK TO HOME</span></button></sc-if>
+<sc-if value="{{rn.has}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<div class="ph"><span>Film phase</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab">{{rn.passLabel}}</span></div>
+<div class="grid4"><sc-for list="{{rn.phases}}" as="p" hint-placeholder-count="4"><button class="chip {{p.cls}}" onClick="{{p.pick}}" style="height: 48px; padding: 0 4px">{{p.label}}</button></sc-for></div>
+<p class="cap" style="margin-top: 8px">{{rn.phaseNote}}</p>
+</section>
+<section class="panel d1">
+<div class="ph"><span><span class="mu">µm</span> left to square</span><span class="tag">LAST READING</span></div>
+<div class="slots" style="grid-template-columns: repeat({{rn.cols}}, minmax(0, 1fr))"><sc-for list="{{rn.slots}}" as="x" hint-placeholder-count="6"><button class="slot {{x.cls}}" onClick="{{x.pick}}" aria-label="{{x.aria}}" style="min-height: {{rn.slotH}}"><span style="display: flex; justify-content: space-between"><span class="n">{{x.n}}</span><span>{{x.chip}}</span></span><span class="v" style="font-size: {{rn.vSize}}">{{x.v}}</span></button></sc-for></div>
+<div class="kv" style="margin-top: 10px"><span>{{rn.selTitle}}</span><span>{{rn.selState}}</span></div>
+<div class="kv"><span>Removed per pass (avg)</span><span>{{rn.selRate}}</span></div>
+<div class="grid2" style="margin-top: 10px"><button class="sec" onClick="{{rn.openChip}}">CHIP HISTORY</button><button class="ghost" onClick="{{rn.remove}}">{{rn.removeLabel}}</button></div>
+</section>
+<div class="hint"><span aria-hidden="true">◆</span><span>{{rn.hint}}</span></div>
+<section class="panel d2">
+<div class="ph"><span>Pass history</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab">TAP TO OPEN OR FIX</span></div>
+<sc-for list="{{rn.hist}}" as="h" hint-placeholder-count="3"><button class="row rowb" onClick="{{h.open}}" style="color: #e6edf0"><div class="grow"><div class="t">Pass {{h.p}} · {{h.g}} <span class="mu">µm</span></div><div class="s">{{h.sub}}</div></div><span style="font-size: 13px; color: #4fd1e8">{{h.avgTxt}}</span><span class="go" aria-hidden="true">→</span></button></sc-for>
+<sc-if value="{{rn.noHist}}" hint-placeholder-val="{{false}}"><p class="cap">No passes yet. Log the first one.</p></sc-if>
+</section>
+<button class="btn full" onClick="{{rn.newPass}}"><span>+ NEW PASS {{rn.nextPass}}</span></button>
+<button class="sec" onClick="{{rn.polish}}">{{rn.polishLabel}}</button>
+</sc-if>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= PASS ENTRY ================= -->
+<sc-if value="{{isPass}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>{{pe.title}}</h1><div class="sub">{{pe.sub}}</div></div></header>
+<div style="display: flex; gap: 4px; padding: 10px 16px 0"><button class="chip {{pe.s1Cls}}" onClick="{{pe.goStep1}}" style="flex: 1">1 · BATCH INPUTS</button><button class="chip {{pe.s2Cls}}" onClick="{{pe.goStep2}}" style="flex: 1">2 · READINGS</button></div>
+<sc-if value="{{pe.isStep1}}" hint-placeholder-val="{{true}}">
+<main class="body nt in-f">
+<section class="panel">
+<div class="ph"><span>Shared by all slots</span><span class="tag">EXAMPLE FIELDS</span></div>
+<span class="lb">Film grit</span>
+<div class="grid4" style="margin-bottom: 12px"><sc-for list="{{pe.grits}}" as="g" hint-placeholder-count="4"><button class="chip {{g.cls}}" onClick="{{g.pick}}" style="padding: 0 4px">{{g.label}}</button></sc-for></div>
+<label class="lb" for="p-pe-f">Film used</label>
+<div style="display: flex; gap: 8px; margin-bottom: 12px"><select class="in" id="p-pe-f"><option>{{pe.filmLabel}}</option></select><button class="ib" onClick="{{goScan}}" aria-label="Scan film label" style="width: 48px; height: 48px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></button></div>
+<div class="grid2" style="margin-bottom: 12px"><div><label class="lb" for="p-pe-t">Time (m:ss)</label><input class="in" id="p-pe-t" placeholder="3:00" value="{{pe.timeVal}}" onChange="{{pe.onTime}}"></div><div><label class="lb" for="p-pe-r">RPM</label><input class="in" id="p-pe-r" inputmode="numeric" placeholder="0" value="{{pe.rpmVal}}" onChange="{{pe.onRpm}}"></div></div>
+<label class="lb" for="p-pe-s">Machine setting</label><select class="in" id="p-pe-s"><option>Setting B</option><option>Setting A</option><option>Setting C</option></select>
+</section>
+<div class="grid2"><button class="ghost" onClick="{{pe.same}}">{{pe.sameLabel}}</button><button class="sec" onClick="{{pe.toggleTimer}}">{{pe.timerLabel}}</button></div>
+<button class="btn full" onClick="{{pe.goStep2}}"><span>NEXT · READINGS →</span></button>
+</main>
+</sc-if>
+<sc-if value="{{pe.isStep2}}" hint-placeholder-val="{{false}}">
+<main class="body nt in-f" style="gap: 10px">
+<div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{pe.dots}}" as="d" hint-placeholder-count="4"><button class="slot {{d.cls}}" onClick="{{d.pick}}" style="flex: 1 0 18%; min-height: 54px; padding: 6px" aria-label="{{d.aria}}"><span class="n">S{{d.n}}</span><span style="font-size: 13px; color: #e6edf0">{{d.v}}</span></button></sc-for></div>
+<sc-if value="{{pe.entering}}" hint-placeholder-val="{{true}}">
+<section class="panel" style="padding: 12px 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font: 600 13px 'Chakra Petch', sans-serif; letter-spacing: 0.14em; color: #ffb000">SLOT {{pe.cur.n}} · {{pe.cur.chip}}</span><span style="font-size: 12px; color: #93a3ab">last {{pe.cur.last}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 8px 0 2px; min-height: 44px"><span class="big">{{pe.entry}}</span><span style="color: #93a3ab; font-size: 14px"><span class="mu">µm</span> left to square</span></div>
+<div style="font-size: 12px; color: #93a3ab">{{pe.removedNote}}</div>
+</section>
+<div class="keypad"><sc-for list="{{pe.keys}}" as="k" hint-placeholder-count="12"><button class="key {{k.cls}}" onClick="{{k.press}}" aria-label="{{k.aria}}">{{k.label}}</button></sc-for></div>
+<div class="grid2"><button class="sec" onClick="{{pe.defect}}">DEFECT / REMOVE</button><button class="btn" onClick="{{pe.next}}" style="height: 48px"><span>{{pe.nextLabel}}</span></button></div>
+</sc-if>
+<sc-if value="{{pe.allDone}}" hint-placeholder-val="{{false}}">
+<section class="panel pop">
+<div class="ph"><span>{{pe.title}} · readings</span><span style="font-size: 12px; color: #93a3ab; font-family: 'IBM Plex Mono', monospace">TAP A SLOT TO FIX</span></div>
+<sc-for list="{{pe.summary}}" as="r" hint-placeholder-count="4"><div class="kv"><span>Slot {{r.n}} · {{r.chip}}</span><span style="color: {{r.color}}">{{r.v}} <span class="mu">µm</span></span></div></sc-for>
+<div class="hint" style="margin-top: 10px"><span aria-hidden="true">◆</span><span>{{pe.switchHint}}</span></div>
+</section>
+<button class="btn full {{pe.saveCls}}" onClick="{{pe.save}}"><div class="fill" aria-hidden="true"></div><span>{{pe.saveLabel}}</span></button>
+</sc-if>
+</main>
+</sc-if>
+</div>
+</sc-if>
+
+<!-- ================= PASS VIEW / CORRECT ================= -->
+<sc-if value="{{isPassview}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>{{pv.title}}</h1><div class="sub">{{pv.sub}}</div></div></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body nt">
+<sc-if value="{{pv.has}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<div class="ph"><span>Readings · <span class="mu">µm</span> left to square</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab">TAP TO FIX</span></div>
+<sc-for list="{{pv.rows}}" as="r" hint-placeholder-count="5"><button class="row rowb {{r.cls}}" onClick="{{r.edit}}" style="color: #e6edf0"><div class="grow"><div class="t">Slot {{r.n}} · {{r.chip}}</div><div class="s">{{r.sub}}</div></div><span style="font: 600 17px 'IBM Plex Mono', monospace; color: #ffb000">{{r.v}}</span><span class="go" aria-hidden="true">✎</span></button></sc-for>
+<div class="kv" style="margin-top: 8px"><span>Average removed this pass</span><span style="color: #4fd1e8">{{pv.avg}}</span></div>
+</section>
+<sc-if value="{{pv.editing}}" hint-placeholder-val="{{false}}">
+<section class="panel pop" style="padding: 12px 14px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font: 600 13px 'Chakra Petch', sans-serif; letter-spacing: 0.14em; color: #ffb000">FIX SLOT {{pv.cur.n}} · {{pv.cur.chip}}</span><span style="font-size: 12px; color: #93a3ab">was {{pv.cur.was}}</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 8px 0 2px; min-height: 44px"><span class="big">{{pv.entry}}</span><span style="color: #93a3ab; font-size: 14px"><span class="mu">µm</span> left to square</span></div>
+<div style="font-size: 12px; color: #93a3ab; margin-bottom: 10px">{{pv.note}}</div>
+<div class="keypad"><sc-for list="{{pv.keys}}" as="k" hint-placeholder-count="12"><button class="key {{k.cls}}" onClick="{{k.press}}" aria-label="{{k.aria}}">{{k.label}}</button></sc-for></div>
+<div class="grid2" style="margin-top: 10px"><button class="sec" onClick="{{pv.cancel}}">CANCEL</button><button class="btn" onClick="{{pv.saveReading}}" style="height: 48px"><span>SAVE CORRECTION</span></button></div>
+</section>
+</sc-if>
+<section class="panel d1">
+<div class="ph"><span>Batch inputs</span><span class="tag">SHARED BY ALL SLOTS</span></div>
+<div class="kv"><span>Film grit</span><span>{{pv.grit}}</span></div>
+<div class="kv"><span>Film used</span><span>{{pv.film}}</span></div>
+<div class="grid2" style="margin-top: 10px"><div><label class="lb" for="p-pv-t">Time (m:ss)</label><input class="in" id="p-pv-t" placeholder="—" value="{{pv.timeVal}}" onChange="{{pv.onTime}}"></div><div><label class="lb" for="p-pv-r">RPM</label><input class="in" id="p-pv-r" inputmode="numeric" placeholder="—" value="{{pv.rpmVal}}" onChange="{{pv.onRpm}}"></div></div>
+<button class="ghost" onClick="{{pv.saveBatch}}" style="margin-top: 10px; width: 100%">SAVE TIME &amp; RPM</button>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Edit log</span></div>
+<sc-for list="{{pv.edits}}" as="e" hint-placeholder-count="1"><div class="kv"><span>{{e.what}} · {{e.at}}</span><span><span style="color: #93a3ab">{{e.from}}</span> → <span style="color: #ffb000">{{e.to}}</span></span></div></sc-for>
+<sc-if value="{{pv.noEdits}}" hint-placeholder-val="{{true}}"><p class="cap">No corrections. Every fix is kept here with the old value, so the analysis can be trusted.</p></sc-if>
+</section>
+</sc-if>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= POLISH ONE AT A TIME ================= -->
+<sc-if value="{{isPolish}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Polish · 0.5 <span class="mu">µm</span></h1><div class="sub">{{po.sub}}</div></div><button class="ib" onClick="{{goPhoto}}" aria-label="Take a photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg></button></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body nt">
+<div style="display: flex; gap: 6px"><sc-for list="{{po.queue}}" as="q" hint-placeholder-count="4"><div class="slot {{q.cls}}" style="flex: 1; min-height: 60px; padding: 6px"><span class="n">S{{q.n}}</span><span style="font-size: 11px; letter-spacing: 0.08em">{{q.state}}</span></div></sc-for></div>
+<sc-if value="{{po.active}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<div class="ph"><span>Now polishing</span><span class="tag">EXAMPLE FIELDS</span></div>
+<div style="font: 700 24px 'Chakra Petch', sans-serif; letter-spacing: 0.06em; color: #ffb000">SLOT {{po.cur.n}}</div>
+<div style="font-size: 14px; color: #c3cfd5; margin-bottom: 12px">{{po.cur.id}} · the others are on stand by</div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #0b0f12; border: 1px solid #33444e; margin-bottom: 12px"><span class="big" style="font-size: 30px">{{po.clock}}</span><button class="chip {{po.timerCls}}" onClick="{{po.toggleTimer}}" style="min-width: 108px">{{po.timerLabel}}</button></div>
+<div class="grid2" style="margin-bottom: 4px"><div><label class="lb" for="p-po-r">RPM</label><input class="in" id="p-po-r" inputmode="numeric" placeholder="0"></div><div><label class="lb" for="p-po-f">Film</label><select class="in" id="p-po-f"><option>F05-002</option></select></div></div>
+<sc-for list="{{po.checks}}" as="c" hint-placeholder-count="2"><div class="ck"><span style="font-size: 14px">{{c.label}}</span><div class="seg"><button class="chip {{c.okCls}}" onClick="{{c.ok}}">OK</button><button class="chip ng {{c.ngCls}}" onClick="{{c.ng}}">NG</button></div></div></sc-for>
+</section>
+<div class="grid2"><button class="sec" onClick="{{po.remove}}">REMOVE / FAIL</button><button class="btn" onClick="{{po.done}}" style="height: 48px"><span>{{po.doneLabel}}</span></button></div>
+</sc-if>
+<sc-if value="{{po.finished}}" hint-placeholder-val="{{false}}">
+<section class="panel pop"><div class="ph"><span>Polish complete</span></div><p class="cap" style="color: #e6edf0">{{po.finishedNote}}</p></section>
+<button class="btn full" onClick="{{po.toFinal}}"><span>UNMOUNT → FINAL INSPECTION</span></button>
+</sc-if>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= FINAL INSPECTION ================= -->
+<sc-if value="{{isFinal}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Final inspection</h1><div class="sub">{{fi.sub}}</div></div><button class="ib" onClick="{{goScan}}" aria-label="Scan with camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></button></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<sc-if value="{{fi.has}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<span class="lb">Inspecting</span>
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font: 700 22px 'Chakra Petch', sans-serif; letter-spacing: 0.06em; color: #ffb000">{{fi.id}}</span><span class="res run">{{fi.type}}</span></div>
+<div class="route" style="margin-top: 10px"><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i></div>
+</section>
+<section class="panel d1">
+<div class="ph"><span>Checks</span><span class="tag">EXAMPLE FIELDS</span></div>
+<sc-for list="{{fi.checks}}" as="c" hint-placeholder-count="3"><div class="ck"><span style="font-size: 14px">{{c.label}}</span><div class="seg"><button class="chip {{c.okCls}}" onClick="{{c.ok}}">OK</button><button class="chip ng {{c.ngCls}}" onClick="{{c.ng}}">NG</button></div></div></sc-for>
+<div class="grid2" style="margin-top: 10px"><div><label class="lb" for="p-fi-t">Final thickness (<span class="mu">µm</span>)</label><input class="in" id="p-fi-t" inputmode="decimal" placeholder="0.0"></div><button class="photo" onClick="{{goPhoto}}" style="height: 74px; align-self: end; justify-content: center; align-items: center; color: #ffb000; font-size: 11px; letter-spacing: 0.1em; cursor: pointer">+ PHOTO</button></div>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Result</span></div>
+<div class="grid3" style="margin-bottom: 10px"><sc-for list="{{fi.outs}}" as="d" hint-placeholder-count="3"><button class="chip {{d.cls}}" onClick="{{d.pick}}" style="height: 52px">{{d.label}}</button></sc-for></div>
+<sc-if value="{{fi.isPass}}" hint-placeholder-val="{{true}}"><button class="toggle {{fi.mesCls}}" onClick="{{fi.toggleMes}}"><span>Check out now · already in the company MES</span><span class="knob" aria-hidden="true"></span></button></sc-if>
+<button class="btn full" onClick="{{fi.save}}" style="margin-top: 12px"><span>{{fi.saveLabel}}</span></button>
+</section>
+</sc-if>
+<sc-if value="{{fi.empty}}" hint-placeholder-val="{{false}}"><section class="panel pop"><div class="ph"><span>Nothing to inspect</span></div><p class="cap">Chips arrive here after they pass out of a fixture or finish polishing.</p></section></sc-if>
+<section class="panel d3">
+<div class="ph"><span>Check-Out · {{fi.mesCount}}</span></div>
+<sc-for list="{{fi.mesList}}" as="m" hint-placeholder-count="2"><div class="row"><div class="grow"><div class="t">{{m.id}}</div><div class="s">Passed · log in the company MES, then check out</div></div><button class="chip" onClick="{{m.tick}}" style="height: 40px">✓ CHECK OUT</button></div></sc-for>
+<sc-if value="{{fi.mesNone}}" hint-placeholder-val="{{false}}"><p class="cap">All passed chips are checked out.</p></sc-if>
+</section>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= CHIPS ================= -->
+<sc-if value="{{isChips}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><div class="tt"><h1>Chips</h1><div class="sub">{{ch.count}}</div></div></header>
+<div class="sweep" aria-hidden="true"></div>
+<div class="filt">
+<div style="display: flex; gap: 8px"><label for="p-ch-q" style="position: absolute; left: -9999px">Search chips</label><input class="in" id="p-ch-q" placeholder="Search chip ID" value="{{ch.q}}" onChange="{{ch.onQ}}"><button class="ib" onClick="{{goScan}}" aria-label="Scan to find" style="width: 48px; height: 48px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></button></div>
+<div class="seg"><sc-for list="{{ch.types}}" as="t" hint-placeholder-count="3"><button class="chip {{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+<div class="hscroll"><sc-for list="{{ch.groups}}" as="t" hint-placeholder-count="5"><button class="chip {{t.cls}}" onClick="{{t.pick}}" style="flex-shrink: 0">{{t.label}}</button></sc-for></div>
+</div>
+<main class="body">
+<section class="panel" style="padding: 8px 12px">
+<div class="ph" style="margin: 4px 0"><span>{{ch.title}}</span><span class="tag">SAMPLE DATA</span></div>
+<sc-for list="{{ch.rows}}" as="r" hint-placeholder-count="7"><button class="row rowb" onClick="{{r.open}}" style="color: #e6edf0"><div class="grow"><div class="t" style="color: #ffb000">{{r.id}}</div><div class="s">{{r.sub}}</div></div><span class="res {{r.res}}">{{r.label}}</span><span class="go" aria-hidden="true">→</span></button></sc-for>
+<sc-if value="{{ch.empty}}" hint-placeholder-val="{{false}}"><p class="cap" style="padding: 16px 0">No chips match.</p></sc-if>
+</section>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= CHIP DETAIL ================= -->
+<sc-if value="{{isDetail}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>{{cd.id}}</h1><div class="sub">{{cd.type}} · setup v3</div></div></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px"><span class="res {{cd.res}}">{{cd.label}}</span><span class="tag">SAMPLE DATA</span></div>
+<div class="kv"><span>Now</span><span>{{cd.now}}</span></div>
+<div class="kv"><span>Above square at Check-In</span><span>{{cd.above}}</span></div>
+<div class="kv"><span>Latest reading</span><span>{{cd.last}}</span></div>
+<div class="route" style="margin-top: 12px"><sc-for list="{{cd.route}}" as="r" hint-placeholder-count="5"><i class="{{r.cls}}"></i></sc-for></div>
+<div style="display: flex; justify-content: space-between; font-size: 10px; color: #93a3ab; margin-top: 6px; letter-spacing: 0.04em"><span>CHECK-IN</span><span>MOUNT</span><span>GRIND &amp; POLISH</span><span>FINAL</span><span>CHECK-OUT</span></div>
+<sc-if value="{{cd.hasAct}}" hint-placeholder-val="{{false}}"><button class="btn full" onClick="{{cd.act}}" style="margin-top: 12px"><span>{{cd.actLabel}}</span></button></sc-if>
+</section>
+<section class="panel d1">
+<div class="ph"><span>History</span></div>
+<div class="tlr"><sc-for list="{{cd.hist}}" as="h" hint-placeholder-count="3"><div class="ev {{h.cls}}"><div class="w1">{{h.t}}</div><div class="w2">{{h.txt}}</div></div></sc-for></div>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Photos · {{cd.photos}}</span></div>
+<div class="grid3"><sc-for list="{{cd.photoList}}" as="ph" hint-placeholder-count="2"><div class="photo" role="img" aria-label="Photo placeholder, {{ph.l}}" style="height: 92px">{{ph.l}}</div></sc-for><button class="photo" onClick="{{goPhoto}}" style="height: 92px; justify-content: center; align-items: center; color: #ffb000; letter-spacing: 0.1em; cursor: pointer">+ ADD</button></div>
+</section>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= ANALYZE ================= -->
+<sc-if value="{{isAnalyze}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><div class="tt"><h1>Analyze</h1><div class="sub">{{an.sub}}</div></div><select class="in" aria-label="Chip type" style="width: 120px; height: 44px"><option>LPDN2</option><option>Iceman</option><option>All types</option></select></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<div class="seg"><sc-for list="{{an.modes}}" as="m" hint-placeholder-count="3"><button class="chip {{m.cls}}" onClick="{{m.pick}}">{{m.label}}</button></sc-for></div>
+<sc-if value="{{an.isScatter}}" hint-placeholder-val="{{true}}">
+<section class="panel in-f">
+<div class="grid2" style="margin-bottom: 8px"><div><label class="lb" for="p-an-x">X field</label><select class="in" id="p-an-x"><option>Switch point (µm)</option><option>Above square at Check-In</option></select></div><div><label class="lb" for="p-an-y">Y field</label><select class="in" id="p-an-y"><option>Grind time (min)</option><option>Passes</option></select></div></div>
+<label class="lb" for="p-an-c">Color by</label><select class="in" id="p-an-c" style="margin-bottom: 10px"><option>Result</option><option>Slot position</option><option>Recipe version</option></select>
+<div class="ph" style="margin: 4px 0 0"><span>Switch point vs time</span><span class="tag">SAMPLE DATA</span></div>
+<div style="position: relative; height: 220px" role="img" aria-label="Switch point against total grind time for {{an.n}} finished LPDN2 chips; pass as circles, fail as squares">
+<svg viewBox="0 0 330 220" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">
+<rect x="106.5" y="10" width="145" height="180" fill="rgba(255,176,0,0.08)"></rect>
+<g stroke="#27343c"><line x1="34" y1="10" x2="34" y2="190"></line><line x1="34" y1="190" x2="324" y2="190"></line><line x1="34" y1="138.6" x2="324" y2="138.6" stroke-dasharray="3 5"></line><line x1="34" y1="87.1" x2="324" y2="87.1" stroke-dasharray="3 5"></line><line x1="34" y1="35.7" x2="324" y2="35.7" stroke-dasharray="3 5"></line></g>
+</svg>
+<span class="sx" style="left: 10.3%; top: 88%">10</span><span class="sx" style="left: 54.2%; top: 88%">30</span><span class="sx" style="left: 98.2%; top: 88%">50 <span class="mu">µm</span></span>
+<span class="sy" style="top: 61%">25</span><span class="sy" style="top: 37.6%">35</span><span class="sy" style="top: 14.2%">45 min</span>
+<span class="sx" style="left: 54.2%; top: 1%; color: #ffb000">30 ± 10</span>
+<sc-for list="{{an.dots}}" as="d" hint-placeholder-count="20"><i class="sd {{d.cls}}" style="left: {{d.l}}; top: {{d.t}}; animation-delay: {{d.dl}}"></i></sc-for>
+</div>
+<div style="display: flex; gap: 16px; font-size: 12px; color: #c3cfd5"><span><span style="color: #4fd1e8">●</span> PASS</span><span><span style="color: #ff6b3d">■</span> FAIL</span><span style="color: #93a3ab">n = {{an.n}} finished chips</span></div>
+</section>
+</sc-if>
+<sc-if value="{{an.isCounts}}" hint-placeholder-val="{{false}}">
+<section class="panel in-f">
+<label class="lb" for="p-an-ch">Choice field</label><select class="in" id="p-an-ch" style="margin-bottom: 12px"><option>Fail reason</option><option>Disposition</option><option>Slot position</option></select>
+<div class="ph" style="margin: 4px 0 10px"><span>Fail reasons · Pareto</span><span class="tag">SAMPLE</span></div>
+<sc-for list="{{an.pareto}}" as="p" hint-placeholder-count="4"><div style="margin-bottom: 12px"><div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px"><span>{{p.label}}</span><span>{{p.n}} · <span style="color: #93a3ab">{{p.cum}}</span></span></div><div class="track"><div class="bar-f" style="width: {{p.w}}; background: #ffb000; animation-delay: {{p.delay}}"></div></div></div></sc-for>
+<p class="cap">n = {{an.events}} fail events (rework and fail) · cumulative share in grey</p>
+</section>
+</sc-if>
+<sc-if value="{{an.isPf}}" hint-placeholder-val="{{false}}">
+<section class="panel in-f">
+<label class="lb" for="p-an-by">Pass rate by</label><select class="in" id="p-an-by" style="margin-bottom: 12px"><option>Recipe version</option><option>Slot position</option><option>Film used</option></select>
+<div class="ph" style="margin: 4px 0 10px"><span>Pass rate · recipe</span><span class="tag">SAMPLE</span></div>
+<sc-for list="{{an.pf}}" as="p" hint-placeholder-count="3"><div style="margin-bottom: 12px"><div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px"><span>{{p.label}}</span><span style="color: #4fd1e8">{{p.rate}} <span style="color: #93a3ab">· n={{p.n}}</span></span></div><div class="track"><div class="bar-f" style="width: {{p.rate}}; animation-delay: {{p.delay}}"></div></div></div></sc-for>
+<p class="cap">Small groups can look like trends. Check n before changing a recipe.</p>
+</section>
+</sc-if>
+<section class="panel d2">
+<div class="ph"><span>Saved views</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{an.views}}" as="v" hint-placeholder-count="2"><button class="chip" onClick="{{v.open}}">{{v.label}}</button></sc-for><button class="chip" onClick="{{an.saveView}}" style="color: #ffb000">+ SAVE VIEW</button></div>
+</section>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= SCAN ================= -->
+<sc-if value="{{isScan}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}" style="background: #05080a">
+<header class="bar" style="border-bottom: none"><button class="ib" onClick="{{back}}" aria-label="Close scanner">✕</button><div class="tt"><h1>Scan</h1><div class="sub">Any chip, any step</div></div></header>
+<div style="padding: 0 16px"><div class="seg"><sc-for list="{{sc.modes}}" as="m" hint-placeholder-count="2"><button class="chip {{m.cls}}" onClick="{{m.pick}}">{{m.label}}</button></sc-for></div></div>
+<sc-if value="{{sc.isCamera}}" hint-placeholder-val="{{true}}">
+<div style="margin: 14px 16px 0; height: 280px; position: relative; background: repeating-linear-gradient(45deg, #0d1316 0 10px, #0a0f12 10px 20px); border: 1px solid #27343c" role="img" aria-label="Camera viewfinder placeholder">
+<div style="position: absolute; left: 50%; top: 50%; width: 240px; height: 120px; transform: translate(-50%, -50%)">
+<span aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-top: 3px solid #ffb000; border-left: 3px solid #ffb000"></span><span aria-hidden="true" style="position: absolute; right: 0; top: 0; width: 24px; height: 24px; border-top: 3px solid #ffb000; border-right: 3px solid #ffb000"></span><span aria-hidden="true" style="position: absolute; left: 0; bottom: 0; width: 24px; height: 24px; border-bottom: 3px solid #ffb000; border-left: 3px solid #ffb000"></span><span aria-hidden="true" style="position: absolute; right: 0; bottom: 0; width: 24px; height: 24px; border-bottom: 3px solid #ffb000; border-right: 3px solid #ffb000"></span>
+<div class="sl" aria-hidden="true"></div>
+</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 12px; color: #c3cfd5; letter-spacing: 0.1em">HOLD THE CHIP LABEL INSIDE THE FRAME</div>
+</div>
+</sc-if>
+<sc-if value="{{sc.isUsb}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="margin: 14px 16px 0; height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px dashed #33444e; text-align: center; padding: 20px; box-sizing: border-box"><span style="font: 700 18px 'Chakra Petch', sans-serif; letter-spacing: 0.14em; color: #4fd1e8">● USB SCANNER CONNECTED</span><span class="cap" style="color: #c3cfd5">Pull the trigger. The ID types straight into the app, so any scan field works the same way.</span></div>
+</sc-if>
+<div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto">
+<div style="display: flex; gap: 8px"><label for="p-sc-q" style="position: absolute; left: -9999px">Type a chip ID</label><input class="in" id="p-sc-q" placeholder="Or type a chip ID" value="{{sc.q}}" onChange="{{sc.onQ}}"><button class="btn" onClick="{{sc.find}}" style="height: 48px; padding: 0 16px"><span>FIND</span></button></div>
+<button class="sec" onClick="{{sc.simulate}}">SIMULATE A SCAN (DEMO)</button>
+<sc-if value="{{sc.hasResult}}" hint-placeholder-val="{{false}}">
+<section class="panel pop">
+<div class="ph"><span>{{sc.r.id}}</span><span class="res {{sc.r.res}}">{{sc.r.badge}}</span></div>
+<p class="cap" style="color: #e6edf0; margin-bottom: 12px">{{sc.r.where}}</p>
+<div class="grid2"><button class="btn" onClick="{{sc.r.act}}" style="height: 48px"><span>{{sc.r.actLabel}}</span></button><button class="sec" onClick="{{sc.r.hist}}">HISTORY</button></div>
+</section>
+</sc-if>
+</div>
+</div>
+</sc-if>
+
+<!-- ================= PHOTO ================= -->
+<sc-if value="{{isPhoto}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}" style="background: #05080a">
+<header class="bar" style="border-bottom: none"><button class="ib" onClick="{{back}}" aria-label="Close camera">✕</button><div class="tt"><h1>Photo</h1><div class="sub">{{ph.count}}</div></div></header>
+<div style="padding: 0 16px"><div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; background: #11171b; border-left: 3px solid #4fd1e8; font-size: 13px"><span>{{ph.tagLine}}</span><button class="chip" onClick="{{goScan}}" style="height: 36px; font-size: 12px">CHANGE</button></div></div>
+<div style="margin: 10px 16px 0; height: 360px; position: relative; background: repeating-linear-gradient(45deg, #0d1316 0 10px, #0a0f12 10px 20px); border: 1px solid #27343c" role="img" aria-label="Camera viewfinder placeholder">
+<div aria-hidden="true" style="position: absolute; inset: 0; background-image: linear-gradient(#27343c 1px, transparent 1px), linear-gradient(90deg, #27343c 1px, transparent 1px); background-size: 33.33% 33.33%; opacity: 0.35"></div>
+<sc-if value="{{ph.flash}}" hint-placeholder-val="{{false}}"><div class="flash" aria-hidden="true" style="position: absolute; inset: 0"></div></sc-if>
+<div style="position: absolute; left: 10px; bottom: 10px; font-size: 11px; color: #c3cfd5; letter-spacing: 0.1em">FIXED DISTANCE · SAME LIGHT EVERY TIME</div>
+</div>
+<div style="padding: 12px 16px 0"><div class="seg"><sc-for list="{{ph.kinds}}" as="k" hint-placeholder-count="3"><button class="chip {{k.cls}}" onClick="{{k.pick}}">{{k.label}}</button></sc-for></div></div>
+<sc-if value="{{ph.isDefect}}" hint-placeholder-val="{{true}}"><div style="padding: 8px 16px 0; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{ph.defects}}" as="d" hint-placeholder-count="3"><button class="chip {{d.cls}}" onClick="{{d.pick}}" style="height: 40px">{{d.label}}</button></sc-for></div></sc-if>
+<div style="margin-top: auto; padding: 12px 16px 20px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center">
+<div style="display: flex; gap: 6px"><sc-for list="{{ph.thumbs}}" as="t" hint-placeholder-count="2"><div class="photo pop" role="img" aria-label="Captured photo" style="width: 44px; height: 44px; padding: 3px; font-size: 9px">{{t.l}}</div></sc-for></div>
+<button class="shutter" onClick="{{ph.shoot}}" aria-label="Take photo"><span></span></button>
+<div style="display: flex; justify-content: flex-end"><button class="sec" onClick="{{ph.done}}" style="height: 44px">DONE</button></div>
+</div>
+</div>
+</sc-if>
+
+<!-- ================= FIRST RUN ================= -->
+<sc-if value="{{isFirst}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Chip Tracker</h1><div class="sub">First-run preview</div></div></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel" style="padding: 22px 16px"><div style="font: 700 28px/1.1 'Chakra Petch', sans-serif; letter-spacing: 0.06em; margin-bottom: 8px">NO CHIP TYPES YET</div><p class="cap" style="color: #c3cfd5">You decide what gets tracked. Set up a chip type once, then logging is scan, type, save.</p></section>
+<section class="panel d1">
+<div class="st"><span class="k">1</span><div><div style="font-size: 15px">Create a chip type</div><div class="cap">Name it, add its fixture and slot count.</div></div><span></span></div>
+<div class="st"><span class="k">2</span><div><div style="font-size: 15px">Build its route and fields</div><div class="cap">Steps like Check-In, grind, polish, final inspection.</div></div><span></span></div>
+<div class="st" style="border-bottom: none"><span class="k">3</span><div><div style="font-size: 15px">Scan your first chip</div><div class="cap">USB-C scanner or the camera.</div></div><span></span></div>
+</section>
+<button class="btn full" onClick="{{se.editor}}"><span>CREATE FIRST CHIP TYPE</span></button>
+<button class="ghost" onClick="{{se.settings}}">RESTORE FROM A BACKUP</button>
+<p class="cap" style="text-align: center">Nothing is sent anywhere unless you turn on a cloud feature.</p>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= SETUP ================= -->
+<sc-if value="{{isSetup}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><div class="tt"><h1>Setup</h1><div class="sub">Things you change rarely</div></div></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div class="ph"><span>Chip types</span><span class="tag">EXAMPLE</span></div>
+<button class="row rowb" onClick="{{se.editor}}" style="color: #e6edf0"><div class="grow"><div class="t">LPDN2</div><div class="s">{{se.lpSub}}</div></div><span class="go" aria-hidden="true">→</span></button>
+<button class="row rowb" onClick="{{se.iceman}}" style="color: #e6edf0"><div class="grow"><div class="t">Iceman</div><div class="s">Setup v1 · 1 fixture · 5 steps</div></div><span class="go" aria-hidden="true">→</span></button>
+<button class="ghost" onClick="{{se.newType}}" style="margin-top: 10px; width: 100%">+ NEW CHIP TYPE</button>
+</section>
+<section class="panel d1">
+<div class="ph"><span>Library</span></div>
+<button class="row rowb" onClick="{{se.recipes}}" style="color: #e6edf0"><div class="grow"><div class="t">Recipes</div><div class="s">{{se.recSub}}</div></div><span class="go" aria-hidden="true">→</span></button>
+<button class="row rowb" onClick="{{se.tools}}" style="color: #e6edf0"><div class="grow"><div class="t">Tools &amp; films</div><div class="s">{{se.toolSub}}</div></div><span class="go" aria-hidden="true">→</span></button>
+<button class="row rowb" onClick="{{se.materials}}" style="color: #e6edf0"><div class="grow"><div class="t">Materials</div><div class="s">Glass, Silicon</div></div><span class="go" aria-hidden="true">→</span></button>
+<button class="row rowb" onClick="{{se.fields}}" style="color: #e6edf0; border-bottom: none"><div class="grow"><div class="t">Fields &amp; choice lists</div><div class="s">Fail reasons, defect types, checks</div></div><span class="go" aria-hidden="true">→</span></button>
+</section>
+<section class="panel d2">
+<div class="ph"><span>App</span></div>
+<button class="row rowb" onClick="{{se.settings}}" style="color: #e6edf0"><div class="grow"><div class="t">Backup &amp; export</div><div class="s">Last snapshot {{st.lastSnap}}</div></div><span class="go" aria-hidden="true">→</span></button>
+<button class="row rowb" onClick="{{se.settings}}" style="color: #e6edf0; border-bottom: none"><div class="grow"><div class="t">Settings</div><div class="s">Scanner, motion, privacy</div></div><span class="go" aria-hidden="true">→</span></button>
+</section>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= CHIP TYPE EDITOR ================= -->
+<sc-if value="{{isEditor}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>LPDN2</h1><div class="sub">{{ed.sub}}</div></div></header>
+<div style="padding: 10px 16px 0"><div class="grid4"><sc-for list="{{ed.tabs}}" as="t" hint-placeholder-count="4"><button class="chip {{t.cls}}" onClick="{{t.pick}}" style="padding: 0 2px; font-size: 12px">{{t.label}}</button></sc-for></div></div>
+<main class="body nt">
+<sc-if value="{{ed.isRoute}}" hint-placeholder-val="{{true}}">
+<section class="panel in-f">
+<div class="ph"><span>Route · in order</span><span class="tag">EXAMPLE SETUP</span></div>
+<div class="st"><span class="k">1</span><div><div style="font-size: 15px">Check-In</div><div style="font-size: 12px; color: #93a3ab">Inspect + pre-measure</div></div><span class="md">PER CHIP</span></div>
+<div class="st"><span class="k">2</span><div><div style="font-size: 15px">Mount</div><div style="font-size: 12px; color: #93a3ab">Scan into numbered slots</div></div><span class="md">FIXTURE</span></div>
+<div class="st" style="border-bottom: none"><span class="k">3</span><div><div style="font-size: 15px">Grind &amp; Polish</div><div style="font-size: 12px; color: #93a3ab">Passes on the fixture · film phases</div></div><span class="md" style="border-color: #ffb000; color: #ffb000">FIXTURE RUN</span></div>
+<div style="margin: 0 0 6px 38px; padding: 8px 10px; background: #0e1418; border: 1px solid #27343c">
+<sc-for list="{{ed.phases}}" as="p" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 48px"><span style="font: 700 14px 'Chakra Petch', sans-serif">{{p.film}}</span><div class="seg"><button class="chip {{p.bCls}}" onClick="{{p.batch}}" style="height: 40px; font-size: 12px">BATCH</button><button class="chip {{p.oCls}}" onClick="{{p.one}}" style="height: 40px; font-size: 12px">ONE BY ONE</button></div></div></sc-for>
+<div style="font-size: 12px; color: #93a3ab; margin-top: 4px">Switch 9 → 3 <span class="mu">µm</span> at 30 ± 10 <span class="mu">µm</span>, then 3 → 0.5 <span class="mu">µm</span> at about 10 <span class="mu">µm</span> above square (recipe)</div>
+</div>
+<div class="st"><span class="k">4</span><div><div style="font-size: 15px">Final inspection</div><div style="font-size: 12px; color: #93a3ab">Checks + photo</div></div><span class="md">PER CHIP</span></div>
+<div class="st" style="border-bottom: none"><span class="k">5</span><div><div style="font-size: 15px">Check-Out</div><div style="font-size: 12px; color: #93a3ab">Logged in the company MES, moved out · a tick</div></div><span class="md">CHECK</span></div>
+<button class="ghost" onClick="{{ed.addStep}}" style="margin-top: 10px; width: 100%">+ ADD STEP</button>
+</section>
+</sc-if>
+<sc-if value="{{ed.isFixture}}" hint-placeholder-val="{{false}}">
+<section class="panel in-f">
+<div class="ph"><span>Fixtures for LPDN2</span></div>
+<sc-for list="{{ed.fixtures}}" as="f" hint-placeholder-count="2"><div class="fr {{f.cls}}"><span>{{f.id}}</span><span class="ty">{{f.slots}} SLOTS</span></div></sc-for>
+<p class="cap" style="margin: 10px 0">Fixed angle, LPDN2 only. Slots are numbered 1 to n as marked on the fixture.</p>
+<div style="max-width: 160px"><label class="lb" for="p-ed-sl">Slots</label><input class="in" id="p-ed-sl" inputmode="numeric" placeholder="6" value="{{ed.newSlots}}" onChange="{{ed.onSlots}}"></div>
+<button class="ghost" onClick="{{ed.addFixture}}" style="margin-top: 10px; width: 100%">+ ADD FIXTURE {{ed.nextFx}}</button>
+</section>
+</sc-if>
+<sc-if value="{{ed.isLayers}}" hint-placeholder-val="{{false}}">
+<section class="panel in-f">
+<div class="ph"><span>Layer stack</span></div>
+<sc-for list="{{ed.layers}}" as="l" hint-placeholder-count="2"><div class="fr {{l.cls}}"><span><span style="color: #ffb000; font-weight: 600; margin-right: 10px">L{{l.n}}</span>{{l.mat}}</span><button class="chip" onClick="{{l.edit}}" style="height: 40px; font-size: 12px">{{l.editLabel}}</button></div></sc-for>
+<button class="ghost" onClick="{{ed.addLayer}}" style="margin-top: 10px; width: 100%">+ ADD LAYER</button>
+<div class="gh">MATERIALS LIST · TAP A LAYER'S EDIT TO CYCLE</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px"><sc-for list="{{ed.materials}}" as="m" hint-placeholder-count="2"><span class="chip" style="display: inline-flex; align-items: center">{{m.label}}</span></sc-for><button class="chip" onClick="{{ed.addMaterial}}" style="color: #ffb000">+ NEW</button></div>
+</section>
+</sc-if>
+<sc-if value="{{ed.isFields}}" hint-placeholder-val="{{false}}">
+<section class="panel in-f">
+<div class="ph"><span>Fields by step</span><span class="tag">EXAMPLE FIELDS</span></div>
+<div class="fr"><span>Chip ID · name · type</span><span class="ty" style="color: #93a3ab">BUILT-IN</span></div>
+<sc-for list="{{ed.fields}}" as="f" hint-placeholder-count="6"><div class="fr {{f.cls}}"><span>{{f.name}}<span style="display: block; font-size: 11px; color: #93a3ab">{{f.where}}</span></span><span class="ty">{{f.type}}</span></div></sc-for>
+<button class="ghost" onClick="{{ed.openField}}" style="margin-top: 12px; width: 100%">+ ADD FIELD</button>
+</section>
+</sc-if>
+<p class="cap">Chips logged on v3 keep v3. Fields you add show blank on them.</p>
+<button class="btn full {{ed.saveCls}}" onClick="{{ed.save}}"><div class="fill" aria-hidden="true"></div><span>{{ed.saveLabel}}</span></button>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= RECIPES ================= -->
+<sc-if value="{{isRecipes}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Recipes</h1><div class="sub">LPDN2 · Grind &amp; Polish</div></div></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<div style="display: flex; gap: 4px; flex-wrap: wrap"><sc-for list="{{rc.vers}}" as="v" hint-placeholder-count="3"><button class="chip {{v.cls}}" onClick="{{v.pick}}" style="flex: 1">{{v.label}}</button></sc-for></div>
+<section class="panel">
+<div class="ph"><span>{{rc.cur.title}}</span><span class="tag">{{rc.cur.tag}}</span></div>
+<div class="kv"><span style="color: #4fd1e8">9 <span class="mu">µm</span> · batch</span><span>switch at {{rc.cur.switchA}}</span></div>
+<div class="kv"><span style="color: #4fd1e8">3 <span class="mu">µm</span> · batch</span><span>switch at {{rc.cur.switchB}}</span></div>
+<div class="kv"><span style="color: #4fd1e8">0.5 <span class="mu">µm</span></span><span>{{rc.cur.polish}}</span></div>
+<div class="kv"><span>RPM · time · setting</span><span>[set on floor]</span></div>
+<div class="hint" style="margin-top: 12px"><span aria-hidden="true">✎</span><span>{{rc.cur.note}}</span></div>
+</section>
+<sc-if value="{{rc.comparing}}" hint-placeholder-val="{{false}}">
+<section class="panel pop"><div class="ph"><span>{{rc.cmpTitle}}</span></div><sc-for list="{{rc.diffs}}" as="d" hint-placeholder-count="2"><div class="kv"><span>{{d.k}}</span><span><span style="color: #93a3ab">{{d.a}}</span> → <span style="color: #ffb000">{{d.b}}</span></span></div></sc-for><sc-if value="{{rc.noDiff}}" hint-placeholder-val="{{false}}"><p class="cap">No preset differences.</p></sc-if></section>
+</sc-if>
+<section class="panel d1">
+<div class="ph"><span>Planned vs actual</span><span class="tag">SAMPLE</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px"><span class="big" style="color: #ff6b3d">{{rc.cur.dev}}</span><span style="color: #93a3ab; font-size: 14px">of {{rc.cur.chips}} chips changed a preset</span></div>
+<div class="track" style="margin: 8px 0 12px"><div class="bar-f" style="width: {{rc.cur.pct}}; background: #ff6b3d"></div></div>
+<sc-for list="{{rc.cur.reasons}}" as="r" hint-placeholder-count="2"><div class="kv"><span>{{r.l}}</span><span>{{r.n}}</span></div></sc-for>
+</section>
+<div class="grid2"><button class="btn" onClick="{{rc.newVersion}}" style="height: 48px"><span>NEW VERSION</span></button><button class="sec" onClick="{{rc.compare}}">{{rc.compareLabel}}</button></div>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= TOOLS ================= -->
+<sc-if value="{{isTools}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Tools &amp; films</h1><div class="sub">Usage counts up as you log</div></div></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<div class="seg"><sc-for list="{{tl.tabs}}" as="t" hint-placeholder-count="3"><button class="chip {{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+<sc-if value="{{tl.isFilms}}" hint-placeholder-val="{{true}}">
+<section class="panel in-f">
+<div class="ph"><span>Films by grit · tap to retire</span><span class="tag">SAMPLE</span></div>
+<sc-for list="{{tl.groups}}" as="g" hint-placeholder-count="4">
+<div class="gh" style="color: #4fd1e8">{{g.grit}} <span class="mu">µm</span></div>
+<sc-for list="{{g.films}}" as="f" hint-placeholder-count="1"><button class="tl rowb {{f.cls}}" onClick="{{f.toggle}}" style="color: #e6edf0; opacity: {{f.op}}"><span><span style="display: block; font-size: 15px">{{f.id}}</span><span style="display: block; font-size: 12px; color: #93a3ab">{{f.state}}</span></span><span><span style="display: block; text-align: right; font-size: 13px; margin-bottom: 4px">{{f.uses}} uses</span><span class="track" style="display: block"><span class="bar-f" style="display: block; width: {{f.pct}}; background: {{f.color}}"></span></span></span></button></sc-for>
+<sc-if value="{{g.empty}}" hint-placeholder-val="{{false}}"><p class="cap" style="padding: 6px 0">No {{g.grit}} <span class="mu">µm</span> film yet.</p></sc-if>
+</sc-for>
+</section>
+<div style="display: flex; gap: 6px; align-items: center"><sc-for list="{{tl.addGrits}}" as="a" hint-placeholder-count="4"><button class="chip {{a.cls}}" onClick="{{a.pick}}" style="flex: 1; padding: 0 2px">{{a.label}}</button></sc-for></div>
+<button class="ghost" onClick="{{tl.addFilm}}">+ ADD {{tl.addGrit}} <span class="mu">µm</span> FILM</button>
+</sc-if>
+<sc-if value="{{tl.isFixtures}}" hint-placeholder-val="{{false}}">
+<section class="panel in-f"><div class="ph"><span>Fixtures</span><span class="tag">SAMPLE</span></div>
+<sc-for list="{{tl.fixtures}}" as="f" hint-placeholder-count="3"><div class="tl"><span><span style="display: block; font-size: 15px">{{f.id}}</span><span style="display: block; font-size: 12px; color: #93a3ab">{{f.sub}}</span></span><span style="text-align: right; font-size: 13px; color: {{f.color}}">{{f.status}}</span></div></sc-for>
+</section>
+<button class="ghost" onClick="{{se.editorFx}}">+ ADD FIXTURE (IN CHIP TYPE)</button>
+</sc-if>
+<sc-if value="{{tl.isOther}}" hint-placeholder-val="{{false}}">
+<section class="panel in-f"><div class="ph"><span>Other tool types</span></div><p class="cap" style="padding: 6px 0 12px">Anything else whose wear you want to follow, like a machine or a pad.</p>
+<sc-for list="{{tl.others}}" as="o" hint-placeholder-count="1"><div class="fr"><span>{{o.name}}</span><span class="ty">{{o.unit}}</span></div></sc-for>
+<div class="grid2" style="margin-top: 10px"><div><label class="lb" for="p-tl-n">Type name</label><input class="in" id="p-tl-n" placeholder="e.g. Machine" value="{{tl.otherName}}" onChange="{{tl.onOther}}"></div><div><label class="lb" for="p-tl-u">Counts</label><select class="in" id="p-tl-u"><option>Uses</option><option>Passes</option><option>Minutes</option></select></div></div>
+</section>
+<button class="ghost" onClick="{{tl.addOther}}">+ ADD TOOL TYPE</button>
+</sc-if>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= SETTINGS ================= -->
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{false}}">
+<div class="scr {{anim}}">
+<header class="bar"><button class="ib" onClick="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div class="tt"><h1>Settings</h1><div class="sub">Backup, export, scanner, display</div></div></header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div class="ph"><span>Backup</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4fd1e8">INTEGRITY OK</span></div>
+<div class="kv"><span>Last snapshot</span><span>{{st.lastSnap}}</span></div>
+<div class="kv"><span>Snapshots kept</span><span>{{st.kept}}</span></div>
+<button class="toggle {{st.autoCls}}" onClick="{{st.toggleAuto}}"><span>Snapshot on close and before changes</span><span class="knob" aria-hidden="true"></span></button>
+<button class="btn full {{st.snapCls}}" onClick="{{st.snap}}" style="margin-top: 12px"><div class="fill" aria-hidden="true"></div><span>{{st.snapLabel}}</span></button>
+<div class="grid2" style="margin-top: 8px"><button class="sec" onClick="{{st.copy}}">COPY TO DRIVE / USB</button><button class="sec" onClick="{{st.restore}}">RESTORE</button></div>
+</section>
+<section class="panel d1">
+<div class="ph"><span>Excel</span></div>
+<button class="ghost" onClick="{{st.export}}" style="width: 100%; margin-bottom: 8px">EXPORT ALL TO .XLSX</button>
+<p class="cap" style="margin-bottom: 10px">One sheet per chip type, plus raw values and field definitions, so the file doubles as a backup.</p>
+<button class="sec" onClick="{{st.importList}}" style="width: 100%">IMPORT EXPECTED CHIP LIST</button>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Scanner</span></div>
+<label class="lb" for="p-st-t">Test the USB-C scanner</label>
+<input class="in" id="p-st-t" placeholder="Pull the trigger here" value="{{st.scanVal}}" onChange="{{st.onScan}}">
+<div style="font-size: 12px; margin-top: 6px; color: {{st.scanColor}}; letter-spacing: 0.06em">{{st.scanMsg}}</div>
+<button class="toggle {{st.camCls}}" onClick="{{st.toggleCam}}"><span>Camera scan as fallback</span><span class="knob" aria-hidden="true"></span></button>
+<button class="toggle {{st.vibCls}}" onClick="{{st.toggleVib}}" style="border-bottom: none"><span>Vibrate on save and scan</span><span class="knob" aria-hidden="true"></span></button>
+</section>
+<section class="panel d3">
+<div class="ph"><span>Display</span></div>
+<button class="toggle {{st.motionCls}}" onClick="{{st.toggleMotion}}"><span>Motion and transitions</span><span class="knob" aria-hidden="true"></span></button>
+<p class="cap" style="padding-top: 8px">Also off automatically when the phone's reduce-motion setting is on.</p>
+</section>
+<section class="panel d4">
+<div class="ph"><span>Privacy</span></div>
+<div class="kv"><span>Data location</span><span>This phone only</span></div>
+<div class="kv" style="border-bottom: none"><span>Cloud features</span><span style="color: #93a3ab">OFF</span></div>
+</section>
+<div class="grid2"><button class="sec" onClick="{{st.first}}">FIRST-RUN PREVIEW</button><button class="sec" onClick="{{st.reset}}">RESET DEMO DATA</button></div>
+<p class="cap" style="text-align: center">Chip Tracker prototype · sample data only</p>
+</main>
+</div>
+</sc-if>
+
+<!-- ================= SHEETS ================= -->
+<sc-if value="{{sheetExit}}" hint-placeholder-val="{{false}}">
+<div class="scrim" aria-hidden="true" onClick="{{closeSheet}}"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="p-ex-t">
+<div class="grab" aria-hidden="true"></div>
+<div class="sh"><div style="flex: 1"><h2 id="p-ex-t" style="margin: 0; font: 700 17px 'Chakra Petch', sans-serif; letter-spacing: 0.12em; color: #ffb000">{{ex.title}}</h2><div class="sub">{{ex.sub}}</div></div><button class="ib" onClick="{{closeSheet}}" aria-label="Close">✕</button></div>
+<div class="sb">
+<div><span class="lb">Status off the fixture</span><div class="grid3"><sc-for list="{{ex.outs}}" as="d" hint-placeholder-count="3"><button class="slot {{d.cls}}" onClick="{{d.pick}}" style="min-height: 84px"><span class="n">{{d.label}}</span><span style="font-size: 11px; color: #c3cfd5; line-height: 1.3">{{d.desc}}</span></button></sc-for></div></div>
+<sc-if value="{{ex.isPass}}" hint-placeholder-val="{{false}}"><div class="hint c pop"><span aria-hidden="true">▸</span><span>Reached the square early. It waits on stand by for Final inspection; the rest keep running.</span></div></sc-if>
+<sc-if value="{{ex.isFail}}" hint-placeholder-val="{{true}}">
+<div class="pop" style="display: flex; flex-direction: column; gap: 14px">
+<div><span class="lb">Reason · your list</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{ex.reasons}}" as="r" hint-placeholder-count="4"><button class="chip {{r.cls}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for><button class="chip" onClick="{{ex.addReason}}" style="color: #ffb000">+ ADD</button></div></div>
+</div>
+</sc-if>
+<div style="display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px"><button class="photo" onClick="{{ex.photo}}" style="height: 76px; justify-content: center; align-items: center; color: #ffb000; font-size: 11px; letter-spacing: 0.1em; cursor: pointer">+ PHOTO</button><div><label class="lb" for="p-ex-n">Note</label><input class="in" id="p-ex-n" placeholder="Optional"></div></div>
+</div>
+<div class="sf"><button class="sec" onClick="{{closeSheet}}" style="flex: 1">CANCEL</button><button class="btn" onClick="{{ex.confirm}}" style="flex: 2; height: 48px"><span>{{ex.confirmLabel}}</span></button></div>
+</section>
+</sc-if>
+
+<sc-if value="{{sheetField}}" hint-placeholder-val="{{false}}">
+<div class="scrim" aria-hidden="true" onClick="{{closeSheet}}"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="p-fs-t" style="max-height: 92%">
+<div class="grab" aria-hidden="true"></div>
+<div class="sh"><div style="flex: 1"><h2 id="p-fs-t" style="margin: 0; font: 700 17px 'Chakra Petch', sans-serif; letter-spacing: 0.12em; color: #ffb000">ADD FIELD</h2><div class="sub">to LPDN2 · saves as setup v4</div></div><button class="ib" onClick="{{closeSheet}}" aria-label="Close">✕</button></div>
+<div class="sb">
+<div><label class="lb" for="p-fs-n">Field name</label><input class="in" id="p-fs-n" placeholder="e.g. Skew" value="{{fs.name}}" onChange="{{fs.onName}}"></div>
+<div><span class="lb">Type</span><div class="grid2" style="gap: 6px"><sc-for list="{{fs.types}}" as="t" hint-placeholder-count="7"><button class="tile {{t.cls}}" onClick="{{t.pick}}"><b>{{t.label}}</b><small>{{t.hint}}</small></button></sc-for></div></div>
+<sc-if value="{{fs.tNumber}}" hint-placeholder-val="{{true}}"><div class="grid3 pop"><div><label class="lb" for="p-fs-u">Unit</label><input class="in" id="p-fs-u" placeholder="µm"></div><div><label class="lb" for="p-fs-mn">Min</label><input class="in" id="p-fs-mn" inputmode="decimal" placeholder="opt."></div><div><label class="lb" for="p-fs-mx">Max</label><input class="in" id="p-fs-mx" inputmode="decimal" placeholder="opt."></div></div></sc-if>
+<sc-if value="{{fs.tChoice}}" hint-placeholder-val="{{false}}"><div class="pop"><span class="lb">Options</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{fs.options}}" as="o" hint-placeholder-count="2"><span class="och">{{o.label}}<button class="x" onClick="{{o.remove}}" aria-label="Remove option">✕</button></span></sc-for><button class="chip" onClick="{{fs.addOption}}" style="color: #ffb000; height: 36px">+ ADD</button></div></div></sc-if>
+<sc-if value="{{fs.tText}}" hint-placeholder-val="{{false}}"><button class="toggle pop {{fs.multiCls}}" onClick="{{fs.toggleMulti}}"><span>Multi-line notes</span><span class="knob" aria-hidden="true"></span></button></sc-if>
+<sc-if value="{{fs.tPf}}" hint-placeholder-val="{{false}}"><div class="grid2 pop"><div><label class="lb" for="p-fs-pl">Pass label</label><input class="in" id="p-fs-pl" placeholder="OK"></div><div><label class="lb" for="p-fs-fl">Fail label</label><input class="in" id="p-fs-fl" placeholder="NG"></div></div></sc-if>
+<sc-if value="{{fs.tPhoto}}" hint-placeholder-val="{{false}}"><div class="pop" style="max-width: 180px"><label class="lb" for="p-fs-np">Photos per entry</label><input class="in" id="p-fs-np" inputmode="numeric" placeholder="1"></div></sc-if>
+<sc-if value="{{fs.tTool}}" hint-placeholder-val="{{false}}"><div class="pop"><label class="lb" for="p-fs-tt">Tool type</label><select class="in" id="p-fs-tt"><option>Film</option><option>Fixture</option></select></div></sc-if>
+<sc-if value="{{fs.tCalc}}" hint-placeholder-val="{{false}}"><div class="pop"><span class="lb">Formula</span><div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); gap: 6px; align-items: center"><select class="in" aria-label="First field"><option>Before</option></select><select class="in" aria-label="Operator" style="padding: 0 6px"><option>−</option><option>+</option><option>×</option><option>÷</option></select><select class="in" aria-label="Second field"><option>After</option></select></div></div></sc-if>
+<div><span class="lb">Logged at</span><div style="display: flex; flex-direction: column; gap: 4px"><sc-for list="{{fs.steps}}" as="x" hint-placeholder-count="4"><button class="chip {{x.cls}}" onClick="{{x.pick}}" style="text-align: left; padding: 0 12px">{{x.label}}</button></sc-for></div></div>
+<sc-if value="{{fs.isRunStep}}" hint-placeholder-val="{{true}}"><div><span class="lb">On a fixture run</span><div class="seg"><sc-for list="{{fs.scopes}}" as="x" hint-placeholder-count="2"><button class="chip {{x.cls}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div></sc-if>
+<div><span class="lb">Role in analysis</span><div class="seg"><sc-for list="{{fs.roles}}" as="r" hint-placeholder-count="3"><button class="chip {{r.cls}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for></div></div>
+<div style="background: #0b0f12; border: 1px solid #27343c; padding: 12px"><span class="lb">Preview · when logging</span><div style="font-size: 14px; margin-bottom: 6px">{{fs.preview}}</div><div class="in" style="display: flex; align-items: center; color: #8496a0">{{fs.previewInput}}</div></div>
+</div>
+<div class="sf"><button class="sec" onClick="{{closeSheet}}" style="flex: 1">CANCEL</button><button class="btn" onClick="{{fs.add}}" style="flex: 2; height: 48px"><span>ADD FIELD</span></button></div>
+</section>
+</sc-if>
+
+<!-- ================= CHROME: FAB, TABS, TOAST ================= -->
+<sc-if value="{{showFab}}" hint-placeholder-val="{{true}}"><button class="fab" onClick="{{goScan}}" aria-label="Scan a chip barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></button></sc-if>
+<sc-if value="{{showTabs}}" hint-placeholder-val="{{true}}">
+<nav class="tabbar" aria-label="Main">
+<span class="tind {{tabInd}}" aria-hidden="true"></span>
+<button class="tab {{onFloor}}" onClick="{{tFloor}}" style="background: none; border: none; cursor: pointer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</button>
+<button class="tab {{onChips}}" onClick="{{tChips}}" style="background: none; border: none; cursor: pointer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</button>
+<button class="tab {{onAnalyze}}" onClick="{{tAnalyze}}" style="background: none; border: none; cursor: pointer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</button>
+<button class="tab {{onSetup}}" onClick="{{tSetup}}" style="background: none; border: none; cursor: pointer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</button>
+</nav>
+</sc-if>
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{false}}"><div class="toast {{toastLow}}" role="status">{{toast}}</div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.initial();
+  }
+  initial() {
+    const C = (id, type, st, o) => Object.assign({ id, type, st, rework: 0, above: null, last: null, run: null, slot: null, reason: '', rwReason: '', recipe: null, dev: '', sw: null, gmin: null, photos: 0, hist: [] }, o || {});
+    const chips = {};
+    const add = (c) => { chips[c.id] = c; };
+    add(C('LPDN2-0041', 'LPDN2', 'run', { recipe: 'v3', run: 'FX-LP-01', slot: 0, above: 152.4, last: 41.8, hist: [['Today 07:40', 'Check-In · accepted · 152.4 µm above square'], ['Today 08:05', 'Mounted on FX-LP-01 · slot 1 · recipe v3'], ['Today 09:50', 'Pass 4 · 9 µm · 41.8 µm left']] }));
+    add(C('LPDN2-0042', 'LPDN2', 'scrap', { recipe: 'v3', reason: 'Split', above: 128.6, last: 84.0, hist: [['Today 07:42', 'Check-In · accepted · 128.6 µm above square'], ['Today 08:05', 'Mounted on FX-LP-01 · slot 2 · recipe v3'], ['Today 08:50', 'Pass 2 · 9 µm · 84.0 µm left'], ['Today 08:55', 'Removed after pass 2 · FAIL · split']] }));
+    add(C('LPDN2-0043', 'LPDN2', 'run', { recipe: 'v3', run: 'FX-LP-01', slot: 2, above: 166.1, last: 37.2, hist: [['Today 07:44', 'Check-In · accepted · 166.1 µm above square'], ['Today 08:05', 'Mounted on FX-LP-01 · slot 3 · recipe v3'], ['Today 09:50', 'Pass 4 · 9 µm · 37.2 µm left']] }));
+    add(C('LPDN2-0044', 'LPDN2', 'run', { recipe: 'v3', run: 'FX-LP-01', slot: 3, above: 174.3, last: 61.5, hist: [['Today 07:46', 'Check-In · accepted · 174.3 µm above square'], ['Today 08:05', 'Mounted on FX-LP-01 · slot 4 · recipe v3'], ['Today 09:50', 'Pass 4 · 9 µm · 61.5 µm left']] }));
+    add(C('LPDN2-0045', 'LPDN2', 'mount', { recipe: 'v3', photos: 2, photoTags: ['SKEW · P4', 'CHECK-IN'], rework: 1, reason: 'Skew over tolerance', above: 141.8, last: 52.7, hist: [['Today 07:48', 'Check-In · accepted · 141.8 µm above square'], ['Today 08:05', 'Mounted on FX-LP-01 · slot 5 · recipe v3'], ['Today 09:50', 'Pass 4 · 9 µm · 52.7 µm left'], ['Today 09:52', 'Removed after pass 4 · REWORK · skew over tolerance · 1 photo']] }));
+    add(C('LPDN2-0046', 'LPDN2', 'run', { recipe: 'v3', run: 'FX-LP-01', slot: 5, above: 135.2, last: 29.4, hist: [['Today 07:50', 'Check-In · accepted · 135.2 µm above square'], ['Today 08:05', 'Mounted on FX-LP-01 · slot 6 · recipe v3'], ['Today 09:50', 'Pass 4 · 9 µm · 29.4 µm left']] }));
+    add(C('LPDN2-0039', 'LPDN2', 'mount', { recipe: 'v3', rework: 1, reason: 'Skew over tolerance', above: 161.0, last: 58.3, hist: [['Nov 22 08:20', 'Check-In · accepted · 161.0 µm above square'], ['Nov 22 08:40', 'Mounted on FX-LP-02 · slot 4 · recipe v3'], ['Nov 22 10:30', 'Removed after pass 4 · REWORK · skew over tolerance']] }));
+    add(C('LPDN2-0047', 'LPDN2', 'mount', { above: 148.7, hist: [['Today 08:30', 'Check-In · accepted · 148.7 µm above square']] }));
+    ['0048', '0049', '0050', '0051', '0052'].forEach((n) => add(C('LPDN2-' + n, 'LPDN2', 'intake', { hist: [['Today 07:30', 'On the expected list']] })));
+    add(C('LPDN2-0036', 'LPDN2', 'mes', { recipe: 'v3', sw: 28.7, gmin: 30.2, above: 133.5, last: 0, hist: [['Nov 22 08:16', 'Check-In · accepted · 133.5 µm above square'], ['Nov 22 08:40', 'Mounted on FX-LP-02 · slot 2 · recipe v3'], ['Nov 22 12:05', 'Polished 0.5 µm · one at a time · slot 2'], ['Nov 22 13:40', 'Final inspection · PASS']] }));
+    add(C('LPDN2-0035', 'LPDN2', 'done', { recipe: 'v3', sw: 31.4, gmin: 31.9, above: 157.2, last: 0, hist: [['Nov 22 08:14', 'Check-In · accepted · 157.2 µm above square'], ['Nov 22 08:40', 'Mounted on FX-LP-02 · slot 1 · recipe v3'], ['Nov 22 11:50', 'Polished 0.5 µm · one at a time · slot 1'], ['Nov 22 13:30', 'Final inspection · PASS'], ['Nov 22 13:35', 'Checked out · logged in MES']] }));
+    add(C('LPDN2-0037', 'LPDN2', 'scrap', { recipe: 'v3', sw: 17.2, gmin: 24.8, reason: 'Past polish square', above: 149.9, hist: [['Nov 22 08:18', 'Check-In · accepted · 149.9 µm above square'], ['Nov 22 08:40', 'Mounted on FX-LP-02 · slot 3 · recipe v3'], ['Nov 22 11:10', 'Removed after pass 6 · FAIL · past polish square']] }));
+    add(C('LPDN2-0038', 'LPDN2', 'rejected', { reason: 'Dicing damage', hist: [['Nov 22 08:19', 'Check-In · REJECTED · dicing damage']] }));
+    add(C('ICE-0127', 'Iceman', 'mes', { above: 138.0, last: 0, hist: [['Nov 22 07:20', 'Check-In · accepted · 138.0 µm above square'], ['Nov 22 07:45', 'Mounted on FX-ICE-02 · slot 11'], ['Nov 22 14:30', 'Polished 0.5 µm · batch · pass 8'], ['Nov 22 15:00', 'Final inspection · PASS']] }));
+    add(C('ICE-0126', 'Iceman', 'done', { above: 129.5, last: 0, hist: [['Nov 22 07:19', 'Check-In · accepted · 129.5 µm above square'], ['Nov 22 07:45', 'Mounted on FX-ICE-02 · slot 10'], ['Nov 22 14:30', 'Polished 0.5 µm · batch · pass 8'], ['Nov 22 15:00', 'Final inspection · PASS'], ['Nov 22 15:05', 'Checked out · logged in MES']] }));
+    const iceSlots = [];
+    const iceWp = {};
+    for (let i = 0; i < 16; i++) {
+      const id = 'ICE-' + String(133 + i).padStart(4, '0');
+      iceSlots.push(id);
+      const out = i === 3 || i === 10;
+      const a = 125 + i * 3, v4 = 30 + ((i * 7) % 11) - 5, v6 = 10 + ((i * 5) % 7) - 3, v8 = out ? 0 : Math.round((1.5 + (i % 5) * 0.6) * 10) / 10;
+      iceWp[i] = [[0, a], [4, v4], [6, v6], [8, v8]];
+      add(C(id, 'Iceman', out ? 'final' : 'run', { run: out ? null : 'FX-ICE-02', slot: out ? null : i, above: a, last: v8, hist: [['Today 06:50', 'Check-In · accepted · ' + a.toFixed(1) + ' µm above square'], ['Today 07:05', 'Mounted on FX-ICE-02 · slot ' + (i + 1)], ['Today 08:40', 'Pass 4 · 9 µm · ' + v4.toFixed(1) + ' µm left'], ['Today 09:25', 'Pass 6 · 3 µm · ' + v6.toFixed(1) + ' µm left']].concat(out ? [['Today 10:15', 'Pass 8 · 0.5 µm · reached the square · removed · PASS']] : [['Today 10:15', 'Pass 8 · 0.5 µm · ' + v8.toFixed(1) + ' µm left']]) }));
+    }
+    // ---- history before today (generated by data/build.py; same numbers on every board) ----
+    const HIST = [["LPDN2-0001", "Nov 11", "FX-LP-01", 1, "v1", 141.2, "pass", "", 0, "", "Chipping showing early", 20.8, 26.1], ["LPDN2-0002", "Nov 11", "FX-LP-01", 2, "v1", 143.3, "pass", "", 1, "Skew over tolerance", "", 17.9, 24.1], ["LPDN2-0003", "Nov 11", "FX-LP-01", 3, "v1", 128.5, "fail", "Skew over tolerance", 0, "", "", 18.9, 29.4], ["LPDN2-0004", "Nov 11", "FX-LP-01", 4, "v1", 136.2, "pass", "", 0, "", "Chipping showing early", 36.1, 33.9], ["LPDN2-0005", "Nov 11", "FX-LP-01", 5, "v1", 173.8, "fail", "Past polish square", 0, "", "", 12.3, 22.7], ["LPDN2-0006", "Nov 11", "FX-LP-01", 6, "v1", 139.5, "pass", "", 0, "", "", 20.6, 27.1], ["LPDN2-0007", "Nov 12", "FX-LP-02", 1, "v1", 134.0, "pass", "", 0, "", "", 34.6, 33.7], ["LPDN2-0008", "Nov 12", "FX-LP-02", 2, "v1", 128.1, "fail", "Past polish square", 0, "", "", 12.4, 20.1], ["LPDN2-0009", "Nov 12", "FX-LP-02", 3, "v1", 159.0, "pass", "", 0, "", "Chipping showing early", 29.7, 30.6], ["LPDN2-0010", "Nov 12", "FX-LP-02", 4, "v1", 140.0, "fail", "Skew over tolerance", 0, "", "", 41.4, 43.6], ["LPDN2-0011", "Nov 12", "FX-LP-02", 5, "v1", 151.3, "pass", "", 1, "Skew over tolerance", "", 44.0, 40.6], ["LPDN2-0012", "Nov 12", "FX-LP-02", 6, "v1", 130.9, "fail", "Split", 0, "", "", 29.4, 30.6], ["LPDN2-0013", "Nov 13", "FX-LP-01", 1, "v1", 127.0, "pass", "", 0, "", "Removal too slow", 37.4, 36.6], ["LPDN2-0014", "Nov 13", "FX-LP-01", 2, "v1", 140.7, "fail", "Past polish square", 0, "", "", 16.9, 24.2], ["LPDN2-0015", "Nov 13", "FX-LP-01", 3, "v1", 154.0, "pass", "", 0, "", "Chipping showing early", 30.6, 31.2], ["LPDN2-0016", "Nov 13", "FX-LP-01", 4, "v1", 158.2, "fail", "Skew over tolerance", 0, "", "", 17.9, 32.3], ["LPDN2-0017", "Nov 13", "FX-LP-01", 5, "v1", 166.1, "fail", "Heavy damage", 0, "", "", 25.1, 26.4], ["LPDN2-0018", "Nov 13", "FX-LP-01", 6, "v1", 148.1, "pass", "", 0, "", "", 21.4, 27.3], ["LPDN2-0019", "Nov 16", "FX-LP-02", 1, "v2", 131.5, "pass", "", 0, "", "Chipping showing early", 29.8, 29.2], ["LPDN2-0020", "Nov 16", "FX-LP-02", 2, "v2", 147.5, "fail", "Skew over tolerance", 0, "", "", 39.7, 43.8], ["LPDN2-0021", "Nov 16", "FX-LP-02", 3, "v2", 138.9, "pass", "", 0, "", "", 29.2, 32.4], ["LPDN2-0022", "Nov 16", "FX-LP-02", 4, "v2", 132.5, "pass", "", 1, "Skew over tolerance", "", 26.6, 29.1], ["LPDN2-0023", "Nov 16", "FX-LP-02", 5, "v2", 154.5, "fail", "Past polish square", 0, "", "", 13.8, 20.1], ["LPDN2-0024", "Nov 16", "FX-LP-02", 6, "v2", 145.9, "pass", "", 0, "", "Chipping showing early", 33.3, 33.6], ["LPDN2-0025", "Nov 18", "FX-LP-01", 1, "v2", 150.8, "pass", "", 0, "", "", 35.5, 35.6], ["LPDN2-0026", "Nov 18", "FX-LP-01", 2, "v2", 164.0, "pass", "", 0, "", "Removal too slow", 38.0, 35.0], ["LPDN2-0027", "Nov 18", "FX-LP-01", 3, "v2", 130.2, "fail", "Split", 0, "", "", 23.2, 26.1], ["LPDN2-0028", "Nov 18", "FX-LP-01", 4, "v2", 133.1, "pass", "", 0, "", "Chipping showing early", 23.1, 25.8], ["LPDN2-0029", "Nov 18", "FX-LP-01", 5, "v2", 130.1, "fail", "Heavy damage", 0, "", "", 22.5, 27.3], ["LPDN2-0030", "Nov 18", "FX-LP-01", 6, "v2", 132.4, "pass", "", 0, "", "", 28.9, 28.9], ["LPDN2-0031", "Nov 20", "FX-LP-02", 1, "v3", 167.4, "pass", "", 0, "", "", 30.3, 29.5], ["LPDN2-0032", "Nov 20", "FX-LP-02", 2, "v3", 130.1, "pass", "", 0, "", "", 34.8, 32.3], ["LPDN2-0033", "Nov 20", "FX-LP-02", 3, "v3", 126.2, "pass", "", 0, "", "Chipping showing early", 25.9, 28.9], ["LPDN2-0034", "Nov 20", "FX-LP-02", 4, "v3", 126.4, "pass", "", 0, "", "", 35.2, 34.6]];
+    HIST.forEach(([id, d, fx, slot, rv, above, out, reason, rw, rwReason, dev, sw, gmin]) => {
+      const h = [[d + ' 07:30', 'Check-In · accepted · ' + above.toFixed(1) + ' µm above square'], [d + ' 07:55', 'Mounted on ' + fx + ' · slot ' + slot + ' · recipe ' + rv]];
+      if (dev) h.push([d + ' 09:40', 'Changed a recipe preset · ' + dev.toLowerCase()]);
+      if (rw) h.push([d + ' 10:20', 'Removed · REWORK · ' + rwReason.toLowerCase()], [d + ' 13:05', 'Remounted on ' + fx + ' · rework ×1']);
+      if (out === 'pass') h.push([d + ' 14:10', 'Final inspection · PASS'], [d + ' 14:15', 'Checked out · logged in MES']);
+      else h.push([d + ' 11:30', 'Removed · FAIL · ' + reason.toLowerCase()]);
+      add(C(id, 'LPDN2', out === 'pass' ? 'done' : 'scrap', { recipe: rv, above, last: out === 'pass' ? 0 : null, reason, rework: rw, rwReason, dev, sw, gmin, hist: h }));
+    });
+    const ICEH = [["ICE-0117", "Nov 22", 1, 136.8, "pass", ""], ["ICE-0118", "Nov 22", 2, 141.5, "pass", ""], ["ICE-0119", "Nov 22", 3, 132.5, "pass", ""], ["ICE-0120", "Nov 22", 4, 159.7, "pass", ""], ["ICE-0121", "Nov 22", 5, 149.0, "pass", ""], ["ICE-0122", "Nov 22", 6, 160.1, "pass", ""], ["ICE-0123", "Nov 22", 7, 139.8, "pass", ""], ["ICE-0124", "Nov 22", 8, 135.0, "pass", ""], ["ICE-0125", "Nov 22", 9, 161.5, "pass", ""], ["ICE-0128", "Nov 22", 12, 169.3, "pass", ""], ["ICE-0129", "Nov 22", 13, 163.4, "fail", "Heavy damage"], ["ICE-0130", "Nov 22", 14, 161.3, "pass", ""], ["ICE-0131", "Nov 22", 15, 161.8, "pass", ""], ["ICE-0132", "Nov 22", 16, 158.3, "pass", ""]];
+    ICEH.forEach(([id, d, slot, above, out, reason]) => {
+      const h = [[d + ' 07:20', 'Check-In · accepted · ' + above.toFixed(1) + ' µm above square'], [d + ' 07:45', 'Mounted on FX-ICE-02 · slot ' + slot]];
+      if (out === 'pass') h.push([d + ' 14:30', 'Polished 0.5 µm · batch · pass 8'], [d + ' 15:00', 'Final inspection · PASS'], [d + ' 15:05', 'Checked out · logged in MES']);
+      else h.push([d + ' 10:40', 'Removed · FAIL · ' + reason.toLowerCase()]);
+      add(C(id, 'Iceman', out === 'pass' ? 'done' : 'scrap', { above, last: out === 'pass' ? 0 : null, reason, hist: h }));
+    });
+    // wp[slot] = [[pass, µm left], ...] starting at pass 0 (mount). Readings between points are interpolated.
+    const mk = (wp, passes, inputs) => {
+      const hist = [];
+      for (let p = passes; p >= 1; p--) {
+        const vals = {};
+        Object.keys(wp).forEach((k) => {
+          const pts = wp[k];
+          if (p > pts[pts.length - 1][0]) return;
+          const j = pts.findIndex((q) => q[0] >= p);
+          const [pa, va] = pts[j - 1], [pb, vb] = pts[j];
+          vals[k] = Math.round((va + (vb - va) * (p - pa) / (pb - pa)) * 10) / 10;
+        });
+        const [g, t, r] = inputs(p);
+        hist.push({ p, g, t, r, vals, edits: [] });
+      }
+      return hist;
+    };
+    const startOf = (wp) => { const o = {}; Object.keys(wp).forEach((k) => { o[k] = wp[k][0][1]; }); return o; };
+    const lpWp = { 0: [[0, 152.4], [4, 41.8]], 1: [[0, 128.6], [2, 84.0]], 2: [[0, 166.1], [4, 37.2]], 3: [[0, 174.3], [4, 61.5]], 4: [[0, 141.8], [4, 52.7]], 5: [[0, 135.2], [4, 29.4]] };
+    const iceIn = (p) => (p <= 4 ? ['9', '3:00', '280'] : p <= 6 ? ['3', '2:30', '200'] : ['0.5', '2:00', '120']);
+    return {
+      screen: 'floor', stack: [], dir: 'f', sheet: null, toast: '', motion: true, pv: null,
+      chips,
+      runs: {
+        'FX-LP-01': { fx: 'FX-LP-01', type: 'LPDN2', slots: ['LPDN2-0041', 'LPDN2-0042', 'LPDN2-0043', 'LPDN2-0044', 'LPDN2-0045', 'LPDN2-0046'], out: { 1: 'scrap', 4: 'rework' }, pass: 4, phase: '9', start: startOf(lpWp), hist: mk(lpWp, 4, () => ['9', '3:00', '300']) },
+        'FX-ICE-02': { fx: 'FX-ICE-02', type: 'Iceman', slots: iceSlots, out: { 3: 'pass', 10: 'pass' }, pass: 8, phase: '0.5', start: startOf(iceWp), hist: mk(iceWp, 8, iceIn) }
+      },
+      fixtures: [{ id: 'FX-LP-01', type: 'LPDN2', slots: 6, runs: 4 }, { id: 'FX-LP-02', type: 'LPDN2', slots: 6, runs: 4 }, { id: 'FX-ICE-02', type: 'Iceman', slots: 16, runs: 2 }],
+      films: [{ id: 'F9-007', grit: '9', uses: 24, retired: false, since: 'Nov 18' }, { id: 'F9-006', grit: '9', uses: 16, retired: true, since: 'Nov 11', retiredOn: 'Nov 17' }, { id: 'F3-004', grit: '3', uses: 18, retired: false, since: 'Nov 11' }, { id: 'F05-002', grit: '0.5', uses: 16, retired: false, since: 'Nov 11' }],
+      others: [],
+      modes: { '9 µm': 'batch', '3 µm': 'batch', '0.5 µm': 'one' },
+      layers: [{ mat: 'Glass' }, { mat: 'Silicon' }],
+      materials: ['Glass', 'Silicon'],
+      fields: [
+        { name: 'Edge chipping · Cracks · Contamination', where: '1 · Check-In', type: 'PASS/FAIL ×3' },
+        { name: 'Above square (µm)', where: '1 · Check-In', type: 'NUMBER' },
+        { name: 'Thickness (µm)', where: '1 · Check-In', type: 'NUMBER' },
+        { name: 'Film grit', where: '3 · each pass · shared', type: 'CHOICE' },
+        { name: 'Film used', where: '3 · each pass · shared', type: 'TOOL' },
+        { name: 'Time · RPM', where: '3 · each pass · shared', type: 'NUMBER ×2' },
+        { name: 'Machine setting', where: '3 · each pass · shared', type: 'CHOICE' },
+        { name: 'µm left to square', where: '3 · each pass · per slot', type: 'NUMBER' },
+        { name: 'Removed this pass', where: '3 · each pass · per slot', type: 'CALC' },
+        { name: 'Surface finish · Edge chipping · At polish square', where: '4 · Final inspection', type: 'PASS/FAIL ×3' },
+        { name: 'Final thickness (µm)', where: '4 · Final inspection', type: 'NUMBER' }
+      ],
+      setupVer: 3,
+      recipes: [
+        { k: 'v3', date: 'Nov 20', switchA: '30 ± 10 µm', switchB: '~10 µm', polish: 'to the square · one at a time', note: '0.5 µm polish changed to one at a time for thick LPDN2 chips.', dev: 1, chips: 14, reasons: [['Chipping showing early', 1]] },
+        { k: 'v2', date: 'Nov 16', switchA: '30 ± 10 µm', switchB: '~10 µm', polish: 'to the square · batch', note: 'Switch to 3 µm earlier to cut chipping on thin chips.', dev: 4, chips: 12, reasons: [['Chipping showing early', 3], ['Removal too slow', 1]] },
+        { k: 'v1', date: 'Nov 11', switchA: '[first value]', switchB: '[first value]', polish: 'to the square · batch', note: 'Starting point.', dev: 5, chips: 18, reasons: [['Chipping showing early', 4], ['Removal too slow', 1]] }
+      ],
+      views: ['Switch point vs time', 'LPDN2 fail reasons'],
+      reasons: ['Skew over tolerance', 'Past polish square', 'Split', 'Heavy damage'],
+      selRun: 'FX-LP-01', selSlot: 2, chipSel: 'LPDN2-0045',
+      ik: { checks: { a: 'ok', b: 'ok', c: 'ok' }, result: 'accept', reason: 'Dicing damage', above: '', done: 7, log: [{ id: 'LPDN2-0047', sub: '148.7 µm above square', res: 'pass', label: 'ACCEPTED' }, { id: 'LPDN2-0046', sub: '135.2 µm above square', res: 'pass', label: 'ACCEPTED' }, { id: 'LPDN2-0045', sub: '141.8 µm above square', res: 'pass', label: 'ACCEPTED' }] },
+      mt: { fx: 'FX-LP-02', slots: [null, null, null, null, null, null], target: 0 },
+      pe: null,
+      po: null,
+      fi: { checks: { a: 'ok', b: 'ok', c: 'ok' }, result: 'pass', dispo: 'rework', mes: false },
+      ex: { slot: 0, outcome: 'fail', dispo: 'rework', reason: 'Skew over tolerance', from: 'run' },
+      ch: { type: 'all', grp: 'all', q: '' },
+      an: { mode: 'scatter' },
+      sc: { mode: 'camera', n: 0, q: '' },
+      ph: { kind: 'defect', defect: 'Chipping', shots: 0, flash: false },
+      ed: { tab: 'route', newSlots: '6', saved: false },
+      fs: null,
+      rc: { v: 'v3', comparing: false },
+      tl: { tab: 'films', addGrit: '9', otherName: '' },
+      stt: { auto: true, cam: true, vib: true, scan: '', snapped: false, lastSnap: 'today 08:12', kept: 10 }
+    };
+  }
+  componentWillUnmount() { clearTimeout(this.tt); clearTimeout(this.ts); clearInterval(this.ivP); clearInterval(this.ivO); clearTimeout(this.tf); }
+  buzz() { try { if (this.state.stt.vib && navigator.vibrate) navigator.vibrate(12); } catch (e) {} }
+  now() { const d = new Date(); return 'Today ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  say(msg) { this.setState({ toast: msg }); clearTimeout(this.tt); this.tt = setTimeout(() => this.setState({ toast: '' }), 2400); }
+  go(s, extra) { this.setState(Object.assign({ stack: this.state.stack.concat([this.state.screen]), screen: s, dir: 'r', sheet: null }, extra || {})); }
+  back() { const st = this.state.stack.slice(); const s = st.pop() || 'floor'; clearInterval(this.ivP); clearInterval(this.ivO); this.setState({ stack: st, screen: s, dir: 'l', sheet: null }); }
+  tab(s) { this.setState({ stack: [], screen: s, dir: 'f', sheet: null }); }
+  chip(id, patch, txt) {
+    const c = Object.assign({}, this.state.chips[id], patch);
+    if (txt) c.hist = c.hist.concat([[this.now(), txt]]);
+    return c;
+  }
+  running(run) { return run ? run.slots.map((id, i) => ({ id, i })).filter((x) => !run.out[x.i]) : []; }
+  endRunIfEmpty(runs, fx, chips) {
+    const r = runs[fx];
+    if (r && this.running(r).length === 0) { delete runs[fx]; return true; }
+    return false;
+  }
+  openPass() {
+    const run = this.state.runs[this.state.selRun];
+    if (!run) return;
+    clearInterval(this.ivP);
+    this.go('pass', { pe: { step: 1, grit: run.phase, same: false, timer: false, secs: 0, idx: 0, entry: '', vals: {}, saved: false, time: '', rpm: '' } });
+  }
+  setPe(p) { this.setState({ pe: Object.assign({}, this.state.pe, p) }); }
+  peTimer() {
+    const pe = this.state.pe;
+    if (pe.timer) { clearInterval(this.ivP); this.setPe({ timer: false }); return; }
+    this.ivP = setInterval(() => { if (this.state.pe) this.setPe({ secs: this.state.pe.secs + 1 }); }, 1000);
+    this.setPe({ timer: true });
+  }
+  pePress(k) {
+    const e = this.state.pe.entry;
+    if (k === 'del') return this.setPe({ entry: e.slice(0, -1) });
+    if (k === '.' && e.includes('.')) return;
+    if (e.length >= 6) return;
+    this.setPe({ entry: e + k });
+  }
+  peNext() {
+    const pe = this.state.pe;
+    if (!pe.entry) { this.say('Type the microscope reading first.'); return; }
+    const run = this.state.runs[this.state.selRun];
+    const list = this.running(run);
+    const vals = Object.assign({}, pe.vals, { [pe.idx]: pe.entry });
+    const nextIdx = list.findIndex((_, i) => vals[i] === undefined);
+    this.setPe({ vals, idx: nextIdx, entry: nextIdx >= 0 && vals[nextIdx] ? vals[nextIdx] : '' });
+  }
+  peSave() {
+    const s = this.state, pe = s.pe, run = s.runs[s.selRun];
+    const list = this.running(run);
+    const chips = Object.assign({}, s.chips);
+    const pass = run.pass + 1;
+    const vals = {};
+    list.forEach((x, i) => {
+      const v = parseFloat(pe.vals[i]);
+      vals[x.i] = v;
+      chips[x.id] = this.chip(x.id, { last: v }, 'Pass ' + pass + ' · ' + pe.grit + ' µm · ' + v.toFixed(1) + ' µm left');
+    });
+    const mm = Math.floor(pe.secs / 60), ss = String(pe.secs % 60).padStart(2, '0');
+    const t = pe.time.trim() || (pe.secs ? mm + ':' + ss : '—');
+    const runs = Object.assign({}, s.runs, { [run.fx]: Object.assign({}, run, { pass, phase: pe.grit, hist: [{ p: pass, g: pe.grit, t, r: pe.rpm.trim() || '—', vals, edits: [] }].concat(run.hist) }) });
+    const films = s.films.map((f) => (!f.retired && f.grit === pe.grit && s.films.find((g) => g.grit === pe.grit && !g.retired) === f) ? Object.assign({}, f, { uses: f.uses + 1 }) : f);
+    clearInterval(this.ivP);
+    this.buzz();
+    this.setPe({ saved: true });
+    clearTimeout(this.ts);
+    this.ts = setTimeout(() => {
+      const st = this.state.stack.slice(); const prev = st.pop() || 'run';
+      this.setState({ chips, runs, films, stack: st, screen: prev, dir: 'l' });
+      this.say('Pass ' + pass + ' logged for ' + list.length + ' chips. Film usage +1.');
+    }, 650);
+  }
+  passAvg(run, idx) {
+    const h = run.hist[idx], prev = run.hist[idx + 1];
+    const diffs = Object.keys(h.vals).map((k) => { const a = prev ? prev.vals[k] : (run.start || {})[k]; return a == null ? null : a - h.vals[k]; }).filter((d) => d != null);
+    return diffs.length ? (diffs.reduce((x, y) => x + y, 0) / diffs.length).toFixed(1) : null;
+  }
+  setPv(p) { this.setState({ pv: Object.assign({}, this.state.pv, p) }); }
+  pvPress(k) {
+    const e = this.state.pv.entry;
+    if (k === 'del') return this.setPv({ entry: e.slice(0, -1) });
+    if (k === '.' && e.includes('.')) return;
+    if (e.length >= 6) return;
+    this.setPv({ entry: e + k });
+  }
+  pvEditRun(fn) {
+    const s = this.state, run = s.runs[s.pv.fx];
+    const idx = run.hist.findIndex((h) => h.p === s.pv.p);
+    const hist = run.hist.slice();
+    hist[idx] = fn(Object.assign({}, hist[idx], { vals: Object.assign({}, hist[idx].vals), edits: hist[idx].edits.slice() }));
+    return Object.assign({}, s.runs, { [run.fx]: Object.assign({}, run, { hist }) });
+  }
+  pvSaveReading() {
+    const s = this.state, pv = s.pv, run = s.runs[pv.fx];
+    const h = run.hist.find((x) => x.p === pv.p);
+    const k = pv.sel, from = h.vals[k], to = parseFloat(pv.entry);
+    if (isNaN(to)) { this.say('Type the corrected reading.'); return; }
+    if (to === from) { this.setPv({ sel: null, entry: '' }); this.say('No change.'); return; }
+    const at = this.now();
+    const runs = this.pvEditRun((e) => { e.vals[k] = to; e.edits.push({ what: 'Slot ' + (+k + 1), from: from.toFixed(1) + ' µm', to: to.toFixed(1) + ' µm', at }); return e; });
+    const id = run.slots[k];
+    const latest = run.hist.find((x) => x.vals[k] != null);
+    const chips = Object.assign({}, s.chips, { [id]: this.chip(id, latest.p === pv.p ? { last: to } : {}, 'Pass ' + pv.p + ' reading corrected · ' + from.toFixed(1) + ' → ' + to.toFixed(1) + ' µm') });
+    this.buzz();
+    this.setState({ runs, chips, pv: Object.assign({}, pv, { sel: null, entry: '' }) });
+    this.say('Slot ' + (+k + 1) + ' corrected ' + from.toFixed(1) + ' → ' + to.toFixed(1) + ' µm. Averages updated.');
+  }
+  pvSaveBatch() {
+    const s = this.state, pv = s.pv, run = s.runs[pv.fx];
+    const h = run.hist.find((x) => x.p === pv.p);
+    const nt = pv.time.trim() || '—', nr = pv.rpm.trim() || '—';
+    if (nt === h.t && nr === h.r) { this.say('No change.'); return; }
+    const at = this.now();
+    const runs = this.pvEditRun((e) => {
+      if (nt !== e.t) e.edits.push({ what: 'Time', from: e.t, to: nt, at });
+      if (nr !== e.r) e.edits.push({ what: 'RPM', from: e.r, to: nr, at });
+      e.t = nt; e.r = nr; return e;
+    });
+    this.buzz();
+    this.setState({ runs });
+    this.say('Pass ' + pv.p + ' time and rpm updated.');
+  }
+  openPolish() {
+    const run = this.state.runs[this.state.selRun];
+    const list = this.running(run);
+    if (!list.length) return;
+    clearInterval(this.ivO);
+    this.go('polish', { po: { fx: run.fx, queue: list.map((x) => ({ id: x.id, n: String(x.i + 1) })), idx: 0, timer: false, secs: 0, finished: false, checks: { a: 'ok', b: 'ok' } } });
+  }
+  setPo(p) { this.setState({ po: Object.assign({}, this.state.po, p) }); }
+  poTimer() {
+    const po = this.state.po;
+    if (po.timer) { clearInterval(this.ivO); this.setPo({ timer: false }); return; }
+    this.ivO = setInterval(() => { if (this.state.po) this.setPo({ secs: this.state.po.secs + 1 }); }, 1000);
+    this.setPo({ timer: true });
+  }
+  poDone() {
+    const s = this.state, po = s.po;
+    const cur = po.queue[po.idx];
+    clearInterval(this.ivO);
+    this.buzz();
+    const chips = Object.assign({}, s.chips);
+    chips[cur.id] = this.chip(cur.id, { last: 0 }, 'Polished 0.5 µm · one at a time · slot ' + cur.n);
+    const idx = po.idx + 1;
+    if (idx >= po.queue.length) {
+      po.queue.forEach((q) => { chips[q.id] = Object.assign({}, chips[q.id], { st: 'final', run: null, slot: null }); chips[q.id].hist = chips[q.id].hist.concat([[this.now(), 'Unmounted · to final inspection']]); });
+      const runs = Object.assign({}, s.runs); delete runs[po.fx];
+      this.setState({ chips, runs, po: Object.assign({}, po, { idx, timer: false, secs: 0, finished: true }) });
+      this.say('Polish complete. ' + po.fx + ' is free.');
+    } else {
+      this.setState({ chips, po: Object.assign({}, po, { idx, timer: false, secs: 0, checks: { a: 'ok', b: 'ok' } }) });
+    }
+  }
+  openExit(slotIdx, from) {
+    this.setState({ sheet: 'exit', ex: { slot: slotIdx, outcome: 'fail', dispo: 'rework', reason: this.state.reasons[0], from: from || 'run' } });
+  }
+  exConfirm() {
+    const s = this.state, ex = s.ex, run = s.runs[s.selRun];
+    if (!run) { this.setState({ sheet: null }); return; }
+    const id = run.slots[ex.slot];
+    const chips = Object.assign({}, s.chips);
+    const c = chips[id];
+    let st, txt, outKey;
+    if (ex.outcome === 'pass') { st = 'final'; txt = 'Removed after pass ' + run.pass + ' · STAND BY · reached the square early'; outKey = 'pass'; }
+    else if (ex.dispo === 'rework') { st = 'mount'; txt = 'Removed after pass ' + run.pass + ' · REWORK · ' + ex.reason.toLowerCase(); outKey = 'rework'; }
+    else { st = 'scrap'; txt = 'Removed after pass ' + run.pass + ' · FAIL · ' + ex.reason.toLowerCase(); outKey = 'scrap'; }
+    chips[id] = this.chip(id, { st, run: null, slot: null, rework: outKey === 'rework' ? c.rework + 1 : c.rework, reason: ex.outcome === 'pass' ? c.reason : ex.reason }, txt);
+    const runs = Object.assign({}, s.runs, { [run.fx]: Object.assign({}, run, { out: Object.assign({}, run.out, { [ex.slot]: outKey }) }) });
+    const ended = this.endRunIfEmpty(runs, run.fx);
+    this.buzz();
+    let extra = {};
+    if (s.screen === 'pass') {
+      const pe = s.pe;
+      extra = { pe: Object.assign({}, pe, { idx: 0, entry: '', vals: {} }) };
+    }
+    if (s.screen === 'polish' && s.po) {
+      const q = s.po.queue.filter((x) => x.id !== id);
+      extra = { po: Object.assign({}, s.po, { queue: q, idx: Math.min(s.po.idx, q.length) }) };
+    }
+    if (ended && s.screen === 'pass') { clearInterval(this.ivP); extra = { screen: 'floor', stack: [], dir: 'l' }; }
+    this.setState(Object.assign({ chips, runs, sheet: null }, extra));
+    this.say(id + ' removed · ' + (outKey === 'pass' ? 'on stand by for final inspection' : outKey === 'rework' ? 'back in the rework queue' : 'marked fail') + (ended ? '. Run ended, fixture free.' : '.'));
+  }
+  nearOf(phase, v) { return v != null && (phase === '9' ? v <= 40 : phase === '3' ? v <= 10 : false); }
+  renderVals() {
+    const s = this.state;
+    const motion = (this.props.motion ?? true) && s.motion;
+    const chipsArr = Object.keys(s.chips).map((k) => s.chips[k]);
+    const by = (st) => chipsArr.filter((c) => c.st === st);
+    const short = (id) => '#' + id.split('-')[1];
+    const TAB = { floor: 0, intake: 0, mount: 0, run: 0, pass: 0, polish: 0, passview: 0, gp: 0, final: 0, first: 0, scan: 0, photo: 0, chips: 1, detail: 1, analyze: 2, setup: 3, editor: 3, recipes: 3, tools: 3, settings: 3 };
+    const noTabs = ['pass', 'polish', 'passview', 'scan', 'photo'].includes(s.screen);
+    const tIdx = TAB[s.screen] || 0;
+    const ck = (obj, key, setter) => [['a', 'Edge chipping'], ['b', 'Cracks'], ['c', 'Contamination']];
+    const checkList = (defs, cur, set) => defs.map(([k, label]) => ({ label, okCls: cur[k] === 'ok' ? 'on' : '', ngCls: cur[k] === 'ng' ? 'on' : '', ok: () => set(k, 'ok'), ng: () => set(k, 'ng') }));
+    const SL = { intake: ['EXPECTED', 'wait'], mount: ['WAITING', 'run'], run: ['IN PROGRESS', 'run'], final: ['FINAL', 'run'], mes: ['CHECK-OUT', 'wait'], done: ['CHECKED OUT', 'pass'], scrap: ['FAIL', 'scrap'], rejected: ['REJECTED', 'fail'] };
+    const label = (c) => (c.st === 'mount' && c.rework ? ['REWORK ×' + c.rework, 'rework'] : SL[c.st]);
+    const where = (c) => ({ intake: 'Expected · not checked in yet', mount: c.rework ? 'Rework · waiting to mount' : 'Waiting to mount', run: c.run + ' · slot ' + (c.slot + 1) + (c.last != null ? ' · ' + c.last.toFixed(1) + ' µm left' : ''), final: 'Waiting final inspection', mes: 'Passed · waiting check-out', done: 'Checked out · in MES', scrap: 'Fail · ' + c.reason, rejected: 'Rejected at Check-In · ' + c.reason })[c.st];
+    const go = (sc, extra) => () => this.go(sc, extra);
+
+    // ---------- FLOOR ----------
+    const runsArr = Object.keys(s.runs).map((k) => s.runs[k]);
+    const onMachine = runsArr.reduce((n, r) => n + this.running(r).length, 0);
+    const gpNear = runsArr.reduce((n, r) => n + this.running(r).filter((x) => this.nearOf(r.phase, s.chips[x.id].last)).length, 0);
+    const gp = {
+      sub: runsArr.length + (runsArr.length === 1 ? ' fixture' : ' fixtures') + ' on the machine · ' + onMachine + ' chips',
+      hint: runsArr.length ? (gpNear ? gpNear + (gpNear === 1 ? ' chip is' : ' chips are') + ' near a film switch. Open the fixture to log the next pass.' : 'Open a fixture to log a pass, switch film or remove a chip.') : 'Mount a fixture to start grinding.',
+      runs: runsArr.map((r) => {
+        const live = this.running(r);
+        const near = live.filter((x) => this.nearOf(r.phase, s.chips[x.id].last)).length;
+        const cnt = (v) => Object.keys(r.out).filter((k) => r.out[k] === v).length;
+        return {
+          fx: r.fx, badge: (r.phase === '0.5' ? 'POLISH' : 'GRIND') + ' · ' + r.phase + ' µm',
+          sub: r.type + ' · ' + r.phase + ' µm' + (r.phase === '0.5' ? (r.type === 'LPDN2' && s.modes['0.5 µm'] === 'one' ? ' one at a time' : ' batch polish') : '') + ' · ' + (r.pass ? 'pass ' + r.pass + ' done' : 'no passes yet') + (r.type === 'LPDN2' ? ' · recipe v3' : ''),
+          cols: String(Math.min(8, r.slots.length)),
+          mini: r.slots.map((id, i) => ({ cls: r.out[i] === 'pass' ? 'p' : r.out[i] === 'rework' ? 'w' : r.out[i] === 'scrap' ? 'f' : r.out[i] === 'empty' ? '' : 'r' })),
+          sts: [['r', 'RUNNING', live.length], ['p', 'STAND BY', cnt('pass')], ['w', 'REWORK', cnt('rework')], ['f', 'FAIL', cnt('scrap')]].map(([cls, label, n]) => ({ cls, label, n: String(n), zero: n ? '' : 'zero' })),
+          nearTxt: near ? near + ' near switch →' : 'open →',
+          open: () => this.go('run', { selRun: r.fx, selSlot: live.length ? live[0].i : 0 })
+        };
+      }),
+      noRuns: runsArr.length === 0,
+    };
+    const fl = {
+      subtitle: 'Mon Nov 23 · ' + runsArr.length + (runsArr.length === 1 ? ' fixture' : ' fixtures') + ' running',
+      wait: [
+        ['Check-In', 'Inspect + pre-measure', by('intake').length, 'INSPECT', 'intake'],
+        ['Mount', 'Accepted · ready for a fixture', by('mount').filter((c) => !c.rework).length, 'MOUNT', 'mount'],
+        ['Grind & Polish', runsArr.length ? 'On ' + runsArr.length + (runsArr.length === 1 ? ' fixture' : ' fixtures') + (gpNear ? ' · ' + gpNear + ' near a film switch' : '') : 'Nothing on the machine', onMachine, 'RUN', 'gp'],
+        ['Final inspection', 'Off the fixture · final checks', by('final').length, 'CHECK', 'final'],
+        ['Check-Out', 'Passed · log in the company MES, move out', by('mes').length, 'TICK', 'final']
+      ].map(([label, sub, n, act, sc]) => ({ label, sub, n: String(n), unit: n === 1 ? 'CHIP' : 'CHIPS', act, cls: n ? '' : 'zero', aria: label + ': ' + n + (n === 1 ? ' chip' : ' chips') + ' waiting', go: go(sc) })),
+      hasRework: by('mount').some((c) => c.rework),
+      rwN: String(by('mount').filter((c) => c.rework).length), rwUnit: by('mount').filter((c) => c.rework).length === 1 ? 'CHIP' : 'CHIPS',
+      goRework: go('mount'),
+      goIntake: go('intake'), goMount: go('mount')
+    };
+
+    // ---------- CHECK-IN ----------
+    const ikQ = by('intake');
+    const ikCur = ikQ[0];
+    const setIk = (p) => this.setState({ ik: Object.assign({}, this.state.ik, p) });
+    const ik = {
+      has: !!ikCur, allDone: !ikCur, id: ikCur ? ikCur.id : '—',
+      progress: s.ik.done + ' of ' + (s.ik.done + ikQ.length) + ' expected',
+      pct: Math.round((s.ik.done / Math.max(1, s.ik.done + ikQ.length)) * 100) + '%',
+      checks: checkList([['a', 'Edge chipping (dicing)'], ['b', 'Cracks'], ['c', 'Contamination']], s.ik.checks, (k, v) => setIk({ checks: Object.assign({}, this.state.ik.checks, { [k]: v }) })),
+      above: s.ik.above, onAbove: (e) => setIk({ above: e.target.value }),
+      accCls: s.ik.result === 'accept' ? 'on' : '', rejCls: s.ik.result === 'reject' ? 'on' : '',
+      accept: () => setIk({ result: 'accept' }), reject: () => setIk({ result: 'reject' }),
+      rejected: s.ik.result === 'reject',
+      reasons: ['Dicing damage', 'Crack', 'Wrong chip'].map((r) => ({ label: r, cls: s.ik.reason === r ? 'on' : '', pick: () => setIk({ reason: r }) })),
+      save: () => {
+        if (!ikCur) return;
+        const acc = s.ik.result === 'accept';
+        const above = parseFloat(s.ik.above);
+        const sample = { 'LPDN2-0048': 163.4, 'LPDN2-0049': 139.8, 'LPDN2-0050': 171.6, 'LPDN2-0051': 128.9, 'LPDN2-0052': 155.0 };
+        const val = isNaN(above) ? (sample[ikCur.id] || 150.0) : above;
+        const chips = Object.assign({}, s.chips, { [ikCur.id]: this.chip(ikCur.id, acc ? { st: 'mount', above: val } : { st: 'rejected', reason: s.ik.reason }, acc ? 'Check-In · accepted · ' + val.toFixed(1) + ' µm above square' : 'Check-In · REJECTED · ' + s.ik.reason.toLowerCase()) });
+        const log = [{ id: ikCur.id, sub: acc ? val.toFixed(1) + ' µm above square' : s.ik.reason, res: acc ? 'pass' : 'fail', label: acc ? 'ACCEPTED' : 'REJECTED' }].concat(s.ik.log);
+        this.buzz();
+        this.setState({ chips, ik: { checks: { a: 'ok', b: 'ok', c: 'ok' }, result: 'accept', reason: 'Dicing damage', above: '', done: s.ik.done + 1, log } });
+        this.say(ikCur.id + (acc ? ' accepted · waiting to mount' : ' rejected'));
+      },
+      log: s.ik.log.map((l, i) => ({ ...l, cls: i === 0 && s.ik.log.length > 3 ? 'pop' : '' })), logCount: String(s.ik.log.length), noLog: s.ik.log.length === 0
+    };
+
+    // ---------- MOUNT ----------
+    const lpFx = s.fixtures.filter((f) => f.type === 'LPDN2');
+    const mtFx = lpFx.find((f) => f.id === s.mt.fx && !s.runs[f.id]);
+    const freeFx = lpFx.filter((f) => !s.runs[f.id]);
+    const mtSlots = mtFx ? (s.mt.slots.length === mtFx.slots ? s.mt.slots : Array(mtFx.slots).fill(null)) : [];
+    const firstEmpty = (arr) => arr.findIndex((x) => !x);
+    const waitM = by('mount').filter((c) => c.type === 'LPDN2' && !mtSlots.includes(c.id)).sort((a, b) => b.rework - a.rework);
+    const filled = mtSlots.filter(Boolean).length;
+    const mt = {
+      fixtures: lpFx.map((f) => { const busy = !!s.runs[f.id]; return { label: f.id + (busy ? ' · BUSY' : ''), cls: (s.mt.fx === f.id && !busy ? 'on' : '') + (busy ? ' off' : ''), pick: () => { if (busy) { this.say(f.id + ' is on the machine right now.'); return; } this.setState({ mt: { fx: f.id, slots: Array(f.slots).fill(null), target: 0 } }); } }; }),
+      hasFx: !!mtFx, allBusy: !freeFx.length,
+      info: mtFx ? mtFx.slots + ' slots · angle fixed for LPDN2 · used ' + mtFx.runs + ' runs' : (freeFx.length ? 'Pick a free fixture.' : 'No free fixture.'),
+      slots: mtSlots.map((c, i) => ({ n: 'SLOT ' + (i + 1), chip: c ? short(c) : (i === s.mt.target ? 'SCAN NOW' : 'empty'), aria: 'Slot ' + (i + 1), cls: (i === s.mt.target ? 'cur ' : '') + (c ? 'done pop' : 'empty'), pick: () => this.setState({ mt: Object.assign({}, this.state.mt, { slots: mtSlots, target: i }) }) })),
+      prompt: (() => { const t = s.mt.target; if (t < 0 || t >= mtSlots.length) return 'All slots filled. Start the run, or tap a slot to change it.'; return mtSlots[t] ? 'Slot ' + (t + 1) + ' holds ' + short(mtSlots[t]) + '. Tap a waiting chip to swap it in; ' + short(mtSlots[t]) + ' goes back to waiting.' : 'Scan a chip or tap one below to place it in slot ' + (t + 1) + '.'; })(),
+      selFilled: s.mt.target >= 0 && !!mtSlots[s.mt.target],
+      selN: String(s.mt.target + 1), selChip: s.mt.target >= 0 && mtSlots[s.mt.target] ? mtSlots[s.mt.target] : '',
+      unmountSel: () => { const t = this.state.mt.target; const sl = mtSlots.slice(); const old = sl[t]; if (!old) return; sl[t] = null; this.setState({ mt: Object.assign({}, this.state.mt, { slots: sl, target: t }) }); this.say(old + ' is back in the waiting list.'); },
+      filledLabel: filled + ' OF ' + mtSlots.length, filledShort: filled + '/' + mtSlots.length,
+      waiting: waitM.map((c) => ({ id: c.id, sub: c.rework ? 'Rework · ' + c.reason.toLowerCase() : (c.above ? c.above.toFixed(1) + ' µm above square' : 'Accepted'), rework: !!c.rework, rwLabel: 'REWORK ×' + c.rework, place: () => {
+        const t = this.state.mt.target;
+        if (t < 0 || t >= mtSlots.length) { this.say('All slots are full. Tap a slot to swap a chip.'); return; }
+        const sl = mtSlots.slice(); const old = sl[t]; sl[t] = c.id;
+        this.buzz();
+        this.setState({ mt: Object.assign({}, this.state.mt, { slots: sl, target: firstEmpty(sl) }) });
+        if (old) this.say(c.id + ' in slot ' + (t + 1) + '. ' + old + ' is back in the waiting list.');
+      } })),
+      none: waitM.length === 0,
+      start: () => {
+        if (!mtFx) return;
+        if (!filled) { this.say('Place at least one chip first.'); return; }
+        const chips = Object.assign({}, s.chips);
+        mtSlots.forEach((id, i) => { if (id) chips[id] = this.chip(id, { st: 'run', run: mtFx.id, slot: i }, 'Mounted on ' + mtFx.id + ' · slot ' + (i + 1)); });
+        const out = {}; mtSlots.forEach((id, i) => { if (!id) out[i] = 'empty'; });
+        const slotsFilled = mtSlots.map((id, i) => id || ('EMPTY-' + i));
+        const runs = Object.assign({}, s.runs, { [mtFx.id]: { fx: mtFx.id, type: 'LPDN2', slots: slotsFilled, out, pass: 0, phase: '9', start: (() => { const st0 = {}; mtSlots.forEach((id, i) => { if (id) { const c0 = s.chips[id]; st0[i] = c0.last != null ? c0.last : c0.above; } }); return st0; })(), hist: [] } });
+        const fixtures = s.fixtures.map((f) => f.id === mtFx.id ? Object.assign({}, f, { runs: f.runs + 1 }) : f);
+        const next = lpFx.find((f) => f.id !== mtFx.id && !runs[f.id]);
+        this.buzz();
+        this.setState({ chips, runs, fixtures, selRun: mtFx.id, selSlot: Math.max(0, mtSlots.findIndex(Boolean)), mt: { fx: next ? next.id : '', slots: next ? Array(next.slots).fill(null) : [], target: 0 }, screen: 'run', dir: 'r', stack: ['floor', 'gp'] });
+        this.say('Run started on ' + mtFx.id + ' with ' + filled + ' chips.');
+      }
+    };
+
+    // ---------- RUN ----------
+    const run = s.runs[s.selRun];
+    let rn = { none: !run, has: !!run };
+    if (run) {
+      const live = this.running(run);
+      const sel = Math.min(s.selSlot, run.slots.length - 1);
+      const selId = run.slots[sel];
+      const selC = s.chips[selId];
+      const selOut = run.out[sel];
+      const nearSlots = live.filter((x) => this.nearOf(run.phase, s.chips[x.id].last)).map((x) => x.i + 1);
+      const big = run.slots.length > 6;
+      const notes = { '9': '9 µm · batch', '6': '6 µm · not used in recipe v3', '3': '3 µm · batch · down to about 10 µm above the square', '0.5': (run.type === 'LPDN2' && s.modes['0.5 µm'] === 'one') ? '0.5 µm · one at a time · polish the last ~10 µm to the square' : '0.5 µm · batch · polish the last ~10 µm to the square' };
+      const polishOne = run.type === 'LPDN2' && s.modes['0.5 µm'] === 'one';
+      rn = Object.assign(rn, {
+        title: run.fx, sub: run.type + ' · Grind & Polish · ' + (run.type === 'LPDN2' ? 'recipe v3' : 'setup v1'),
+        passLabel: run.pass ? 'PASS ' + run.pass + ' DONE' : 'NO PASSES YET',
+        phases: ['9', '6', '3', '0.5'].map((p) => ({ label: p + ' µm', cls: (run.phase === p ? 'on' : '') + (p === '6' && run.phase !== '6' ? ' off' : ''), pick: () => { this.setState({ runs: Object.assign({}, this.state.runs, { [run.fx]: Object.assign({}, run, { phase: p }) }) }); this.say('Film phase set to ' + p + ' µm.'); } })),
+        phaseNote: notes[run.phase],
+        cols: big ? '4' : '3', slotH: big ? '62px' : '78px', vSize: big ? '14px' : '17px',
+        slots: run.slots.map((id, i) => {
+          const c = s.chips[id]; const o = run.out[i];
+          const near = !o && c && this.nearOf(run.phase, c.last);
+          return { n: String(i + 1), chip: o === 'empty' ? '' : short(id), v: o === 'empty' ? 'EMPTY' : o ? ({ pass: 'STAND BY', rework: 'REWORK', scrap: 'FAIL' })[o] : (c && c.last != null ? c.last.toFixed(1) : '—'), aria: 'Slot ' + (i + 1), cls: (i === sel ? 'cur ' : '') + (o ? 'out' : near ? 'near' : 'done'), pick: () => this.setState({ selSlot: i }) };
+        }),
+        selTitle: 'Slot ' + (sel + 1) + (selOut === 'empty' ? ' · empty' : ' · ' + selId),
+        selState: selOut === 'empty' ? '—' : selOut ? ({ pass: 'Stand by · off the fixture', rework: 'Rework · off the fixture', scrap: 'Fail · off the fixture' })[selOut] : (run.phase === '9' && selC.last <= 40 ? 'Running · near switch' : 'Running'),
+        selRate: (() => { const rd = run.hist.filter((h) => h.vals[sel] != null); const st0 = (run.start || {})[sel]; return selOut === 'empty' || !rd.length || st0 == null ? '—' : ((st0 - rd[0].vals[sel]) / rd.length).toFixed(1) + ' µm'; })(),
+        openChip: () => { if (selOut === 'empty') return; this.go('detail', { chipSel: selId }); },
+        removeLabel: selOut ? 'ALREADY REMOVED' : 'REMOVE SLOT ' + (sel + 1),
+        remove: () => { if (selOut) { this.say('Slot ' + (sel + 1) + ' is already out of the fixture.'); return; } this.openExit(sel, 'run'); },
+        hint: run.phase === '9' ? (nearSlots.length ? 'Slot ' + nearSlots.join(', ') + ' within 30 ± 10 µm of the square. Recipe v3: switch to 3 µm.' : 'No slot near the switch point yet. Stay on 9 µm.') : run.phase === '3' ? (nearSlots.length ? 'Slot ' + nearSlots.join(', ') + ' at about 10 µm or less. Recipe v3: switch to 0.5 µm polish.' : 'No slot at about 10 µm yet. Stay on 3 µm.') : run.phase === '0.5' ? (polishOne ? 'Polish the last ~10 µm to the square, one chip at a time.' : 'Batch polish the last ~10 µm to the square. Log each polish as a pass.') : '6 µm is not part of recipe v3.',
+        hist: run.hist.map((h, i) => { const a = this.passAvg(run, i); return { p: String(h.p), g: h.g, sub: (h.t === '—' ? 'time —' : h.t) + ' · ' + (h.r === '—' ? 'rpm —' : h.r + ' rpm') + ' · ' + Object.keys(h.vals).length + ' readings' + (h.edits.length ? ' · edited' : ''), avgTxt: a == null ? '—' : '−' + a + ' avg', open: () => this.go('passview', { pv: { fx: run.fx, p: h.p, sel: null, entry: '', time: h.t === '—' ? '' : h.t, rpm: h.r === '—' ? '' : h.r } }) }; }).slice(0, 6), noHist: run.hist.length === 0,
+        nextPass: String(run.pass + 1),
+        newPass: () => { if (!live.length) { this.say('No chips running on this fixture.'); return; } this.openPass(); },
+        polishLabel: polishOne ? 'START 0.5 µm POLISH · ONE AT A TIME' : 'LOG A BATCH POLISH PASS · 0.5 µm',
+        polish: () => { if (polishOne) this.openPolish(); else { if (!live.length) { this.say('No chips running on this fixture.'); return; } this.setState({ runs: Object.assign({}, this.state.runs, { [run.fx]: Object.assign({}, run, { phase: '0.5' }) }) }); this.openPass(); } }
+      });
+    }
+
+    // ---------- PASS ENTRY ----------
+    let pe = {};
+    if (s.screen === 'pass' && s.pe && run) {
+      const P = s.pe;
+      const list = this.running(run);
+      const cur = list[P.idx] || list[0];
+      const curC = cur ? s.chips[cur.id] : null;
+      const done = list.length > 0 && Object.keys(P.vals).length === list.length;
+      const num = parseFloat(P.entry);
+      const mm = Math.floor(P.secs / 60), ss = String(P.secs % 60).padStart(2, '0');
+      const film = s.films.find((f) => f.grit === P.grit && !f.retired);
+      const nearN = list.filter((x, i) => P.vals[i] !== undefined && this.nearOf(P.grit, parseFloat(P.vals[i]))).map((x) => x.i + 1);
+      pe = {
+        title: 'Pass ' + (run.pass + 1), sub: run.fx + ' · ' + run.type + ' · ' + list.length + ' chips running',
+        isStep1: P.step === 1, isStep2: P.step === 2, s1Cls: P.step === 1 ? 'on' : '', s2Cls: P.step === 2 ? 'on' : '',
+        goStep1: () => this.setPe({ step: 1 }), goStep2: () => this.setPe({ step: 2 }),
+        grits: ['9', '6', '3', '0.5'].map((g) => ({ label: g + ' µm', cls: P.grit === g ? 'on' : '', pick: () => this.setPe({ grit: g }) })),
+        filmLabel: film ? film.id + ' · ' + film.uses + ' uses' : 'No ' + P.grit + ' µm film in service',
+        timeVal: P.time || (P.timer || P.secs ? mm + ':' + ss : ''), onTime: (e) => this.setPe({ time: e.target.value }),
+        rpmVal: P.rpm, onRpm: (e) => this.setPe({ rpm: e.target.value }),
+        same: () => { const h = run.hist[0]; if (!h) { this.say('No previous pass to copy.'); return; } this.setPe({ same: true, grit: h.g, time: h.t === '—' ? '' : h.t, rpm: h.r === '—' ? '' : h.r }); this.say('Copied film, time and rpm from pass ' + h.p + '.'); },
+        sameLabel: P.same ? 'COPIED ✓' : (run.hist[0] ? 'SAME AS PASS ' + run.hist[0].p : 'SAME AS LAST'),
+        toggleTimer: () => this.peTimer(), timerLabel: P.timer ? '■ STOP ' + mm + ':' + ss : '▶ TIMER',
+        dots: list.map((x, i) => ({ n: String(x.i + 1), v: P.vals[i] !== undefined ? P.vals[i] : '—', aria: 'Slot ' + (x.i + 1), cls: (i === P.idx ? 'cur ' : '') + (P.vals[i] !== undefined ? 'done' : ''), pick: () => this.setPe({ idx: i, entry: P.vals[i] || '' }) })),
+        entering: !done && !!cur, allDone: done,
+        cur: cur ? { n: String(cur.i + 1), chip: cur.id, last: curC.last != null ? curC.last.toFixed(1) + ' µm' : '—' } : { n: '', chip: '', last: '' },
+        entry: P.entry || '—',
+        removedNote: isNaN(num) || !curC ? 'Type the microscope reading' : 'Removed this pass: ' + (curC.last - num).toFixed(1) + ' µm' + (this.nearOf(P.grit, num) ? ' · near switch' : ''),
+        keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => ({ label: k === 'del' ? '⌫' : k, aria: k === 'del' ? 'Delete' : k, cls: k === 'del' || k === '.' ? 'alt' : '', press: () => this.pePress(k) })),
+        next: () => this.peNext(),
+        nextLabel: Object.keys(P.vals).length >= list.length - 1 && P.vals[P.idx] === undefined ? 'LAST · DONE' : 'NEXT SLOT →',
+        defect: () => { if (cur) this.openExit(cur.i, 'pass'); },
+        summary: list.map((x, i) => ({ n: String(x.i + 1), chip: short(x.id), v: P.vals[i] || '—', color: parseFloat(P.vals[i]) <= 40 ? '#ffb000' : '#4fd1e8' })),
+        switchHint: P.grit === '9' ? (nearN.length ? 'Slot ' + nearN.join(', ') + ' within 30 ± 10 µm. Recipe v3: switch to 3 µm next pass.' : 'No slot near the switch point yet. Stay on 9 µm.') : P.grit === '3' ? (nearN.length ? 'Slot ' + nearN.join(', ') + ' at about 10 µm or less. Recipe v3: switch to 0.5 µm polish next.' : 'No slot at about 10 µm yet. Stay on 3 µm.') : 'Polish until each chip reaches the square.',
+        saveCls: P.saved ? 'saved' : '', saveLabel: P.saved ? 'LOGGED ✓' : 'SAVE PASS ' + (run.pass + 1),
+        save: () => { if (!P.saved) this.peSave(); }
+      };
+    }
+
+    // ---------- POLISH ----------
+    let po = {};
+    if (s.po) {
+      const O = s.po;
+      const fin = O.finished || O.idx >= O.queue.length;
+      const cur = O.queue[Math.min(O.idx, O.queue.length - 1)] || { id: '', n: '' };
+      const mm = Math.floor(O.secs / 60), ss = String(O.secs % 60).padStart(2, '0');
+      po = {
+        sub: O.fx + ' · one at a time · ' + (fin ? 'done' : (O.idx + 1) + ' of ' + O.queue.length),
+        queue: O.queue.map((q, i) => ({ n: q.n, state: i < O.idx ? 'DONE' : i === O.idx ? 'NOW' : 'STAND BY', cls: i < O.idx ? 'done' : i === O.idx ? 'cur' : 'empty' })),
+        active: !fin, finished: fin, cur,
+        clock: mm + ':' + ss, timerCls: O.timer ? 'on' : '', timerLabel: O.timer ? '■ STOP' : '▶ START', toggleTimer: () => this.poTimer(),
+        checks: checkList([['a', 'At polish square'], ['b', 'Surface finish']], O.checks, (k, v) => this.setPo({ checks: Object.assign({}, this.state.po.checks, { [k]: v }) })),
+        done: () => this.poDone(), doneLabel: O.idx === O.queue.length - 1 ? 'DONE · FINISH' : 'DONE · NEXT →',
+        remove: () => { const r = s.runs[O.fx]; if (!r) return; const i = r.slots.indexOf(cur.id); if (i >= 0) this.setState({ selRun: O.fx, sheet: 'exit', ex: { slot: i, outcome: 'fail', dispo: 'rework', reason: s.reasons[0], from: 'polish' } }); },
+        finishedNote: 'All chips polished. They moved to Final inspection and ' + O.fx + ' is free.',
+        toFinal: () => this.setState({ stack: [], screen: 'final', dir: 'r', po: null })
+      };
+    }
+
+    // ---------- PASS VIEW ----------
+    let pv = {};
+    const pvRun = s.pv && s.runs[s.pv.fx];
+    const pvIdx = pvRun ? pvRun.hist.findIndex((h) => h.p === s.pv.p) : -1;
+    if (pvIdx >= 0) {
+      const V = s.pv, h = pvRun.hist[pvIdx], prev = pvRun.hist[pvIdx + 1];
+      const avg = this.passAvg(pvRun, pvIdx);
+      const film = s.films.find((f) => f.grit === h.g);
+      const keys = Object.keys(h.vals).sort((a, b) => a - b);
+      const selK = V.sel;
+      const num = parseFloat(V.entry);
+      const prevOf = (k) => (prev ? prev.vals[k] : (pvRun.start || {})[k]);
+      pv = {
+        has: true,
+        title: 'Pass ' + h.p, sub: pvRun.fx + ' · ' + h.g + ' µm · ' + keys.length + ' readings',
+        grit: h.g + ' µm', film: film ? film.id : '—', time: h.t, rpm: h.r,
+        avg: avg == null ? '—' : avg + ' µm',
+        rows: keys.map((k) => { const pr = prevOf(k); const rem = pr == null ? null : pr - h.vals[k]; return { n: String(+k + 1), chip: short(pvRun.slots[k]), v: h.vals[k].toFixed(1), sub: rem == null ? 'No earlier reading' : 'Removed ' + rem.toFixed(1) + ' µm this pass', cls: selK === k ? 'cur' : '', edit: () => this.setPv({ sel: k, entry: String(h.vals[k]) }) }; }),
+        editing: selK != null,
+        cur: selK != null ? { n: String(+selK + 1), chip: pvRun.slots[selK], was: h.vals[selK].toFixed(1) } : { n: '', chip: '', was: '' },
+        entry: V.entry || '—',
+        note: selK == null || isNaN(num) ? 'Type the corrected reading' : (prevOf(selK) == null ? '' : 'Removed this pass becomes ' + (prevOf(selK) - num).toFixed(1) + ' µm'),
+        keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'].map((k) => ({ label: k === 'del' ? '⌫' : k, aria: k === 'del' ? 'Delete' : k, cls: k === 'del' || k === '.' ? 'alt' : '', press: () => this.pvPress(k) })),
+        cancel: () => this.setPv({ sel: null, entry: '' }),
+        saveReading: () => this.pvSaveReading(),
+        timeVal: V.time, onTime: (e) => this.setPv({ time: e.target.value }),
+        rpmVal: V.rpm, onRpm: (e) => this.setPv({ rpm: e.target.value }),
+        saveBatch: () => this.pvSaveBatch(),
+        edits: h.edits.slice().reverse().map((e) => ({ what: e.what, from: e.from, to: e.to, at: e.at })),
+        hasEdits: h.edits.length > 0, noEdits: h.edits.length === 0
+      };
+    } else pv = { has: false };
+
+    // ---------- FINAL ----------
+    const fiQ = by('final');
+    const fiCur = fiQ[0];
+    const setFi = (p) => this.setState({ fi: Object.assign({}, this.state.fi, p) });
+    const mesQ = by('mes');
+    const fi = {
+      has: !!fiCur, empty: !fiCur, id: fiCur ? fiCur.id : '', type: fiCur ? fiCur.type.toUpperCase() : '',
+      sub: fiQ.length + ' waiting · ' + mesQ.length + ' to check out',
+      checks: checkList([['a', 'Surface finish'], ['b', 'Edge chipping'], ['c', 'At polish square']], s.fi.checks, (k, v) => setFi({ checks: Object.assign({}, this.state.fi.checks, { [k]: v }) })),
+      passCls: s.fi.result === 'pass' ? 'on' : '', failCls: s.fi.result === 'fail' ? 'on' : '',
+      setPass: () => setFi({ result: 'pass' }), setFail: () => setFi({ result: 'fail' }),
+      isFail: s.fi.result === 'fail', isPass: s.fi.result === 'pass',
+      outs: [['pass', null, 'PASS'], ['fail', 'rework', 'REWORK'], ['fail', 'scrap', 'FAIL']].map(([r, d, l]) => ({ label: l, cls: s.fi.result === r && (r === 'pass' || s.fi.dispo === d) ? 'on' : '', pick: () => setFi(d ? { result: r, dispo: d } : { result: r }) })),
+      mesCls: s.fi.mes ? 'on' : '', toggleMes: () => setFi({ mes: !this.state.fi.mes }),
+      saveLabel: s.fi.result === 'fail' ? (s.fi.dispo === 'rework' ? 'SAVE · REWORK' : 'SAVE · FAIL') : (s.fi.mes ? 'SAVE · PASS · CHECK OUT' : 'SAVE · PASS'),
+      save: () => {
+        if (!fiCur) return;
+        let patch, txt;
+        if (s.fi.result === 'pass') { patch = { st: s.fi.mes ? 'done' : 'mes' }; txt = 'Final inspection · PASS' + (s.fi.mes ? ' · checked out' : ''); }
+        else if (s.fi.dispo === 'rework') { patch = { st: 'mount', rework: fiCur.rework + 1, reason: 'Final inspection fail' }; txt = 'Final inspection · REWORK'; }
+        else { patch = { st: 'scrap', reason: 'Final inspection fail' }; txt = 'Final inspection · FAIL'; }
+        this.buzz();
+        this.setState({ chips: Object.assign({}, s.chips, { [fiCur.id]: this.chip(fiCur.id, patch, txt) }), fi: { checks: { a: 'ok', b: 'ok', c: 'ok' }, result: 'pass', dispo: 'rework', mes: false } });
+        this.say(fiCur.id + ' · ' + txt.replace('Final inspection · ', ''));
+      },
+      mesList: mesQ.map((c) => ({ id: c.id, tick: () => { this.buzz(); this.setState({ chips: Object.assign({}, this.state.chips, { [c.id]: this.chip(c.id, { st: 'done' }, 'Checked out · logged in MES') }) }); this.say(c.id + ' checked out.'); } })),
+      mesCount: String(mesQ.length), mesNone: mesQ.length === 0
+    };
+
+    // ---------- CHIPS ----------
+    const setCh = (p) => this.setState({ ch: Object.assign({}, this.state.ch, p) });
+    const grpOk = (c) => ({ all: true, active: ['intake', 'mount', 'run', 'final', 'mes'].includes(c.st), rework: c.rework > 0, done: c.st === 'done', scrap: c.st === 'scrap' || c.st === 'rejected' })[s.ch.grp];
+    const q = s.ch.q.trim().toUpperCase();
+    const shownChips = chipsArr.filter((c) => (s.ch.type === 'all' || c.type === s.ch.type) && grpOk(c) && (!q || c.id.includes(q)));
+    const ch = {
+      count: chipsArr.length + ' chips · sample data',
+      q: s.ch.q, onQ: (e) => setCh({ q: e.target.value }),
+      types: [['all', 'ALL'], ['LPDN2', 'LPDN2'], ['Iceman', 'ICEMAN']].map(([v, l]) => ({ label: l, cls: s.ch.type === v ? 'on' : '', pick: () => setCh({ type: v }) })),
+      groups: [['all', 'ALL'], ['active', 'IN PROGRESS'], ['rework', 'REWORK'], ['done', 'DONE'], ['scrap', 'FAIL / REJECT']].map(([v, l]) => ({ label: l, cls: s.ch.grp === v ? 'on' : '', pick: () => setCh({ grp: v }) })),
+      title: shownChips.length + ' chips',
+      rows: shownChips.slice(0, 40).map((c) => { const [lb, rs] = label(c); return { id: c.id, sub: where(c), label: lb, res: rs, open: () => this.go('detail', { chipSel: c.id }) }; }),
+      empty: shownChips.length === 0
+    };
+
+    // ---------- DETAIL ----------
+    const dc = s.chips[s.chipSel] || chipsArr[0];
+    const order = { intake: 0, mount: 1, run: 2, final: 3, mes: 4, done: 5 };
+    const ri = order[dc.st] !== undefined ? order[dc.st] : -1;
+    const [dLb, dRs] = label(dc);
+    let act = null;
+    if (dc.st === 'run') act = ['OPEN RUN · ' + dc.run, () => this.go('run', { selRun: dc.run, selSlot: dc.slot })];
+    if (dc.st === 'mount') act = ['MOUNT THIS CHIP', () => this.go('mount')];
+    if (dc.st === 'intake') act = ['START CHECK-IN', () => this.go('intake')];
+    if (dc.st === 'final' || dc.st === 'mes') act = [dc.st === 'final' ? 'INSPECT NOW' : 'CHECK OUT', () => this.go('final')];
+    const cd = {
+      id: dc.id, type: dc.type, label: dLb, res: dRs, now: where(dc),
+      above: dc.above != null ? dc.above.toFixed(1) + ' µm' : '—', last: dc.last != null ? dc.last.toFixed(1) + ' µm' : '—',
+      route: [0, 1, 2, 3, 4].map((i) => ({ cls: ri < 0 ? (i === 0 ? 'd' : '') : i < ri ? 'd' : i === ri ? 'c' : (ri === 5 ? 'd' : '') })),
+      hist: dc.hist.map(([t, txt]) => ({ t: t.toUpperCase(), txt, cls: /FAIL|REJECT|SCRAP/.test(txt) ? 'f' : /REWORK/.test(txt) ? 'w' : '' })),
+      hasAct: !!act, actLabel: act ? act[0] : '', act: act ? act[1] : () => {},
+      photos: String(dc.photos), photoList: (dc.photoTags || []).concat(Array.from({ length: Math.max(0, dc.photos - (dc.photoTags || []).length) }, (_, i) => 'PHOTO ' + ((dc.photoTags || []).length + i + 1))).slice(-5).map((l) => ({ l }))
+    };
+
+    // ---------- ANALYZE (computed from the chips, so it matches every other screen) ----------
+    const lp = chipsArr.filter((c) => c.type === 'LPDN2');
+    const anFin = lp.filter((c) => c.recipe && ['done', 'mes', 'scrap'].includes(c.st));
+    const anEvents = [];
+    lp.forEach((c) => { if (c.st === 'scrap') anEvents.push(c.reason); for (let k = 0; k < c.rework; k++) anEvents.push(c.rwReason || c.reason); });
+    const anCount = {}; anEvents.forEach((r) => { anCount[r] = (anCount[r] || 0) + 1; });
+    const anPareto = Object.keys(anCount).map((k) => [k, anCount[k]]).sort((a, b) => b[1] - a[1]);
+    const anDots = lp.filter((c) => c.sw != null).map((c, i) => ({ cls: c.st === 'scrap' ? 'f' : '', l: ((34 + (c.sw - 10) / 40 * 290) / 330 * 100).toFixed(1) + '%', t: ((190 - (c.gmin - 15) / 35 * 180) / 220 * 100).toFixed(1) + '%', dl: (i * 12) + 'ms' }));
+    const an = {
+      sub: 'LPDN2 · ' + lp.length + ' chips · sample data',
+      modes: [['scatter', 'SCATTER'], ['counts', 'COUNTS'], ['pf', 'PASS RATE']].map(([v, l]) => ({ label: l, cls: s.an.mode === v ? 'on' : '', pick: () => this.setState({ an: { mode: v } }) })),
+      isScatter: s.an.mode === 'scatter', isCounts: s.an.mode === 'counts', isPf: s.an.mode === 'pf',
+      n: String(anDots.length), events: String(anEvents.length), dots: anDots,
+      pareto: anPareto.map(([l, n], i, arr) => { const cum = arr.slice(0, i + 1).reduce((a, x) => a + x[1], 0); return { label: l, n: String(n), cum: Math.round((cum / anEvents.length) * 100) + '%', w: Math.round((n / arr[0][1]) * 100) + '%', delay: (i * 80) + 'ms' }; }),
+      pf: ['v1', 'v2', 'v3'].map((rv, i) => { const f = anFin.filter((c) => c.recipe === rv); const ok = f.filter((c) => c.st !== 'scrap').length; return { label: 'Recipe ' + rv, rate: (f.length ? Math.round((ok / f.length) * 100) : 0) + '%', n: String(f.length), delay: (i * 80) + 'ms' }; }),
+      views: s.views.map((v) => ({ label: v, open: () => { this.setState({ an: { mode: /reason/i.test(v) ? 'counts' : /rate/i.test(v) ? 'pf' : 'scatter' } }); this.say('Opened saved view: ' + v); } })),
+      saveView: () => { const name = { scatter: 'Scatter view', counts: 'Counts view', pf: 'Pass rate view' }[s.an.mode] + ' ' + (s.views.length + 1); this.setState({ views: s.views.concat([name]) }); this.say('Saved "' + name + '".'); }
+    };
+
+    // ---------- SCAN ----------
+    const firstRun = chipsArr.find((c) => c.st === 'run' && c.type === 'LPDN2');
+    const cands = [firstRun, by('intake')[0], by('final')[0], by('mount')[0]].filter(Boolean);
+    const sr = s.sc.n > 0 && cands.length ? cands[(s.sc.n - 1) % cands.length] : null;
+    const scAct = (c) => {
+      if (c.st === 'run') return ['OPEN RUN', () => this.go('run', { selRun: c.run, selSlot: c.slot })];
+      if (c.st === 'intake') return ['START CHECK-IN', () => this.go('intake')];
+      if (c.st === 'final' || c.st === 'mes') return ['INSPECT', () => this.go('final')];
+      if (c.st === 'mount') return ['MOUNT', () => this.go('mount')];
+      return ['HISTORY', () => this.go('detail', { chipSel: c.id })];
+    };
+    const setSc = (p) => this.setState({ sc: Object.assign({}, this.state.sc, p) });
+    const sc = {
+      modes: [['camera', 'CAMERA'], ['usb', 'USB SCANNER']].map(([v, l]) => ({ label: l, cls: s.sc.mode === v ? 'on' : '', pick: () => setSc({ mode: v }) })),
+      isCamera: s.sc.mode === 'camera', isUsb: s.sc.mode === 'usb',
+      q: s.sc.q, onQ: (e) => setSc({ q: e.target.value }),
+      find: () => { const id = s.sc.q.trim().toUpperCase(); const c = s.chips[id]; if (c) { this.buzz(); this.go('detail', { chipSel: id }); } else this.say(id ? id + ' is not in the app. Start it at Check-In.' : 'Type or scan a chip ID.'); },
+      simulate: () => { this.buzz(); setSc({ n: s.sc.n + 1 }); },
+      hasResult: !!sr,
+      r: sr ? { id: sr.id, badge: label(sr)[0], res: label(sr)[1], where: where(sr), actLabel: scAct(sr)[0], act: scAct(sr)[1], hist: () => this.go('detail', { chipSel: sr.id }) } : { id: '', badge: '', res: '', where: '', actLabel: '', act: () => {}, hist: () => {} }
+    };
+
+    // ---------- PHOTO ----------
+    const setPh = (p) => this.setState({ ph: Object.assign({}, this.state.ph, p) });
+    const tagC = s.chips[s.chipSel];
+    const phTag = (s.stack[s.stack.length - 1] === 'run' && run) ? run.slots[Math.min(s.selSlot, run.slots.length - 1)] + ' · slot ' + (Math.min(s.selSlot, run.slots.length - 1) + 1) + ' · after pass ' + run.pass : (tagC ? tagC.id : 'No chip selected');
+    const ph = {
+      count: s.ph.shots + ' photo' + (s.ph.shots === 1 ? '' : 's') + ' this session',
+      tagLine: phTag,
+      kinds: [['defect', 'DEFECT'], ['scope', 'SCOPE SCREEN'], ['general', 'GENERAL']].map(([v, l]) => ({ label: l, cls: s.ph.kind === v ? 'on' : '', pick: () => setPh({ kind: v }) })),
+      isDefect: s.ph.kind === 'defect',
+      defects: ['Chipping', 'Scratch', 'Skew'].map((d) => ({ label: d, cls: s.ph.defect === d ? 'on' : '', pick: () => setPh({ defect: d }) })),
+      thumbs: Array.from({ length: Math.min(s.ph.shots, 3) }, () => ({ l: { defect: 'DEF', scope: 'SCP', general: 'GEN' }[s.ph.kind] })),
+      flash: s.ph.flash,
+      shoot: () => { this.buzz(); setPh({ shots: s.ph.shots + 1, flash: true }); clearTimeout(this.tf); this.tf = setTimeout(() => setPh({ flash: false }), 360); },
+      done: () => {
+        const n = s.ph.shots;
+        if (n && tagC) this.setState({ chips: Object.assign({}, s.chips, { [tagC.id]: Object.assign({}, tagC, { photos: tagC.photos + n }) }) });
+        this.back();
+        if (n) this.say(n + ' photo' + (n === 1 ? '' : 's') + ' tagged to ' + phTag + '.');
+        setTimeout(() => this.setState({ ph: Object.assign({}, this.state.ph, { shots: 0 }) }), 0);
+      }
+    };
+
+    // ---------- SETUP ----------
+    const se = {
+      lpSub: 'Setup v' + s.setupVer + ' · ' + lpFx.length + ' fixtures · 5 steps',
+      recSub: s.recipes.length + ' versions of LPDN2 · Grind & Polish',
+      toolSub: s.films.filter((f) => !f.retired).length + ' films in service · ' + s.fixtures.length + ' fixtures',
+      editor: () => this.go('editor', { ed: Object.assign({}, s.ed, { tab: 'route' }) }),
+      editorFx: () => this.go('editor', { ed: Object.assign({}, s.ed, { tab: 'fixture' }) }),
+      iceman: () => this.say('Iceman uses the same editor. This demo edits LPDN2.'),
+      newType: () => this.say('A new chip type starts empty: name, fixture, route, fields.'),
+      recipes: go('recipes'), tools: go('tools'),
+      materials: () => this.go('editor', { ed: Object.assign({}, s.ed, { tab: 'layers' }) }),
+      fields: () => this.go('editor', { ed: Object.assign({}, s.ed, { tab: 'fields' }) }),
+      settings: go('settings')
+    };
+
+    // ---------- EDITOR ----------
+    const setEd = (p) => this.setState({ ed: Object.assign({}, this.state.ed, p) });
+    const nextFxId = 'FX-LP-' + String(lpFx.length + 1).padStart(2, '0');
+    const ed = {
+      sub: 'Setup v' + s.setupVer + ' · changes save as v' + (s.setupVer + 1),
+      tabs: [['route', 'ROUTE'], ['fixture', 'FIXTURE'], ['layers', 'LAYERS'], ['fields', 'FIELDS']].map(([v, l]) => ({ label: l, cls: s.ed.tab === v ? 'on' : '', pick: () => setEd({ tab: v }) })),
+      isRoute: s.ed.tab === 'route', isFixture: s.ed.tab === 'fixture', isLayers: s.ed.tab === 'layers', isFields: s.ed.tab === 'fields',
+      phases: Object.keys(s.modes).map((f) => ({ film: f, bCls: s.modes[f] === 'batch' ? 'on' : '', oCls: s.modes[f] === 'one' ? 'on' : '', batch: () => this.setState({ modes: Object.assign({}, this.state.modes, { [f]: 'batch' }) }), one: () => this.setState({ modes: Object.assign({}, this.state.modes, { [f]: 'one' }) }) })),
+      addStep: () => this.say('New steps pick a mode: per chip, fixture, fixture run or check.'),
+      fixtures: lpFx.map((f, i) => ({ id: f.id + (s.runs[f.id] ? ' · on machine' : ''), slots: String(f.slots), cls: f.isNew ? 'pop' : '' })),
+      newSlots: s.ed.newSlots, onSlots: (e) => setEd({ newSlots: e.target.value }), nextFx: nextFxId,
+      addFixture: () => { const n = parseInt(s.ed.newSlots, 10); if (!(n > 0 && n <= 32)) { this.say('Slots must be 1 to 32.'); return; } this.setState({ fixtures: s.fixtures.concat([{ id: nextFxId, type: 'LPDN2', slots: n, runs: 0, isNew: true }]) }); this.say(nextFxId + ' added with ' + n + ' slots. It shows up in Mount.'); },
+      layers: s.layers.map((l, i) => ({ n: String(i + 1), mat: l.mat, cls: l.isNew ? 'pop' : '', editLabel: 'MATERIAL', edit: () => { const mats = s.materials; const ni = (mats.indexOf(l.mat) + 1) % mats.length; const layers = s.layers.slice(); layers[i] = Object.assign({}, l, { mat: mats[ni] }); this.setState({ layers }); } })),
+      addLayer: () => { this.setState({ layers: s.layers.concat([{ mat: s.materials[s.materials.length - 1], isNew: true }]) }); this.say('Layer ' + (s.layers.length + 1) + ' added. Older chips keep their stack.'); },
+      materials: s.materials.map((m) => ({ label: m })),
+      addMaterial: () => { const name = 'Material ' + (s.materials.length + 1); this.setState({ materials: s.materials.concat([name]) }); this.say('"' + name + '" added. Rename it in the real app.'); },
+      fields: s.fields.map((f) => ({ name: f.name, where: f.where, type: f.type, cls: f.isNew ? 'pop' : '' })),
+      openField: () => this.setState({ sheet: 'field', fs: { name: '', type: 'number', step: 'pass', scope: 'slot', role: 'outcome', options: ['Chipping', 'Scratch'], multi: false } }),
+      saveCls: s.ed.saved ? 'saved' : '', saveLabel: s.ed.saved ? 'SAVED AS v' + s.setupVer + ' ✓' : 'SAVE AS v' + (s.setupVer + 1),
+      save: () => { this.buzz(); this.setState({ setupVer: s.setupVer + 1, ed: Object.assign({}, s.ed, { saved: true }) }); this.say('Saved as setup v' + (s.setupVer + 1) + '. New chips use it; logged chips keep their version.'); clearTimeout(this.ts); this.ts = setTimeout(() => setEd({ saved: false }), 1400); }
+    };
+
+    // ---------- FIELD SHEET ----------
+    let fs = {};
+    if (s.fs) {
+      const F = s.fs;
+      const setFs = (p) => this.setState({ fs: Object.assign({}, this.state.fs, p) });
+      const typeDefs = [['number', 'NUMBER', 'value + unit'], ['choice', 'CHOICE', 'pick from a list'], ['passfail', 'PASS / FAIL', 'a check'], ['text', 'TEXT', 'notes'], ['photo', 'PHOTO', 'images'], ['tool', 'TOOL', 'counts usage'], ['calc', 'CALCULATED', 'from other fields']];
+      const stepDefs = [['intake', '1 · Check-In'], ['pass', '3 · Grind & Polish · each pass'], ['final', '4 · Final inspection'], ['chip', 'Chip (once)']];
+      const prevIn = { number: '0.0  µm', choice: F.options.join(' · ') || 'no options yet', passfail: 'OK  ·  NG', text: 'Type a note', photo: '+ PHOTO', tool: 'Scan or pick a film', calc: '= calculated' };
+      fs = {
+        name: F.name, onName: (e) => setFs({ name: e.target.value }),
+        types: typeDefs.map(([v, l, h]) => ({ label: l, hint: h, cls: F.type === v ? 'on' : '', pick: () => setFs({ type: v }) })),
+        tNumber: F.type === 'number', tChoice: F.type === 'choice', tText: F.type === 'text', tPf: F.type === 'passfail', tPhoto: F.type === 'photo', tTool: F.type === 'tool', tCalc: F.type === 'calc',
+        options: F.options.map((o, i) => ({ label: o, remove: () => setFs({ options: this.state.fs.options.filter((_, j) => j !== i) }) })),
+        addOption: () => setFs({ options: F.options.concat(['Option ' + (F.options.length + 1)]) }),
+        multiCls: F.multi ? 'on' : '', toggleMulti: () => setFs({ multi: !F.multi }),
+        steps: stepDefs.map(([v, l]) => ({ label: l, cls: F.step === v ? 'on' : '', pick: () => setFs({ step: v }) })),
+        isRunStep: F.step === 'pass',
+        scopes: [['batch', 'SHARED BY BATCH'], ['slot', 'PER SLOT']].map(([v, l]) => ({ label: l, cls: F.scope === v ? 'on' : '', pick: () => setFs({ scope: v }) })),
+        roles: [['input', 'INPUT'], ['outcome', 'OUTCOME'], ['none', 'NONE']].map(([v, l]) => ({ label: l, cls: F.role === v ? 'on' : '', pick: () => setFs({ role: v }) })),
+        preview: (F.name.trim() || 'New field') + (F.step === 'pass' ? (F.scope === 'slot' ? ' · each slot, each pass' : ' · once per pass') : ' · ' + stepDefs.find((x) => x[0] === F.step)[1]),
+        previewInput: prevIn[F.type],
+        add: () => {
+          const tl = typeDefs.find((x) => x[0] === F.type)[1];
+          const w = F.step === 'pass' ? '3 · each pass · ' + (F.scope === 'slot' ? 'per slot' : 'shared') : stepDefs.find((x) => x[0] === F.step)[1];
+          const nm = F.name.trim() || 'New field';
+          this.buzz();
+          this.setState({ fields: s.fields.concat([{ name: nm, where: w, type: tl, isNew: true }]), sheet: null, fs: null, ed: Object.assign({}, s.ed, { tab: 'fields' }) });
+          this.say('"' + nm + '" added. Save the setup to make it v' + (s.setupVer + 1) + '.');
+        }
+      };
+    }
+
+    // ---------- EXIT SHEET ----------
+    let ex = {};
+    if (s.sheet === 'exit' && run) {
+      const E = s.ex;
+      const id = run.slots[E.slot];
+      const c = s.chips[id];
+      const setEx = (p) => this.setState({ ex: Object.assign({}, this.state.ex, p) });
+      ex = {
+        title: 'REMOVE SLOT ' + (E.slot + 1), sub: id + ' · after pass ' + run.pass + (c && c.last != null ? ' · ' + c.last.toFixed(1) + ' µm left' : ''),
+        isPass: E.outcome === 'pass', isFail: E.outcome === 'fail',
+        outs: [['pass', null, 'STAND BY', 'Reached the square early'], ['fail', 'rework', 'REWORK', 'Fixable · back to the queue, same ID'], ['fail', 'scrap', 'FAIL', 'Done for good']].map(([o, d, l, desc]) => ({ label: l, desc, cls: E.outcome === o && (o === 'pass' || E.dispo === d) ? 'cur' : '', pick: () => setEx(d ? { outcome: o, dispo: d } : { outcome: o }) })),
+        reasons: s.reasons.map((r) => ({ label: r, cls: E.reason === r ? 'on' : '', pick: () => setEx({ reason: r }) })),
+        addReason: () => { const r = 'Reason ' + (s.reasons.length + 1); this.setState({ reasons: s.reasons.concat([r]), ex: Object.assign({}, E, { reason: r }) }); this.say('"' + r + '" added to your fail reasons.'); },
+        photo: () => this.go('photo', { chipSel: id }),
+        confirmLabel: E.outcome === 'pass' ? 'REMOVE · STAND BY' : E.dispo === 'rework' ? 'REMOVE · REWORK' : 'REMOVE · FAIL',
+        confirm: () => this.exConfirm()
+      };
+    }
+
+    // ---------- RECIPES ----------
+    const rcCur = s.recipes.find((r) => r.k === s.rc.v) || s.recipes[0];
+    const rcIdx = s.recipes.indexOf(rcCur);
+    const rcPrev = s.recipes[rcIdx + 1];
+    const diffs = rcPrev ? ['switchA', 'switchB', 'polish'].filter((k) => rcPrev[k] !== rcCur[k]).map((k) => ({ k: k === 'switchA' ? '9 → 3 µm switch' : k === 'switchB' ? '3 → 0.5 µm switch' : '0.5 µm polish', a: rcPrev[k], b: rcCur[k] })) : [];
+    const rc = {
+      vers: s.recipes.map((r, i) => ({ label: r.k.toUpperCase() + (i === 0 ? ' · NOW' : ''), cls: r.k === rcCur.k ? 'on' : '', pick: () => this.setState({ rc: { v: r.k, comparing: false } }) })),
+      cur: { title: rcCur.k + ' · ' + rcCur.date, tag: rcIdx === 0 ? 'CURRENT' : 'OLDER', switchA: rcCur.switchA, switchB: rcCur.switchB, polish: rcCur.polish, note: rcCur.note, dev: String(rcCur.dev), chips: String(rcCur.chips), pct: Math.round((rcCur.dev / Math.max(1, rcCur.chips)) * 100) + '%', reasons: rcCur.reasons.map(([l, n]) => ({ l, n: String(n) })) },
+      comparing: s.rc.comparing && !!rcPrev, cmpTitle: rcPrev ? rcPrev.k + ' → ' + rcCur.k : '', diffs, noDiff: diffs.length === 0,
+      compareLabel: rcPrev ? (s.rc.comparing ? 'HIDE COMPARE' : 'COMPARE ' + rcPrev.k.toUpperCase()) : 'OLDEST',
+      compare: () => { if (!rcPrev) { this.say('This is the first version.'); return; } this.setState({ rc: Object.assign({}, s.rc, { comparing: !s.rc.comparing }) }); },
+      newVersion: () => { const k = 'v' + (parseInt(s.recipes[0].k.slice(1), 10) + 1); const nv = Object.assign({}, s.recipes[0], { k, date: 'Today', note: '[Your change note — what you changed and why]', dev: 0, chips: 0, reasons: [] }); this.buzz(); this.setState({ recipes: [nv].concat(s.recipes), rc: { v: k, comparing: false } }); this.say(k + ' created from ' + s.recipes[0].k + '. Logged chips keep their version.'); }
+    };
+
+    // ---------- TOOLS ----------
+    const setTl = (p) => this.setState({ tl: Object.assign({}, this.state.tl, p) });
+    const maxUse = Math.max(1, ...s.films.map((f) => f.uses));
+    const tl = {
+      tabs: [['films', 'FILMS'], ['fixtures', 'FIXTURES'], ['other', 'OTHER']].map(([v, l]) => ({ label: l, cls: s.tl.tab === v ? 'on' : '', pick: () => setTl({ tab: v }) })),
+      isFilms: s.tl.tab === 'films', isFixtures: s.tl.tab === 'fixtures', isOther: s.tl.tab === 'other',
+      groups: ['9', '6', '3', '0.5'].map((g) => {
+        const list = s.films.filter((f) => f.grit === g);
+        return { grit: g, empty: list.length === 0, films: list.map((f) => ({ id: f.id, uses: String(f.uses), state: f.retired ? 'Retired ' + (f.retiredOn || '') + ' · tap to restore' : 'In service since ' + f.since, op: f.retired ? '0.55' : '1', pct: Math.round((f.uses / maxUse) * 100) + '%', color: f.retired ? '#5b6b73' : '#4fd1e8', cls: f.isNew ? 'pop' : '', toggle: () => { this.setState({ films: this.state.films.map((x) => x.id === f.id ? Object.assign({}, x, { retired: !x.retired }) : x) }); this.say(f.id + (f.retired ? ' back in service.' : ' retired.')); } })) };
+      }),
+      addGrits: ['9', '6', '3', '0.5'].map((g) => ({ label: g + ' µm', cls: s.tl.addGrit === g ? 'on' : '', pick: () => setTl({ addGrit: g }) })),
+      addGrit: s.tl.addGrit,
+      addFilm: () => { const g = s.tl.addGrit; const n = s.films.filter((f) => f.grit === g).length + 1; const id = 'F' + (g === '0.5' ? '05' : g) + '-' + String(n + 10).padStart(3, '0'); this.setState({ films: s.films.concat([{ id, grit: g, uses: 0, retired: false, since: 'today', isNew: true }]) }); this.say(id + ' added. Pass entry picks it for ' + g + ' µm.'); },
+      fixtures: s.fixtures.map((f) => ({ id: f.id, sub: f.type + ' only · ' + f.slots + ' slots · ' + f.runs + ' runs', status: s.runs[f.id] ? 'ON MACHINE' : 'FREE', color: s.runs[f.id] ? '#ffb000' : '#93a3ab' })),
+      others: s.others.map((o) => ({ name: o, unit: 'USES' })),
+      otherName: s.tl.otherName, onOther: (e) => setTl({ otherName: e.target.value }),
+      addOther: () => { const n = s.tl.otherName.trim(); if (!n) { this.say('Name the tool type first.'); return; } this.setState({ others: s.others.concat([n]), tl: Object.assign({}, s.tl, { otherName: '' }) }); this.say('"' + n + '" added as a tool type.'); }
+    };
+
+    // ---------- SETTINGS ----------
+    const S = s.stt;
+    const setS = (p) => this.setState({ stt: Object.assign({}, this.state.stt, p) });
+    const st = {
+      lastSnap: S.lastSnap, kept: S.kept + ' + weekly',
+      autoCls: S.auto ? 'on' : '', toggleAuto: () => setS({ auto: !S.auto }),
+      snapCls: S.snapped ? 'saved' : '', snapLabel: S.snapped ? 'SNAPSHOT SAVED ✓' : 'BACK UP NOW',
+      snap: () => { this.buzz(); setS({ snapped: true, lastSnap: 'just now', kept: Math.min(10, S.kept) }); this.say('Snapshot saved and integrity checked.'); clearTimeout(this.ts); this.ts = setTimeout(() => setS({ snapped: false }), 1400); },
+      copy: () => this.say('Opens the Android share sheet: Drive, USB or email (demo).'),
+      restore: () => this.say('Pick a snapshot to restore. The current data is snapshotted first (demo).'),
+      export: () => this.say('chip-tracker-' + new Date().toISOString().slice(0, 10) + '.xlsx saved to Downloads (demo).'),
+      importList: () => {
+        const chips = Object.assign({}, s.chips);
+        const ids = Object.keys(chips).filter((k) => k.startsWith('LPDN2-')).map((k) => parseInt(k.split('-')[1], 10));
+        let n = Math.max.apply(null, ids) + 1;
+        for (let i = 0; i < 4; i++, n++) { const id = 'LPDN2-' + String(n).padStart(4, '0'); chips[id] = { id, type: 'LPDN2', st: 'intake', rework: 0, above: null, last: null, run: null, slot: null, reason: '', photos: 0, hist: [[this.now(), 'Imported from expected list']] }; }
+        this.setState({ chips }); this.say('4 expected chips imported. They are waiting at Check-In.');
+      },
+      scanVal: S.scan, onScan: (e) => setS({ scan: e.target.value }),
+      scanMsg: S.scan ? '✓ READ "' + S.scan + '"' : 'Waiting for a scan', scanColor: S.scan ? '#4fd1e8' : '#93a3ab',
+      camCls: S.cam ? 'on' : '', toggleCam: () => setS({ cam: !S.cam }),
+      vibCls: S.vib ? 'on' : '', toggleVib: () => setS({ vib: !S.vib }),
+      motionCls: s.motion ? 'on' : '', toggleMotion: () => { this.setState({ motion: !s.motion }); this.say(s.motion ? 'Motion off. Screens now switch instantly.' : 'Motion on.'); },
+      first: go('first'),
+      reset: () => { const fresh = this.initial(); fresh.screen = 'settings'; fresh.stack = []; this.setState(fresh); this.say('Demo data reset.'); }
+    };
+
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      anim: s.dir === 'r' ? 'in-r' : s.dir === 'l' ? 'in-l' : 'in-f',
+      isFloor: s.screen === 'floor', isIntake: s.screen === 'intake', isMount: s.screen === 'mount', isRun: s.screen === 'run', isPass: s.screen === 'pass', isPolish: s.screen === 'polish', isGp: s.screen === 'gp', isPassview: s.screen === 'passview', isFinal: s.screen === 'final',
+      isChips: s.screen === 'chips', isDetail: s.screen === 'detail', isAnalyze: s.screen === 'analyze', isScan: s.screen === 'scan', isPhoto: s.screen === 'photo', isFirst: s.screen === 'first',
+      isSetup: s.screen === 'setup', isEditor: s.screen === 'editor', isRecipes: s.screen === 'recipes', isTools: s.screen === 'tools', isSettings: s.screen === 'settings',
+      sheetExit: s.sheet === 'exit' && !!run, sheetField: s.sheet === 'field' && !!s.fs,
+      closeSheet: () => this.setState({ sheet: null }),
+      showTabs: !noTabs, showFab: !noTabs && !s.sheet && ['floor', 'chips', 'analyze', 'detail', 'final', 'intake'].includes(s.screen),
+      tabInd: 'p' + tIdx,
+      onFloor: tIdx === 0 ? 'on' : '', onChips: tIdx === 1 ? 'on' : '', onAnalyze: tIdx === 2 ? 'on' : '', onSetup: tIdx === 3 ? 'on' : '',
+      tFloor: () => this.tab('floor'), tChips: () => this.tab('chips'), tAnalyze: () => this.tab('analyze'), tSetup: () => this.tab('setup'),
+      back: () => this.back(),
+      goScan: () => this.go('scan'), goPhoto: () => this.go('photo'),
+      hasToast: !!s.toast, toast: s.toast, toastLow: noTabs ? 'low' : '',
+      fl, gp, ik, mt, rn, pe, pv, po, fi, ch, cd, an, sc, ph, se, ed, fs, ex, rc, tl, st
+    };
+  }
+}
+</script>
+</body>
+</html>

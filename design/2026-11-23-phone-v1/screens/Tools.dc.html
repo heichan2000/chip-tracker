@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tools and films</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}.gh{font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#4fd1e8;margin:12px 0 2px}.tl{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px;align-items:center;min-height:56px;border-bottom:1px solid #1e292f;animation:slideL .35s ease-out both}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="Setup.dc.html" aria-label="Back to Setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>Tools &amp; films</h1><div class="sub">Usage counts up as you log</div></div>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<div class="seg"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button class="chip {{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+<sc-if value="{{isFilms}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<div class="ph"><span>Films by grit</span><span class="tag">SAMPLE DATA</span></div>
+<div class="gh">9 <span class="mu">µm</span></div>
+<div class="tl"><div><div style="font-size: 15px">F9-007</div><div style="font-size: 12px; color: #93a3ab">In service since Nov 18</div></div><div><div style="text-align: right; font-size: 13px; margin-bottom: 4px">24 uses</div><div class="track"><div class="bar-f" style="width: 100%"></div></div></div></div>
+<div class="tl" style="opacity: 0.55"><div><div style="font-size: 15px">F9-006</div><div style="font-size: 12px; color: #93a3ab">Retired Nov 17</div></div><div><div style="text-align: right; font-size: 13px; margin-bottom: 4px">16 uses</div><div class="track"><div class="bar-f" style="width: 67%; background: #5b6b73"></div></div></div></div>
+<div class="gh">6 <span class="mu">µm</span></div>
+<p class="cap" style="padding: 8px 0">No 6 <span class="mu">µm</span> film yet. It shows up here once you add one.</p>
+<div class="gh">3 <span class="mu">µm</span></div>
+<div class="tl"><div><div style="font-size: 15px">F3-004</div><div style="font-size: 12px; color: #93a3ab">In service since Nov 11</div></div><div><div style="text-align: right; font-size: 13px; margin-bottom: 4px">18 uses</div><div class="track"><div class="bar-f" style="width: 75%"></div></div></div></div>
+<div class="gh">0.5 <span class="mu">µm</span></div>
+<div class="tl" style="border-bottom: none"><div><div style="font-size: 15px">F05-002</div><div style="font-size: 12px; color: #93a3ab">In service since Nov 11</div></div><div><div style="text-align: right; font-size: 13px; margin-bottom: 4px">16 uses</div><div class="track"><div class="bar-f" style="width: 67%"></div></div></div></div>
+</section>
+<p class="cap">Films without labels? Log by grit only. Give a film an ID only if you want to track its wear.</p>
+<button class="ghost">+ ADD FILM</button>
+</sc-if>
+<sc-if value="{{isFixtures}}" hint-placeholder-val="{{false}}">
+<section class="panel">
+<div class="ph"><span>Fixtures</span><span class="tag">SAMPLE DATA</span></div>
+<div class="tl"><div><div style="font-size: 15px">FX-LP-01</div><div style="font-size: 12px; color: #93a3ab">LPDN2 only · 6 slots · 4 runs</div></div><div style="text-align: right; font-size: 13px; color: #ffb000">ON MACHINE</div></div>
+<div class="tl"><div><div style="font-size: 15px">FX-LP-02</div><div style="font-size: 12px; color: #93a3ab">LPDN2 only · 6 slots · 4 runs</div></div><div style="text-align: right; font-size: 13px; color: #93a3ab">FREE</div></div>
+<div class="tl" style="border-bottom: none"><div><div style="font-size: 15px">FX-ICE-02</div><div style="font-size: 12px; color: #93a3ab">Iceman only · 16 slots · 2 runs</div></div><div style="text-align: right; font-size: 13px; color: #ffb000">ON MACHINE</div></div>
+</section>
+<a class="ghost" href="ChipTypeEditor.dc.html">+ ADD FIXTURE (IN CHIP TYPE)</a>
+</sc-if>
+<sc-if value="{{isOther}}" hint-placeholder-val="{{false}}">
+<section class="panel">
+<div class="ph"><span>Other tool types</span></div>
+<p class="cap" style="padding: 6px 0 12px">Anything else whose wear you want to follow, like a machine or a pad. You name the type and what one use means.</p>
+<div class="grid2"><div><label class="lb" for="tl-n">Type name</label><input class="in" id="tl-n" placeholder="e.g. Machine"></div><div><label class="lb" for="tl-u">Counts</label><select class="in" id="tl-u"><option>Uses</option><option>Passes</option><option>Minutes</option></select></div></div>
+</section>
+<button class="ghost">+ ADD TOOL TYPE</button>
+</sc-if>
+</main>
+<a class="fab" href="Scan.dc.html" aria-label="Scan a chip barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+<nav class="tabbar" aria-label="Main">
+<a class="tab" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab on" href="Setup.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'films' };
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      tabs: [['films', 'FILMS'], ['fixtures', 'FIXTURES'], ['other', 'OTHER']].map(([v, l]) => ({ label: l, cls: s.tab === v ? 'on' : '', pick: () => this.setState({ tab: v }) })),
+      isFilms: s.tab === 'films', isFixtures: s.tab === 'fixtures', isOther: s.tab === 'other'
+    };
+  }
+}
+</script>
+</body>
+</html>

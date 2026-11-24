@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Remove chip</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar" aria-hidden="true">
+<span class="ib"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg></span>
+<div class="tt"><h1>FX-LP-01</h1><div class="sub">LPDN2 · Grind &amp; Polish · recipe v3</div></div>
+</header>
+<div class="body" aria-hidden="true">
+<div class="panel" style="height: 150px"></div>
+<div class="panel" style="height: 260px"></div>
+</div>
+<div class="scrim" aria-hidden="true"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="ex-title">
+<div class="grab" aria-hidden="true"></div>
+<div class="sh"><div style="flex: 1"><h2 id="ex-title" style="margin: 0; font: 700 17px 'Chakra Petch', sans-serif; letter-spacing: 0.12em; color: #ffb000">REMOVE SLOT 5</h2><div class="sub">LPDN2-0045 · after pass 4 · 52.7 <span class="mu">µm</span> left</div></div><a class="ib" href="FixtureRun.dc.html" aria-label="Close">✕</a></div>
+<div class="sb">
+<div><span class="lb">Status off the fixture</span><div class="grid3"><sc-for list="{{outs}}" as="d" hint-placeholder-count="3"><button class="slot {{d.cls}}" onClick="{{d.pick}}" style="min-height: 84px"><span class="n">{{d.label}}</span><span style="font-size: 11px; color: #c3cfd5; line-height: 1.3">{{d.desc}}</span></button></sc-for></div></div>
+<sc-if value="{{isPass}}" hint-placeholder-val="{{false}}"><div class="hint c pop"><span aria-hidden="true">▸</span><span>Reached the square early. It waits on stand by for Final inspection; the rest keep running.</span></div></sc-if>
+<sc-if value="{{isFail}}" hint-placeholder-val="{{true}}">
+<div class="pop" style="display: flex; flex-direction: column; gap: 14px">
+<div><span class="lb">Reason · your list</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{reasons}}" as="r" hint-placeholder-count="4"><button class="chip {{r.cls}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for><button class="chip" style="color: #ffb000">+ ADD</button></div></div>
+</div>
+</sc-if>
+<div style="display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 10px">
+<a class="photo" href="Photo.dc.html" style="height: 76px; text-decoration: none; justify-content: center; align-items: center; color: #ffb000; font-size: 11px; letter-spacing: 0.1em">+ PHOTO</a>
+<div><label class="lb" for="ex-note">Note</label><input class="in" id="ex-note" placeholder="Optional"></div>
+</div>
+</div>
+<div class="sf"><a class="sec" href="FixtureRun.dc.html" style="flex: 1">CANCEL</a><button class="btn {{saveCls}}" onClick="{{confirm}}" style="flex: 2; height: 48px"><div class="fill" aria-hidden="true"></div><span>{{confirmLabel}}</span></button></div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { out: 'rework', reason: 'Skew over tolerance', saved: false };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const isFail = s.out !== 'standby';
+    const label = { standby: 'REMOVE · STAND BY', rework: 'REMOVE · REWORK', fail: 'REMOVE · FAIL' }[s.out];
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      isPass: !isFail, isFail,
+      outs: [['standby', 'STAND BY', 'Reached the square early'], ['rework', 'REWORK', 'Fixable · back to the queue, same ID'], ['fail', 'FAIL', 'Done for good']].map(([v, l, d]) => ({ label: l, desc: d, cls: s.out === v ? 'cur' : '', pick: () => this.setState({ out: v }) })),
+      reasons: ['Skew over tolerance', 'Past polish square', 'Split', 'Heavy damage'].map((r) => ({ label: r, cls: s.reason === r ? 'on' : '', pick: () => this.setState({ reason: r }) })),
+      saveCls: s.saved ? 'saved' : '',
+      confirmLabel: s.saved ? 'REMOVED ✓' : label,
+      confirm: () => { this.setState({ saved: true }); clearTimeout(this.t); this.t = setTimeout(() => this.setState({ saved: false }), 1400); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Check-In</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.row.last{border-bottom:none}.row.pop{animation:rowIn .45s cubic-bezier(.2,.8,.2,1) both;background:rgba(79,209,232,.06)}
+@keyframes rowIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="Main.dc.html" aria-label="Back to Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>Check-In</h1><div class="sub">{{progress}}</div></div>
+<a class="ib" href="Scan.dc.html" aria-label="Scan with camera"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<label class="lb" for="in-scan">Chip barcode</label>
+<input class="in" id="in-scan" placeholder="Scan or type chip ID" value="{{cur}}">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 12px; letter-spacing: 0.08em"><span style="color: #4fd1e8">● USB SCANNER READY</span><a href="Settings.dc.html" style="color: #93a3ab">IMPORT EXPECTED LIST</a></div>
+<div class="track" style="margin-top: 10px"><div class="bar-f" style="width: {{pct}}; transition: width .55s cubic-bezier(.2,.8,.2,1)"></div></div>
+</section>
+<sc-if value="{{has}}" hint-placeholder-val="{{true}}">
+<section class="panel d1">
+<div class="ph"><span>{{cur}} · checks</span><span class="tag">EXAMPLE FIELDS</span></div>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; border-bottom: 1px solid #1e292f">
+<span style="font-size: 14px">{{c.label}}</span>
+<div class="seg" style="width: 136px"><button class="chip {{c.okCls}}" onClick="{{c.ok}}">OK</button><button class="chip {{c.ngCls}}" onClick="{{c.ng}}" style="{{c.ngStyle}}">NG</button></div>
+</div>
+</sc-for>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Pre-measure</span></div>
+<div class="grid2">
+<div><label class="lb" for="in-sq">Above square (<span class="mu">µm</span>)</label><input class="in" id="in-sq" inputmode="decimal" placeholder="e.g. 175" value="{{above}}" onChange="{{onAbove}}"></div>
+<div><label class="lb" for="in-th">Thickness (<span class="mu">µm</span>)</label><input class="in" id="in-th" inputmode="decimal" placeholder="0.0" value="{{thick}}" onChange="{{onThick}}"></div>
+</div>
+<div style="display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 10px; margin-top: 10px">
+<a class="photo" href="Photo.dc.html" style="height: 88px; text-decoration: none; justify-content: center; align-items: center; color: #ffb000; font-size: 12px; letter-spacing: 0.1em">+ PHOTO</a>
+<div><label class="lb" for="in-note">Notes</label><input class="in" id="in-note" placeholder="Optional" value="{{note}}" onChange="{{onNote}}"></div>
+</div>
+</section>
+<section class="panel d3">
+<div class="ph"><span>Result</span></div>
+<div class="seg" style="margin-bottom: 12px"><button class="chip {{accCls}}" onClick="{{accept}}" style="height: 52px">ACCEPT → MOUNT</button><button class="chip {{rejCls}}" onClick="{{reject}}" style="height: 52px; {{rejStyle}}">REJECT</button></div>
+<sc-if value="{{rejected}}" hint-placeholder-val="{{false}}"><div class="pop" style="margin-bottom: 12px"><label class="lb" for="in-rr">Reject reason</label><select class="in" id="in-rr" onChange="{{onReason}}"><option>Dicing damage</option><option>Crack</option><option>Wrong chip</option></select></div></sc-if>
+<button class="btn full {{saveCls}}" onClick="{{save}}"><div class="fill" aria-hidden="true"></div><span>{{saveLabel}}</span></button>
+</section>
+</sc-if>
+<sc-if value="{{allDone}}" hint-placeholder-val="{{false}}"><section class="panel pop"><div class="ph"><span>All expected chips checked in</span></div><p class="cap">Accepted chips are waiting to mount. Import another expected list from Settings, or scan a chip.</p><a class="btn full" href="Mount.dc.html" style="margin-top: 10px"><span>GO TO MOUNT</span></a><button class="ghost" onClick="{{restart}}" style="margin-top: 8px; width: 100%">RESTART DEMO</button></section></sc-if>
+<section class="panel d4">
+<div class="ph"><span>This session · {{logCount}}</span><span class="tag">SAMPLE</span></div>
+<sc-for list="{{log}}" as="l" hint-placeholder-count="3"><div class="row {{l.cls}}"><div class="grow"><div class="t">{{l.id}}</div><div class="s">{{l.sub}}</div></div><span class="res {{l.res}}">{{l.label}}</span></div></sc-for>
+</section>
+</main>
+<a class="fab" href="Scan.dc.html" aria-label="Scan a chip barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+<nav class="tabbar" aria-label="Main">
+<a class="tab on" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab" href="Setup.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.fresh();
+  }
+  fresh() {
+    return {
+      queue: ['LPDN2-0048', 'LPDN2-0049', 'LPDN2-0050', 'LPDN2-0051', 'LPDN2-0052'], done: 7, expected: 12,
+      checks: { a: 'ok', b: 'ok', c: 'ok' }, result: 'accept', reason: 'Dicing damage', above: '', thick: '', note: '', saving: false, saved: false, newest: '',
+      log: [
+        { id: 'LPDN2-0047', sub: '148.7 µm above square', res: 'pass', label: 'ACCEPTED' },
+        { id: 'LPDN2-0046', sub: '135.2 µm above square', res: 'pass', label: 'ACCEPTED' },
+        { id: 'LPDN2-0045', sub: '141.8 µm above square', res: 'pass', label: 'ACCEPTED' }
+      ]
+    };
+  }
+  componentWillUnmount() { clearTimeout(this.t); clearTimeout(this.t2); }
+  save() {
+    const s = this.state;
+    if (s.saving || !s.queue.length) return;
+    const id = s.queue[0];
+    // demo values when the field is left blank (same as the full prototype)
+    const sample = { 'LPDN2-0048': 163.4, 'LPDN2-0049': 139.8, 'LPDN2-0050': 171.6, 'LPDN2-0051': 128.9, 'LPDN2-0052': 155.0 };
+    const typed = parseFloat(s.above);
+    const val = isNaN(typed) ? sample[id] : typed;
+    const acc = s.result === 'accept';
+    const ng = Object.keys(s.checks).filter((k) => s.checks[k] === 'ng').length;
+    const entry = acc
+      ? { id, sub: val.toFixed(1) + ' µm above square' + (ng ? ' · ' + ng + ' check' + (ng === 1 ? '' : 's') + ' NG' : '') + (s.note.trim() ? ' · ' + s.note.trim() : ''), res: 'pass', label: 'ACCEPTED' }
+      : { id, sub: s.reason + (s.note.trim() ? ' · ' + s.note.trim() : ''), res: 'fail', label: 'REJECTED' };
+    try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+    this.setState({ saving: true });
+    this.t = setTimeout(() => {
+      this.setState({ log: [entry].concat(this.state.log), newest: id, queue: this.state.queue.slice(1), done: this.state.done + 1, checks: { a: 'ok', b: 'ok', c: 'ok' }, result: 'accept', reason: 'Dicing damage', above: '', thick: '', note: '', saving: false, saved: true });
+      clearTimeout(this.t2); this.t2 = setTimeout(() => this.setState({ saved: false }), 1200);
+    }, 550);
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const defs = [['a', 'Edge chipping (dicing)'], ['b', 'Cracks'], ['c', 'Contamination']];
+    const set = (k, v) => () => this.setState({ checks: { ...this.state.checks, [k]: v } });
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      progress: 'LPDN2 · ' + s.done + ' of ' + s.expected + ' expected',
+      pct: Math.round((s.done / s.expected) * 100) + '%',
+      has: s.queue.length > 0, allDone: s.queue.length === 0,
+      cur: s.queue[0] || '',
+      checks: defs.map(([k, label]) => ({ label, okCls: s.checks[k] === 'ok' ? 'on' : '', ngCls: s.checks[k] === 'ng' ? 'on' : '', ngStyle: s.checks[k] === 'ng' ? 'background: #ff6b3d' : '', ok: set(k, 'ok'), ng: set(k, 'ng') })),
+      above: s.above, onAbove: (e) => this.setState({ above: e.target.value }),
+      thick: s.thick, onThick: (e) => this.setState({ thick: e.target.value }),
+      note: s.note, onNote: (e) => this.setState({ note: e.target.value }),
+      onReason: (e) => this.setState({ reason: e.target.value }),
+      accCls: s.result === 'accept' ? 'on' : '', rejCls: s.result === 'reject' ? 'on' : '',
+      rejStyle: s.result === 'reject' ? 'background: #ff6b3d' : '',
+      accept: () => this.setState({ result: 'accept' }), reject: () => this.setState({ result: 'reject' }),
+      rejected: s.result === 'reject',
+      saveCls: s.saving ? 'saved' : '',
+      saveLabel: s.saving ? 'SAVING…' : s.saved ? 'SAVED ✓ · SCAN NEXT' : 'SAVE · NEXT CHIP',
+      save: () => this.save(),
+      logCount: String(s.log.length),
+      log: s.log.map((l, i) => ({ ...l, cls: l.id === s.newest && i === 0 ? 'pop' : '' })).map((l, i, arr) => (i === arr.length - 1 ? { ...l, cls: l.cls + ' last' } : l)),
+      restart: () => this.setState(this.fresh())
+    };
+  }
+}
+</script>
+</body>
+</html>

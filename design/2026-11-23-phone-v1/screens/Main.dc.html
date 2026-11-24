@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.wq{gap:12px}.wq .wn{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:46px;line-height:1}
+.wq .wn b{font:700 22px 'Chakra Petch',sans-serif;color:#ffb000}.wq .wn small{font:600 9px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#93a3ab;margin-top:3px}
+.rwdiv{margin-top:12px;padding-top:8px;border-top:1px dashed #33444e;font:600 10px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#93a3ab}
+.wq.rw .wn b{color:#ffb000}
+.wq.zero{opacity:.42}.wq.zero .wn b{color:#93a3ab}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<div class="tt"><h1>Home</h1><div class="sub">Mon Nov 23 · 2 fixtures running</div></div>
+<a class="ib" href="Intake.dc.html" aria-label="Check in chips"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></a>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div class="ph"><span>Waiting for you</span><span style="color: #93a3ab; letter-spacing: 0.08em; font-size: 12px; font-family: 'IBM Plex Mono', monospace">CHIPS PER STEP · TAP TO START</span></div>
+<a class="row wq " href="Intake.dc.html" style="animation-delay: 120ms" aria-label="Check-In: 5 chips waiting"><span class="wn"><b>5</b><small>CHIPS</small></span><div class="grow"><div class="t">Check-In</div><div class="s">Inspect + pre-measure</div></div><span class="go" aria-hidden="true">→</span></a>
+<a class="row wq " href="Mount.dc.html" style="animation-delay: 160ms" aria-label="Mount: 1 chip waiting"><span class="wn"><b>1</b><small>CHIP</small></span><div class="grow"><div class="t">Mount</div><div class="s">Accepted · ready for a fixture</div></div><span class="go" aria-hidden="true">→</span></a>
+<a class="row wq " href="GrindPolish.dc.html" style="animation-delay: 180ms" aria-label="Grind &amp; Polish: 18 chips on the machine"><span class="wn"><b>18</b><small>CHIPS</small></span><div class="grow"><div class="t">Grind &amp; Polish</div><div class="s">On 2 fixtures · 2 near a film switch</div></div><span class="go" aria-hidden="true">→</span></a>
+<a class="row wq " href="FinalInspection.dc.html" style="animation-delay: 200ms" aria-label="Final inspection: 2 chips waiting"><span class="wn"><b>2</b><small>CHIPS</small></span><div class="grow"><div class="t">Final inspection</div><div class="s">Off the fixture · final checks</div></div><span class="go" aria-hidden="true">→</span></a>
+<a class="row wq " href="FinalInspection.dc.html" style="animation-delay: 240ms; border-bottom: none" aria-label="Check-Out: 2 chips waiting"><span class="wn"><b>2</b><small>CHIPS</small></span><div class="grow"><div class="t">Check-Out</div><div class="s">Passed · log in the company MES, move out</div></div><span class="go" aria-hidden="true">→</span></a>
+<div class="rwdiv">OFF THE ROUTE · ONLY FOR FAILED CHIPS</div>
+<a class="row wq rw" href="Mount.dc.html" style="animation-delay: 280ms; border-bottom: none" aria-label="Failed chips set for rework: 2 chips"><span class="wn"><b>2</b><small>CHIPS</small></span><div class="grow"><div class="t">Failed chips</div><div class="s">Set for rework · remount when ready</div></div><span class="go" aria-hidden="true">→</span></a>
+</section>
+<div class="grid2">
+<a class="ghost" href="Intake.dc.html">+ CHECK-IN</a>
+<a class="sec" href="Mount.dc.html">MOUNT</a>
+</div>
+</main>
+<a class="fab" href="Scan.dc.html" aria-label="Scan a chip barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+<nav class="tabbar" aria-label="Main">
+<a class="tab on" href="Main.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab" href="Setup.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const motion = this.props.motion ?? true;
+    return { motionCls: motion ? '' : 'nomotion' };
+  }
+}
+</script>
+</body>
+</html>

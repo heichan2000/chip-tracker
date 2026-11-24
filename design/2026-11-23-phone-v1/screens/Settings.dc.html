@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="Setup.dc.html" aria-label="Back to Setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>Settings</h1><div class="sub">Backup, export, scanner, display</div></div>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<section class="panel">
+<div class="ph"><span>Backup</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #4fd1e8; letter-spacing: 0.06em">INTEGRITY OK</span></div>
+<div class="kv"><span>Last snapshot</span><span>{{lastSnap}}</span></div>
+<div class="kv"><span>Snapshots kept</span><span>10 + weekly</span></div>
+<button class="toggle {{autoCls}}" onClick="{{toggleAuto}}"><span>Snapshot on close and before changes</span><span class="knob" aria-hidden="true"></span></button>
+<button class="btn full {{snapCls}}" onClick="{{snap}}" style="margin-top: 12px"><div class="fill" aria-hidden="true"></div><span>{{snapLabel}}</span></button>
+<div class="grid2" style="margin-top: 8px"><button class="sec">COPY TO DRIVE / USB</button><button class="sec">RESTORE</button></div>
+</section>
+<section class="panel d1">
+<div class="ph"><span>Excel</span></div>
+<button class="ghost" style="width: 100%; margin-bottom: 8px">EXPORT ALL TO .XLSX</button>
+<p class="cap" style="margin-bottom: 10px">One sheet per chip type, plus raw values and field definitions, so the file doubles as a backup.</p>
+<button class="sec" style="width: 100%">IMPORT EXPECTED CHIP LIST</button>
+</section>
+<section class="panel d2">
+<div class="ph"><span>Scanner</span></div>
+<label class="lb" for="st-test">Test the USB-C scanner</label>
+<input class="in" id="st-test" placeholder="Pull the trigger here" value="{{scanVal}}" onChange="{{onScan}}">
+<div style="font-size: 12px; margin-top: 6px; color: {{scanColor}}; letter-spacing: 0.06em">{{scanMsg}}</div>
+<button class="toggle {{camCls}}" onClick="{{toggleCam}}"><span>Camera scan as fallback</span><span class="knob" aria-hidden="true"></span></button>
+<button class="toggle {{beepCls}}" onClick="{{toggleBeep}}" style="border-bottom: none"><span>Vibrate on scan</span><span class="knob" aria-hidden="true"></span></button>
+</section>
+<section class="panel d3">
+<div class="ph"><span>Display</span></div>
+<button class="toggle {{motionToggleCls}}" onClick="{{toggleMotion}}"><span>Motion and transitions</span><span class="knob" aria-hidden="true"></span></button>
+<p class="cap" style="padding-top: 8px">Also off automatically when the phone's reduce-motion setting is on.</p>
+</section>
+<section class="panel d4">
+<div class="ph"><span>Privacy</span></div>
+<div class="kv"><span>Data location</span><span>This phone only</span></div>
+<div class="kv" style="border-bottom: none"><span>Cloud features</span><span style="color: #93a3ab">OFF</span></div>
+<p class="cap" style="padding-top: 8px">Nothing leaves the phone unless you export it or turn on a cloud feature later.</p>
+</section>
+<p class="cap" style="text-align: center">Chip Tracker 0.1 · local data 2.4 MB</p>
+</main>
+<nav class="tabbar" aria-label="Main">
+<a class="tab" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab on" href="Setup.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { auto: true, cam: true, beep: true, motion: true, scan: '', snapped: false, snapTime: 'Today 08:12' };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const motion = (this.props.motion ?? true) && s.motion;
+    const tg = (k) => () => this.setState({ [k]: !this.state[k] });
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      lastSnap: s.snapTime,
+      autoCls: s.auto ? 'on' : '', toggleAuto: tg('auto'),
+      camCls: s.cam ? 'on' : '', toggleCam: tg('cam'),
+      beepCls: s.beep ? 'on' : '', toggleBeep: tg('beep'),
+      motionToggleCls: s.motion ? 'on' : '', toggleMotion: tg('motion'),
+      snapCls: s.snapped ? 'saved' : '',
+      snapLabel: s.snapped ? 'SNAPSHOT SAVED ✓' : 'BACK UP NOW',
+      snap: () => { this.setState({ snapped: true, snapTime: 'Just now' }); clearTimeout(this.t); this.t = setTimeout(() => this.setState({ snapped: false }), 1400); },
+      scanVal: s.scan,
+      onScan: (e) => this.setState({ scan: e.target.value }),
+      scanMsg: s.scan ? '✓ READ "' + s.scan + '"' : 'Waiting for a scan',
+      scanColor: s.scan ? '#4fd1e8' : '#93a3ab'
+    };
+  }
+}
+</script>
+</body>
+</html>

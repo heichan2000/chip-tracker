@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chips</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<div class="tt"><h1>Chips</h1><div class="sub">{{countLabel}}</div></div>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<div class="filt">
+<div style="display: flex; gap: 8px"><label class="lb" for="ch-q" style="position: absolute; left: -9999px">Search chips</label><input class="in" id="ch-q" placeholder="Search chip ID"><a class="ib" href="Scan.dc.html" aria-label="Scan to find" style="width: 48px; height: 48px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a></div>
+<div class="seg"><sc-for list="{{types}}" as="t" hint-placeholder-count="3"><button class="chip {{t.cls}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for></div>
+<div class="hscroll"><sc-for list="{{states}}" as="t" hint-placeholder-count="5"><button class="chip {{t.cls}}" onClick="{{t.pick}}" style="flex-shrink: 0">{{t.label}}</button></sc-for></div>
+</div>
+<main class="body">
+<section class="panel" style="padding: 8px 12px">
+<div class="ph" style="margin: 4px 0"><span>{{listTitle}}</span><span class="tag">SAMPLE DATA</span></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+<a class="row" href="ChipDetail.dc.html" style="animation-delay: {{r.delay}}"><div class="grow"><div class="t" style="color: #ffb000">{{r.id}}</div><div class="s">{{r.sub}}</div></div><span class="res {{r.res}}">{{r.label}}</span><span class="go" aria-hidden="true">→</span></a>
+</sc-for>
+<sc-if value="{{empty}}" hint-placeholder-val="{{false}}"><p class="cap" style="padding: 16px 0">No chips match.</p></sc-if>
+</section>
+</main>
+<a class="fab" href="Scan.dc.html" aria-label="Scan a chip barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+<nav class="tabbar" aria-label="Main">
+<a class="tab" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab on" href="Chips.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab" href="Analyze.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab" href="Setup.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { type: 'all', st: 'all' };
+    this.data = [
+      { id: 'LPDN2-0041', type: 'LPDN2', sub: 'FX-LP-01 · slot 1 · 41.8 µm left', label: 'IN PROGRESS', res: 'run', active: true, rework: false, done: false, fail: false },
+      { id: 'LPDN2-0042', type: 'LPDN2', sub: 'Fail · Split', label: 'FAIL', res: 'scrap', active: false, rework: false, done: false, fail: true },
+      { id: 'LPDN2-0043', type: 'LPDN2', sub: 'FX-LP-01 · slot 3 · 37.2 µm left', label: 'IN PROGRESS', res: 'run', active: true, rework: false, done: false, fail: false },
+      { id: 'LPDN2-0044', type: 'LPDN2', sub: 'FX-LP-01 · slot 4 · 61.5 µm left', label: 'IN PROGRESS', res: 'run', active: true, rework: false, done: false, fail: false },
+      { id: 'LPDN2-0045', type: 'LPDN2', sub: 'Rework · waiting to mount', label: 'REWORK ×1', res: 'rework', active: true, rework: true, done: false, fail: false },
+      { id: 'LPDN2-0046', type: 'LPDN2', sub: 'FX-LP-01 · slot 6 · 29.4 µm left', label: 'IN PROGRESS', res: 'run', active: true, rework: false, done: false, fail: false },
+      { id: 'LPDN2-0039', type: 'LPDN2', sub: 'Rework · waiting to mount', label: 'REWORK ×1', res: 'rework', active: true, rework: true, done: false, fail: false },
+      { id: 'LPDN2-0047', type: 'LPDN2', sub: 'Waiting to mount', label: 'WAITING', res: 'run', active: true, rework: false, done: false, fail: false },
+      { id: 'LPDN2-0048', type: 'LPDN2', sub: 'Expected · not inspected yet', label: 'EXPECTED', res: 'wait', active: true, rework: false, done: false, fail: false },
+      { id: 'LPDN2-0049', type: 'LPDN2', sub: 'Expected · not inspected yet', label: 'EXPECTED', res: 'wait', active: true, rework: false, done: false, fail: false },
+      { id: 'LPDN2-0050', type: 'LPDN2', sub: 'Expected · not inspected yet', label: 'EXPECTED', res: 'wait', active: true, rework: false, done: false, fail: false },
+      { id: 'LPDN2-0051', type: 'LPDN2', sub: 'Expected · not inspected yet', label: 'EXPECTED', res: 'wait', active: true, rework: false, done: false, fail: false }
+    ];
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const shown = this.data.filter((r) => (s.type === 'all' || r.type === s.type) && (s.st === 'all' || r[s.st]));
+    const opt = (key, vals) => vals.map(([v, label]) => ({ label, cls: s[key] === v ? 'on' : '', pick: () => this.setState({ [key]: v }) }));
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      countLabel: '83 chips · sample data',
+      types: opt('type', [['all', 'ALL'], ['LPDN2', 'LPDN2'], ['Iceman', 'ICEMAN']]),
+      states: opt('st', [['all', 'ALL'], ['active', 'IN PROGRESS'], ['rework', 'REWORK'], ['done', 'DONE'], ['fail', 'FAIL / REJECT']]),
+      listTitle: (s.type === 'all' && s.st === 'all' ? 83 : shown.length) + ' chips' + (s.type === 'all' && s.st === 'all' ? ' · first 12 shown' : ''),
+      rows: shown.map((r, i) => ({ ...r, delay: (i * 40) + 'ms' })),
+      empty: shown.length === 0
+    };
+  }
+}
+</script>
+</body>
+</html>

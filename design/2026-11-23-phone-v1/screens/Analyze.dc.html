@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Analyze</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}.dot{animation:pop .4s ease-out both;transform-box:fill-box;transform-origin:center}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.sd{position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#4fd1e8;animation:sdIn .4s ease-out both}.sd.f{border-radius:0;background:#ff6b3d}
+@keyframes sdIn{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:none}}
+.sx,.sy{position:absolute;font:500 10px 'IBM Plex Mono',monospace;color:#93a3ab;transform:translateX(-50%);white-space:nowrap}.sy{left:0;transform:none}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<div class="tt"><h1>Analyze</h1><div class="sub">LPDN2 · 51 chips · sample data</div></div>
+<select class="in" aria-label="Chip type" style="width: 120px; height: 44px"><option>LPDN2</option><option>Iceman</option><option>All types</option></select>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body">
+<div class="seg"><sc-for list="{{modes}}" as="m" hint-placeholder-count="3"><button class="chip {{m.cls}}" onClick="{{m.pick}}">{{m.label}}</button></sc-for></div>
+<sc-if value="{{isScatter}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<div class="grid2" style="margin-bottom: 8px">
+<div><label class="lb" for="an-x">X field</label><select class="in" id="an-x"><option>Switch point (µm)</option><option>Above square at Check-In</option></select></div>
+<div><label class="lb" for="an-y">Y field</label><select class="in" id="an-y"><option>Grind time (min)</option><option>Passes</option></select></div>
+</div>
+<label class="lb" for="an-c">Color by</label><select class="in" id="an-c" style="margin-bottom: 10px"><option>Result</option><option>Slot position</option><option>Recipe version</option></select>
+<div class="ph" style="margin: 4px 0 0"><span>Switch point vs time</span><span class="tag">SAMPLE DATA</span></div>
+<div style="position: relative; height: 220px" role="img" aria-label="Switch point against total grind time for 37 finished LPDN2 chips; pass as circles, fail as squares">
+<svg viewBox="0 0 330 220" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%" aria-hidden="true">
+<rect x="106.5" y="10" width="145" height="180" fill="rgba(255,176,0,0.08)"></rect>
+<g stroke="#27343c"><line x1="34" y1="10" x2="34" y2="190"></line><line x1="34" y1="190" x2="324" y2="190"></line><line x1="34" y1="138.6" x2="324" y2="138.6" stroke-dasharray="3 5"></line><line x1="34" y1="87.1" x2="324" y2="87.1" stroke-dasharray="3 5"></line><line x1="34" y1="35.7" x2="324" y2="35.7" stroke-dasharray="3 5"></line></g>
+</svg>
+<span class="sx" style="left: 10.3%; top: 88%">10</span><span class="sx" style="left: 54.2%; top: 88%">30</span><span class="sx" style="left: 98.2%; top: 88%">50 <span class="mu">µm</span></span>
+<span class="sy" style="top: 61%">25</span><span class="sy" style="top: 37.6%">35</span><span class="sy" style="top: 14.2%">45 min</span>
+<span class="sx" style="left: 54.2%; top: 1%; color: #ffb000">30 ± 10</span>
+<i class="sd" style="left: 51.4%; top: 50.8%; animation-delay: 0ms"></i><i class="sd" style="left: 57.3%; top: 46.9%; animation-delay: 12ms"></i><i class="sd f" style="left: 26.1%; top: 63.5%; animation-delay: 24ms"></i><i class="sd" style="left: 34.0%; top: 60.4%; animation-delay: 36ms"></i><i class="sd" style="left: 27.7%; top: 65.1%; animation-delay: 48ms"></i><i class="sd f" style="left: 29.9%; top: 52.7%; animation-delay: 60ms"></i><i class="sd" style="left: 67.6%; top: 42.2%; animation-delay: 72ms"></i><i class="sd f" style="left: 15.4%; top: 68.4%; animation-delay: 84ms"></i><i class="sd" style="left: 33.6%; top: 58.1%; animation-delay: 96ms"></i><i class="sd" style="left: 64.3%; top: 42.6%; animation-delay: 108ms"></i><i class="sd f" style="left: 15.6%; top: 74.4%; animation-delay: 120ms"></i><i class="sd" style="left: 53.6%; top: 49.9%; animation-delay: 132ms"></i><i class="sd f" style="left: 79.3%; top: 19.5%; animation-delay: 144ms"></i><i class="sd" style="left: 85.0%; top: 26.5%; animation-delay: 156ms"></i><i class="sd f" style="left: 52.9%; top: 49.9%; animation-delay: 168ms"></i><i class="sd" style="left: 70.5%; top: 35.9%; animation-delay: 180ms"></i><i class="sd f" style="left: 25.5%; top: 64.9%; animation-delay: 192ms"></i><i class="sd" style="left: 55.6%; top: 48.5%; animation-delay: 204ms"></i><i class="sd f" style="left: 27.7%; top: 45.9%; animation-delay: 216ms"></i><i class="sd f" style="left: 43.5%; top: 59.7%; animation-delay: 228ms"></i><i class="sd" style="left: 35.3%; top: 57.6%; animation-delay: 240ms"></i><i class="sd" style="left: 53.8%; top: 53.2%; animation-delay: 252ms"></i><i class="sd f" style="left: 75.6%; top: 19.0%; animation-delay: 264ms"></i><i class="sd" style="left: 52.5%; top: 45.7%; animation-delay: 276ms"></i><i class="sd" style="left: 46.8%; top: 53.4%; animation-delay: 288ms"></i><i class="sd f" style="left: 18.7%; top: 74.4%; animation-delay: 300ms"></i><i class="sd" style="left: 61.5%; top: 42.9%; animation-delay: 312ms"></i><i class="sd" style="left: 66.3%; top: 38.2%; animation-delay: 324ms"></i><i class="sd" style="left: 71.8%; top: 39.6%; animation-delay: 336ms"></i><i class="sd f" style="left: 39.3%; top: 60.4%; animation-delay: 348ms"></i><i class="sd" style="left: 39.1%; top: 61.1%; animation-delay: 360ms"></i><i class="sd f" style="left: 37.8%; top: 57.6%; animation-delay: 372ms"></i><i class="sd" style="left: 51.8%; top: 53.9%; animation-delay: 384ms"></i><i class="sd" style="left: 54.9%; top: 52.5%; animation-delay: 396ms"></i><i class="sd" style="left: 64.8%; top: 45.9%; animation-delay: 408ms"></i><i class="sd" style="left: 45.2%; top: 53.9%; animation-delay: 420ms"></i><i class="sd" style="left: 65.7%; top: 40.5%; animation-delay: 432ms"></i>
+</div>
+<div style="display: flex; gap: 16px; font-size: 12px; color: #c3cfd5"><span><span style="color: #4fd1e8">●</span> PASS</span><span><span style="color: #ff6b3d">■</span> FAIL</span><span style="color: #93a3ab">n = 37 finished chips</span></div>
+</section>
+</sc-if>
+<sc-if value="{{isCounts}}" hint-placeholder-val="{{false}}">
+<section class="panel">
+<label class="lb" for="an-ch">Choice field</label><select class="in" id="an-ch" style="margin-bottom: 12px"><option>Fail reason</option><option>Disposition</option><option>Slot position</option></select>
+<div class="ph" style="margin: 4px 0 10px"><span>Fail reasons · Pareto</span><span class="tag">SAMPLE</span></div>
+<sc-for list="{{pareto}}" as="p" hint-placeholder-count="4"><div style="margin-bottom: 12px"><div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px"><span>{{p.label}}</span><span>{{p.n}} · <span style="color: #93a3ab">{{p.cum}}</span></span></div><div class="track"><div class="bar-f" style="width: {{p.w}}; background: #ffb000; animation-delay: {{p.delay}}"></div></div></div></sc-for>
+<p class="cap">n = 19 fail events (rework and fail) · cumulative share in grey</p>
+</section>
+</sc-if>
+<sc-if value="{{isPf}}" hint-placeholder-val="{{false}}">
+<section class="panel">
+<label class="lb" for="an-by">Pass rate by</label><select class="in" id="an-by" style="margin-bottom: 12px"><option>Recipe version</option><option>Slot position</option><option>Film used</option></select>
+<div class="ph" style="margin: 4px 0 10px"><span>Pass rate · recipe</span><span class="tag">SAMPLE</span></div>
+<sc-for list="{{pf}}" as="p" hint-placeholder-count="3"><div style="margin-bottom: 12px"><div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px"><span>{{p.label}}</span><span style="color: #4fd1e8">{{p.rate}} <span style="color: #93a3ab">· n={{p.n}}</span></span></div><div class="track"><div class="bar-f" style="width: {{p.rate}}; animation-delay: {{p.delay}}"></div></div></div></sc-for>
+<p class="cap">Small groups can look like trends. Check n before changing a recipe.</p>
+</section>
+</sc-if>
+<section class="panel d2">
+<div class="ph"><span>Saved views</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><button class="chip">Switch point vs time</button><button class="chip">LPDN2 fail reasons</button><button class="chip" style="color: #ffb000">+ SAVE VIEW</button></div>
+</section>
+</main>
+<a class="fab" href="Scan.dc.html" aria-label="Scan a chip barcode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M7 12h10"></path></svg></a>
+<nav class="tabbar" aria-label="Main">
+<a class="tab" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V9l6 4V9l6 4V4h6v17z"></path></svg>HOME</a>
+<a class="tab" href="Chips.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"></path></svg>CHIPS</a>
+<a class="tab on" href="Analyze.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"></path></svg>ANALYZE</a>
+<a class="tab" href="Setup.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4"></path></svg>SETUP</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'scatter' };
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const pareto = [['Skew over tolerance', 9, '47%'], ['Past polish square', 5, '74%'], ['Split', 3, '89%'], ['Heavy damage', 2, '100%']];
+    const pf = [['Recipe v1', '56%', 18], ['Recipe v2', '67%', 12], ['Recipe v3', '75%', 8]];
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      modes: [['scatter', 'SCATTER'], ['counts', 'COUNTS'], ['pf', 'PASS RATE']].map(([v, l]) => ({ label: l, cls: s.mode === v ? 'on' : '', pick: () => this.setState({ mode: v }) })),
+      isScatter: s.mode === 'scatter', isCounts: s.mode === 'counts', isPf: s.mode === 'pf',
+      pareto: pareto.map(([label, n, cum], i) => ({ label, n: String(n), cum, w: Math.round((n / 9) * 100) + '%', delay: (i * 80) + 'ms' })),
+      pf: pf.map(([label, rate, n], i) => ({ label, rate, n: String(n), delay: (i * 80) + 'ms' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

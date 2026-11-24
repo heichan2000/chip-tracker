@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chip Tracker · Tools</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0f12}
+a{color:#ffb000}a:hover{color:#ffd36b}
+.root{width:1194px;height:834px;box-sizing:border-box;background:#0b0f12;color:#e6edf0;font-family:'IBM Plex Mono',ui-monospace,monospace;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.hz{height:6px;flex-shrink:0;background:repeating-linear-gradient(135deg,#ffb000 0 10px,#0b0f12 10px 20px)}
+.d{font-family:'Chakra Petch',sans-serif}
+.nav{display:flex;border:1px solid #27343c;background:#0e1418}
+.nl{display:flex;align-items:center;justify-content:center;width:108px;height:46px;color:#93a3ab;text-decoration:none;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:14px;letter-spacing:.12em;transition:color .2s,background .2s}
+.nl:hover{color:#e6edf0;background:#141c21}
+.nl.on,.nl.on:hover{background:#ffb000;color:#0b0f12;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.screen{flex:1;min-height:0;padding:20px 28px 24px;display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;position:relative}
+.sweep{position:absolute;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,#ffb000,transparent);box-shadow:0 0 14px #ffb000;animation:sweep .55s ease-in forwards;pointer-events:none;z-index:3}
+@keyframes sweep{0%{top:0;opacity:1}100%{top:100%;opacity:0}}
+.panel{position:relative;background:#11171b;border:1px solid #27343c;padding:18px 20px;box-sizing:border-box;animation:slideL .42s cubic-bezier(.2,.8,.2,1) both}
+.panel::before{content:'';position:absolute;top:-1px;left:-1px;width:18px;height:18px;border-top:2px solid #ffb000;border-left:2px solid #ffb000}
+.panel::after{content:'';position:absolute;bottom:-1px;right:-1px;width:18px;height:18px;border-bottom:2px solid #ffb000;border-right:2px solid #ffb000}
+@keyframes slideL{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.ph{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:15px;letter-spacing:.14em;color:#ffb000}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#0b0f12;background:#93a3ab;padding:2px 7px}
+.tt{display:flex;justify-content:space-between;align-items:center;width:100%;height:52px;padding:0 14px;border:none;border-left:3px solid transparent;background:#0e1418;color:#c3cfd5;font:inherit;font-size:15px;cursor:pointer;text-align:left;transition:background .2s,border-color .2s,color .2s}
+.tt:hover{background:#151d22}
+.tt.on{border-left-color:#4fd1e8;background:rgba(79,209,232,.1);color:#e6edf0}
+.tt small{font-size:12px;color:#93a3ab}
+.ghost{height:44px;padding:0 16px;border:1px dashed #ffb000;background:transparent;color:#ffb000;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:14px;letter-spacing:.12em;cursor:pointer;transition:background .2s}
+.ghost:hover{background:rgba(255,176,0,.1)}
+.thead{display:grid;grid-template-columns:130px 150px minmax(0,1fr) 130px 150px;gap:12px;padding:0 12px;height:30px;align-items:center;font-size:11px;letter-spacing:.14em;color:#93a3ab;border-bottom:1px solid #27343c}
+.row{display:grid;grid-template-columns:130px 150px minmax(0,1fr) 130px 150px;gap:12px;padding:0 12px;height:54px;align-items:center;font-size:15px;border-bottom:1px solid #1e292f;font-variant-numeric:tabular-nums;animation:slideL .35s ease-out both}
+.track{height:10px;background:#1a2328;flex:1}
+.bar{height:10px;background:#4fd1e8;animation:grow .7s cubic-bezier(.7,0,.2,1) both;transform-origin:left}
+.bar.ret{background:#5b6b73}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.st{justify-self:start;font-size:12px;letter-spacing:.1em;padding:3px 8px;border-left:2px solid #4fd1e8;background:#1a2328;color:#4fd1e8}
+.st.ret{border-left-color:#93a3ab;color:#93a3ab}
+.nomotion *,.nomotion *::before,.nomotion *::after{animation:none !important;transition:none !important}
+.nomotion .sweep{display:none}
+@media (prefers-reduced-motion: reduce){.root *,.root *::before,.root *::after{animation:none !important;transition:none !important}.sweep{display:none}}
+</style>
+</helmet>
+<div class="root {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 0 28px; height: 78px; border-bottom: 1px solid #27343c; flex-shrink: 0">
+<div style="display: flex; align-items: baseline; gap: 14px">
+<div class="d" style="font-weight: 700; font-size: 22px; letter-spacing: 0.12em; color: #e6edf0">CHIP TRACKER</div>
+<div style="font-size: 12px; color: #93a3ab; letter-spacing: 0.12em">UNIT CT-01</div>
+</div>
+<nav class="nav" aria-label="Screens">
+<a class="nl" href="IndustrialHUD.dc.html">LOG</a>
+<a class="nl" href="IndustrialHUD.dc.html">SETUP</a>
+<a class="nl" href="IndustrialHUD.dc.html">ANALYZE</a>
+<a class="nl" href="HudChips.dc.html">CHIPS</a>
+<a class="nl on" href="HudTools.dc.html" aria-current="page">TOOLS</a>
+<a class="nl" href="HudRecipes.dc.html">RECIPES</a>
+</nav>
+</header>
+<main class="screen">
+<div class="sweep" aria-hidden="true"></div>
+<section class="panel" style="display: flex; flex-direction: column; gap: 6px">
+<div class="ph" style="margin-bottom: 8px"><span>TOOL TYPES</span><span class="tag">EXAMPLE</span></div>
+<sc-for list="{{types}}" as="t" hint-placeholder-count="5"><button class="tt {{t.cls}}" onClick="{{t.pick}}"><span>{{t.label}}</span><small>{{t.count}}</small></button></sc-for>
+<div style="flex: 1"></div>
+<button class="ghost">+ NEW TOOL TYPE</button>
+</section>
+<section class="panel" style="display: flex; flex-direction: column; min-height: 0; animation-delay: 80ms">
+<div class="ph"><span>TOOLS · {{typeLabel}}</span><span style="display: flex; gap: 10px; align-items: center"><span class="tag">SAMPLE DATA</span><button class="ghost">+ NEW TOOL</button></span></div>
+<div class="thead"><span>TOOL ID</span><span>TYPE</span><span>USES</span><span>STATUS</span><span>IN SERVICE</span></div>
+<div style="flex: 1; min-height: 0; overflow-y: auto">
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+<div class="row" style="animation-delay: {{r.delay}}"><span style="color: #ffb000; font-weight: 600">{{r.id}}</span><span>{{r.type}}</span><span style="display: flex; align-items: center; gap: 12px"><span class="track"><span class="bar {{r.barCls}}" style="display: block; width: {{r.pct}}; animation-delay: {{r.delay}}"></span></span><span style="width: 40px; text-align: right">{{r.uses}}</span></span><span class="st {{r.stCls}}">{{r.status}}</span><span style="color: #93a3ab; font-size: 14px">{{r.since}}</span></div>
+</sc-for>
+</div>
+<p style="font-size: 13px; color: #93a3ab; margin: 14px 0 0; border-left: 2px solid #27343c; padding-left: 12px">Uses go up automatically each time a tool field logs this tool. What counts as one use is set per tool type.</p>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { type: 'all' };
+    this.data = [
+      { id: 'F9-007', type: 'Film 9 µm', uses: 38, status: 'In service', since: 'Nov 18' },
+      { id: 'F9-006', type: 'Film 9 µm', uses: 61, status: 'Retired', since: 'Nov 10' },
+      { id: 'F3-004', type: 'Film 3 µm', uses: 22, status: 'In service', since: 'Nov 15' },
+      { id: 'F05-002', type: 'Film 0.5 µm', uses: 14, status: 'In service', since: 'Nov 12' },
+      { id: 'FX-01', type: 'Fixture', uses: 120, status: 'In service', since: 'Oct 30' },
+      { id: 'FX-02', type: 'Fixture', uses: 87, status: 'In service', since: 'Nov 02' }
+    ];
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const names = ['Film 9 µm', 'Film 3 µm', 'Film 0.5 µm', 'Fixture'];
+    const count = (t) => this.data.filter((r) => t === 'all' || r.type === t).length;
+    const types = [['all', 'All tools'], ...names.map((n) => [n, n])].map(([v, label]) => ({ label, count: String(count(v)), cls: s.type === v ? 'on' : '', pick: () => this.setState({ type: v }) }));
+    const shown = this.data.filter((r) => s.type === 'all' || r.type === s.type);
+    const max = Math.max(...shown.map((r) => r.uses), 1);
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      types,
+      typeLabel: (s.type === 'all' ? 'ALL' : s.type.toUpperCase()),
+      rows: shown.map((r, i) => ({ ...r, uses: String(r.uses), pct: Math.round((r.uses / max) * 100) + '%', delay: (i * 50) + 'ms', barCls: r.status === 'Retired' ? 'ret' : '', stCls: r.status === 'Retired' ? 'ret' : '' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chip Tracker · Industrial HUD</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0f12}
+a{color:#ffb000}a:hover{color:#ffd36b}
+.root{width:1194px;height:834px;box-sizing:border-box;background:#0b0f12;color:#e6edf0;font-family:'IBM Plex Mono',ui-monospace,monospace;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.hz{height:6px;flex-shrink:0;background:repeating-linear-gradient(135deg,#ffb000 0 10px,#0b0f12 10px 20px)}
+.d{font-family:'Chakra Petch',sans-serif}
+.seg{position:relative;display:flex;border:1px solid #27343c;background:#0e1418}
+.ind{position:absolute;top:0;left:0;width:132px;height:48px;background:#ffb000;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);transition:transform .32s cubic-bezier(.7,0,.2,1)}
+.ind.p1{transform:translateX(132px)}.ind.p2{transform:translateX(264px)}
+.tab{position:relative;z-index:1;width:132px;height:48px;border:none;background:none;color:#93a3ab;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:15px;letter-spacing:.14em;cursor:pointer;transition:color .25s}
+.tab:hover{color:#e6edf0}.tab.on{color:#0b0f12}
+.screen{flex:1;min-height:0;padding:20px 28px 24px;display:grid;gap:18px;position:relative}
+.sweep{position:absolute;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,#ffb000,transparent);box-shadow:0 0 14px #ffb000;animation:sweep .55s ease-in forwards;pointer-events:none;z-index:3}
+@keyframes sweep{0%{top:0;opacity:1}100%{top:100%;opacity:0}}
+.panel{position:relative;background:#11171b;border:1px solid #27343c;padding:18px 20px;box-sizing:border-box;animation:slideL .42s cubic-bezier(.2,.8,.2,1) both}
+.panel::before{content:'';position:absolute;top:-1px;left:-1px;width:18px;height:18px;border-top:2px solid #ffb000;border-left:2px solid #ffb000}
+.panel::after{content:'';position:absolute;bottom:-1px;right:-1px;width:18px;height:18px;border-bottom:2px solid #ffb000;border-right:2px solid #ffb000}
+@keyframes slideL{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.ph{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:15px;letter-spacing:.14em;color:#ffb000}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#0b0f12;background:#93a3ab;padding:2px 7px}
+.lb{display:block;font-size:12px;letter-spacing:.12em;color:#93a3ab;margin-bottom:6px}
+.in{width:100%;box-sizing:border-box;height:48px;background:#0b0f12;border:1px solid #33444e;border-left:3px solid #33444e;color:#e6edf0;font:inherit;font-size:16px;padding:0 14px;outline:none;border-radius:0;transition:border-color .2s}
+.in:focus{border-color:#ffb000}
+.in::placeholder{color:#8496a0}
+.chip{height:48px;min-width:96px;border:none;background:#1a2328;color:#c3cfd5;font:inherit;font-weight:600;font-size:15px;cursor:pointer;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);transition:background .2s,color .2s}
+.chip:hover{background:#243038}
+.chip.on{background:#4fd1e8;color:#0b0f12}
+.pf{height:56px;border:none;background:#1a2328;color:#c3cfd5;font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:16px;letter-spacing:.16em;cursor:pointer;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);transition:background .2s,color .2s}
+.pf.pass.on{background:#4fd1e8;color:#0b0f12}
+.pf.fail.on{background:#ff6b3d;color:#0b0f12}
+.save{position:relative;overflow:hidden;height:60px;width:100%;border:none;background:#ffb000;color:#0b0f12;font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:17px;letter-spacing:.2em;cursor:pointer;clip-path:polygon(14px 0,100% 0,calc(100% - 14px) 100%,0 100%)}
+.save:hover{background:#ffc233}
+.fill{position:absolute;left:0;top:0;bottom:0;width:0;background:#4fd1e8}
+.save.saved .fill{animation:fill .55s cubic-bezier(.7,0,.2,1) forwards}
+@keyframes fill{to{width:100%}}
+.save span{position:relative}
+.trow{display:grid;grid-template-columns:56px repeat(4,minmax(0,1fr));gap:8px;align-items:center;height:44px;border-bottom:1px solid #1e292f;font-size:15px;font-variant-numeric:tabular-nums}
+.trow.h{height:28px;font-size:11px;letter-spacing:.14em;color:#93a3ab}
+.rin{animation:slideL .35s ease-out both}
+.layer{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:12px;height:56px;padding:0 10px 0 0;background:#0e1418;border:1px solid #27343c;box-sizing:border-box}
+.layer .n{height:100%;display:flex;align-items:center;justify-content:center;background:#1a2328;font-family:'Chakra Petch',sans-serif;font-weight:700;color:#ffb000}
+.layer.new{animation:drop .45s cubic-bezier(.2,.8,.2,1) both;border-color:#4fd1e8}
+.layer.new .n{background:#4fd1e8;color:#0b0f12}
+@keyframes drop{0%{opacity:0;transform:translateY(-14px)}60%{opacity:1}100%{transform:none}}
+.ghost{height:48px;padding:0 18px;border:1px dashed #ffb000;background:transparent;color:#ffb000;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:15px;letter-spacing:.14em;cursor:pointer;transition:background .2s}
+.ghost:hover{background:rgba(255,176,0,.1)}
+.mini{height:44px;padding:0 14px;border:1px solid #33444e;background:transparent;color:#c3cfd5;font:inherit;font-size:13px;cursor:pointer}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) 112px 70px;gap:10px;align-items:center;height:44px;border-bottom:1px solid #1e292f;font-size:15px}
+.badge{justify-self:start;font-size:11px;letter-spacing:.1em;padding:3px 8px;background:#1a2328;color:#4fd1e8;border-left:2px solid #4fd1e8}
+.badge.sys{color:#93a3ab;border-left-color:#93a3ab}
+.mat{font-size:14px;padding:10px 14px;background:#1a2328;border-left:3px solid #ffb000}
+.dot{animation:dpop .4s ease-out both;transform-box:fill-box;transform-origin:center}
+@keyframes dpop{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
+.track{height:14px;background:#1a2328;position:relative}
+.bar{height:14px;animation:grow .7s cubic-bezier(.7,0,.2,1) both;transform-origin:left}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.nomotion *,.nomotion *::before,.nomotion *::after{animation:none !important;transition:none !important}
+.nomotion .sweep{display:none}
+@media (prefers-reduced-motion: reduce){.root *,.root *::before,.root *::after{animation:none !important;transition:none !important}.sweep{display:none}}
+</style>
+</helmet>
+<div class="root {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 0 28px; height: 78px; border-bottom: 1px solid #27343c; flex-shrink: 0">
+<div style="display: flex; align-items: baseline; gap: 14px">
+<div class="d" style="font-weight: 700; font-size: 22px; letter-spacing: 0.12em; color: #e6edf0">CHIP TRACKER</div>
+<div style="font-size: 12px; color: #93a3ab; letter-spacing: 0.12em">UNIT CT-01</div>
+</div>
+<nav class="seg" aria-label="Screens">
+<div class="ind {{indCls}}" aria-hidden="true"></div>
+<button class="tab {{logCls}}" onClick="{{goLog}}">LOG</button>
+<button class="tab {{setupCls}}" onClick="{{goSetup}}">SETUP</button>
+<button class="tab {{anCls}}" onClick="{{goAnalyze}}">ANALYZE</button>
+</nav>
+<div style="display: flex; gap: 18px; font-size: 12px; letter-spacing: 0.12em; color: #93a3ab"><span>DB <span style="color: #4fd1e8">LOCAL</span></span><span>NET <span style="color: #ffb000">OFFLINE</span></span></div>
+</header>
+
+<sc-if value="{{isLog}}" hint-placeholder-val="{{true}}">
+<main class="screen" style="grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr)">
+<div class="sweep" aria-hidden="true"></div>
+<div style="display: flex; flex-direction: column; gap: 18px; min-height: 0">
+<section class="panel">
+<div class="ph"><span>CHIP</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<div><label class="lb" for="c-id">CHIP ID</label><input class="in" id="c-id" placeholder="Scan or type"></div>
+<div><label class="lb" for="c-type">CHIP TYPE</label><select class="in" id="c-type"><option>LDPN2</option><option>Iceman</option></select></div>
+<div style="grid-column: span 2"><label class="lb" for="c-name">CHIP NAME</label><input class="in" id="c-name" placeholder="Chip name"></div>
+</div>
+</section>
+<section class="panel" style="flex: 1; animation-delay: 60ms">
+<div class="ph"><span>GRIND · PASS 04</span><span class="tag">EXAMPLE FIELDS</span></div>
+<span class="lb">FILM GRIT</span>
+<div style="display: flex; gap: 8px; margin-bottom: 18px">
+<sc-for list="{{grits}}" as="g" hint-placeholder-count="3"><button class="chip {{g.cls}}" onClick="{{g.pick}}">{{g.label}}</button></sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px">
+<div><label class="lb" for="c-before">DISTANCE BEFORE (µm)</label><input class="in" id="c-before" inputmode="decimal" placeholder="0.0"></div>
+<div><label class="lb" for="c-after">DISTANCE AFTER (µm)</label><input class="in" id="c-after" inputmode="decimal" placeholder="0.0"></div>
+</div>
+<p style="font-size: 12px; color: #93a3ab; margin: 16px 0 0; line-height: 1.5">Fields come from this chip type's setup. Change them in SETUP.</p>
+</section>
+</div>
+<div style="display: flex; flex-direction: column; gap: 18px; min-height: 0">
+<section class="panel" style="flex: 1; animation-delay: 120ms">
+<div class="ph"><span>PASS LOG</span><span class="tag">SAMPLE DATA</span></div>
+<div class="trow h"><span>PASS</span><span>FILM</span><span>BEFORE</span><span>AFTER</span><span>REMOVED</span></div>
+<div class="trow rin" style="animation-delay: 200ms"><span style="color: #ffb000">01</span><span>9 µm</span><span>142.0</span><span>118.5</span><span style="color: #4fd1e8">23.5</span></div>
+<div class="trow rin" style="animation-delay: 250ms"><span style="color: #ffb000">02</span><span>9 µm</span><span>118.5</span><span>96.0</span><span style="color: #4fd1e8">22.5</span></div>
+<div class="trow rin" style="animation-delay: 300ms"><span style="color: #ffb000">03</span><span>9 µm</span><span>96.0</span><span>75.2</span><span style="color: #4fd1e8">20.8</span></div>
+<p style="font-size: 12px; color: #93a3ab; margin: 14px 0 0">REMOVED = calculated field (before − after)</p>
+</section>
+<section class="panel" style="animation-delay: 180ms">
+<div class="ph"><span>RESULT</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<button class="pf pass {{passCls}}" onClick="{{setPass}}">PASS</button>
+<button class="pf fail {{failCls}}" onClick="{{setFail}}">FAIL</button>
+</div>
+</section>
+<button class="save {{saveCls}}" onClick="{{onSave}}"><div class="fill" aria-hidden="true"></div><span>{{saveLabel}}</span></button>
+</div>
+</main>
+</sc-if>
+
+<sc-if value="{{isSetup}}" hint-placeholder-val="{{false}}">
+<main class="screen" style="grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)">
+<div class="sweep" aria-hidden="true"></div>
+<section class="panel" style="display: flex; flex-direction: column; gap: 12px">
+<div class="ph" style="margin-bottom: 4px"><span>LAYER STACK</span><span class="tag">EXAMPLE SETUP</span></div>
+<div><label class="lb" for="c-ctype">CHIP TYPE NAME</label><input class="in" id="c-ctype" placeholder="New chip type"></div>
+<span class="lb" style="margin: 6px 0 0">LAYERS</span>
+<sc-for list="{{layers}}" as="l" hint-placeholder-count="3">
+<div class="layer {{l.cls}}"><span class="n">{{l.num}}</span><span style="font-size: 16px">{{l.mat}}</span><button class="mini" aria-label="Edit layer">EDIT</button></div>
+</sc-for>
+<sc-if value="{{canAdd}}" hint-placeholder-val="{{true}}"><button class="ghost" onClick="{{addLayer}}">+ ADD LAYER</button></sc-if>
+<sc-if value="{{isFull}}" hint-placeholder-val="{{false}}"><button class="ghost" onClick="{{resetLayers}}">↺ RESET DEMO</button></sc-if>
+<span class="lb" style="margin: 10px 0 0">MATERIALS</span>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<span class="mat">Glass</span><span class="mat">Silicon</span>
+<button class="mini" style="border-style: dashed; border-color: #ffb000; color: #ffb000">+ NEW MATERIAL</button>
+</div>
+</section>
+<section class="panel" style="display: flex; flex-direction: column; animation-delay: 80ms">
+<div class="ph"><span>FIELDS</span></div>
+<div class="frow" style="font-size: 11px; letter-spacing: 0.14em; color: #93a3ab; height: 28px"><span>FIELD</span><span>TYPE</span><span>LEVEL</span></div>
+<div class="frow"><span>Chip ID</span><span class="badge sys">BUILT-IN</span><span>chip</span></div>
+<div class="frow"><span>Chip name</span><span class="badge sys">BUILT-IN</span><span>chip</span></div>
+<div class="frow"><span>Chip type</span><span class="badge sys">BUILT-IN</span><span>chip</span></div>
+<div class="frow"><span>Thickness (µm)</span><span class="badge">NUMBER</span><span>chip</span></div>
+<div class="frow"><span>Film grit</span><span class="badge">CHOICE</span><span>pass</span></div>
+<div class="frow"><span>Distance before (µm)</span><span class="badge">NUMBER</span><span>pass</span></div>
+<div class="frow"><span>Removed (µm)</span><span class="badge">CALC</span><span>pass</span></div>
+<div style="flex: 1"></div>
+<button class="ghost" style="margin-top: 16px">+ ADD FIELD</button>
+</section>
+</main>
+</sc-if>
+
+<sc-if value="{{isAnalyze}}" hint-placeholder-val="{{false}}">
+<main class="screen" style="grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr)">
+<div class="sweep" aria-hidden="true"></div>
+<section class="panel" style="display: flex; flex-direction: column; gap: 14px">
+<div class="ph" style="margin: 0"><span>FIELD vs FIELD · LDPN2</span><span class="tag">SAMPLE DATA</span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<div><label class="lb" for="c-x">X FIELD</label><select class="in" id="c-x"><option>Thickness (µm)</option><option>Film grit</option></select></div>
+<div><label class="lb" for="c-y">Y FIELD</label><select class="in" id="c-y"><option>Removed per pass (µm)</option><option>Pass count</option></select></div>
+<div><label class="lb" for="c-c">COLOR BY</label><select class="in" id="c-c"><option>Result</option><option>Recipe version</option></select></div>
+</div>
+<svg viewBox="0 0 640 330" style="width: 100%; flex: 1; min-height: 0" role="img" aria-label="Sample scatter chart of thickness against removal per pass, colored by pass or fail">
+<g stroke="#27343c" stroke-width="1"><line x1="48" y1="20" x2="48" y2="290"></line><line x1="48" y1="290" x2="620" y2="290"></line><line x1="48" y1="200" x2="620" y2="200" stroke-dasharray="6 4"></line><line x1="48" y1="110" x2="620" y2="110" stroke-dasharray="6 4"></line></g>
+<g stroke="#ffb000" stroke-width="2"><line x1="40" y1="290" x2="48" y2="290"></line><line x1="40" y1="200" x2="48" y2="200"></line><line x1="40" y1="110" x2="48" y2="110"></line></g>
+<g fill="#4fd1e8"><circle class="dot" cx="100" cy="80" r="6" style="animation-delay: 60ms"></circle><circle class="dot" cx="140" cy="96" r="6" style="animation-delay: 100ms"></circle><circle class="dot" cx="190" cy="118" r="6" style="animation-delay: 140ms"></circle><circle class="dot" cx="230" cy="130" r="6" style="animation-delay: 180ms"></circle><circle class="dot" cx="280" cy="150" r="6" style="animation-delay: 220ms"></circle><circle class="dot" cx="330" cy="162" r="6" style="animation-delay: 260ms"></circle><circle class="dot" cx="380" cy="186" r="6" style="animation-delay: 300ms"></circle><circle class="dot" cx="440" cy="204" r="6" style="animation-delay: 340ms"></circle><circle class="dot" cx="500" cy="226" r="6" style="animation-delay: 380ms"></circle><circle class="dot" cx="560" cy="246" r="6" style="animation-delay: 420ms"></circle></g>
+<g fill="#ff6b3d"><rect class="dot" x="114" y="56" width="12" height="12" style="animation-delay: 160ms"></rect><rect class="dot" x="164" y="70" width="12" height="12" style="animation-delay: 240ms"></rect><rect class="dot" x="214" y="88" width="12" height="12" style="animation-delay: 320ms"></rect></g>
+<text x="620" y="316" fill="#93a3ab" font-size="12" text-anchor="end" font-family="IBM Plex Mono, monospace">THICKNESS (µm) →</text>
+<text x="56" y="16" fill="#93a3ab" font-size="12" font-family="IBM Plex Mono, monospace">↑ REMOVED PER PASS (µm)</text>
+</svg>
+<div style="display: flex; gap: 22px; font-size: 13px; color: #c3cfd5"><span><span style="color: #4fd1e8">●</span> PASS</span><span><span style="color: #ff6b3d">■</span> FAIL</span><span style="color: #93a3ab">n = 13 chips</span></div>
+</section>
+<div style="display: flex; flex-direction: column; gap: 18px; min-height: 0">
+<section class="panel" style="animation-delay: 80ms">
+<div class="ph"><span>PASS / FAIL</span><span class="tag">SAMPLE</span></div>
+<div style="display: flex; flex-direction: column; gap: 14px; font-size: 14px">
+<div><div style="display: flex; justify-content: space-between; margin-bottom: 6px"><span>PASS</span><span style="color: #4fd1e8">10 · 77%</span></div><div class="track"><div class="bar" style="width: 77%; background: #4fd1e8"></div></div></div>
+<div><div style="display: flex; justify-content: space-between; margin-bottom: 6px"><span>FAIL</span><span style="color: #ff6b3d">3 · 23%</span></div><div class="track"><div class="bar" style="width: 23%; background: #ff6b3d; animation-delay: 120ms"></div></div></div>
+</div>
+</section>
+<section class="panel" style="flex: 1; animation-delay: 140ms">
+<div class="ph"><span>COUNTS · DEFECT</span><span class="tag">SAMPLE</span></div>
+<div style="display: flex; flex-direction: column; gap: 14px; font-size: 14px">
+<div><div style="display: flex; justify-content: space-between; margin-bottom: 6px"><span>Chipping</span><span>5</span></div><div class="track"><div class="bar" style="width: 100%; background: #ffb000; animation-delay: 220ms"></div></div></div>
+<div><div style="display: flex; justify-content: space-between; margin-bottom: 6px"><span>Scratch</span><span>3</span></div><div class="track"><div class="bar" style="width: 60%; background: #ffb000; animation-delay: 300ms"></div></div></div>
+<div><div style="display: flex; justify-content: space-between; margin-bottom: 6px"><span>Overshoot</span><span>1</span></div><div class="track"><div class="bar" style="width: 20%; background: #ffb000; animation-delay: 380ms"></div></div></div>
+</div>
+</section>
+</div>
+</main>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.base = [{ mat: 'Glass' }, { mat: 'Silicon' }, { mat: 'Glass' }];
+    this.state = { screen: 'log', grit: '9', result: 'pass', saved: false, layers: this.base };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const go = (k) => () => this.setState({ screen: k });
+    const grits = ['9', '3', '0.5'].map((v) => ({ label: v + ' µm', cls: s.grit === v ? 'on' : '', pick: () => this.setState({ grit: v }) }));
+    const layers = s.layers.map((l, i) => ({ num: 'L' + (i + 1), mat: l.mat, cls: l.isNew ? 'new' : '' }));
+    const ind = { log: 'p0', setup: 'p1', analyze: 'p2' };
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      indCls: ind[s.screen] || 'p0',
+      isLog: s.screen === 'log', isSetup: s.screen === 'setup', isAnalyze: s.screen === 'analyze',
+      logCls: s.screen === 'log' ? 'on' : '', setupCls: s.screen === 'setup' ? 'on' : '', anCls: s.screen === 'analyze' ? 'on' : '',
+      goLog: go('log'), goSetup: go('setup'), goAnalyze: go('analyze'),
+      grits,
+      passCls: s.result === 'pass' ? 'on' : '', failCls: s.result === 'fail' ? 'on' : '',
+      setPass: () => this.setState({ result: 'pass' }), setFail: () => this.setState({ result: 'fail' }),
+      saveCls: s.saved ? 'saved' : '',
+      saveLabel: s.saved ? 'LOGGED ✓' : 'SAVE PASS',
+      onSave: () => { this.setState({ saved: true }); clearTimeout(this.t); this.t = setTimeout(() => this.setState({ saved: false }), 1400); },
+      layers,
+      canAdd: s.layers.length < 4, isFull: s.layers.length >= 4,
+      addLayer: () => { if (this.state.layers.length < 4) this.setState({ layers: [...this.state.layers, { mat: '[New material]', isNew: true }] }); },
+      resetLayers: () => this.setState({ layers: this.base })
+    };
+  }
+}
+</script>
+</body>
+</html>

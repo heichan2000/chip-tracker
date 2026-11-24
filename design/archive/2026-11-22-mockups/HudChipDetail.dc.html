@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chip Tracker · Chip detail</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0f12}
+a{color:#ffb000}a:hover{color:#ffd36b}
+.root{width:1194px;height:834px;box-sizing:border-box;background:#0b0f12;color:#e6edf0;font-family:'IBM Plex Mono',ui-monospace,monospace;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.hz{height:6px;flex-shrink:0;background:repeating-linear-gradient(135deg,#ffb000 0 10px,#0b0f12 10px 20px)}
+.d{font-family:'Chakra Petch',sans-serif}
+.nav{display:flex;border:1px solid #27343c;background:#0e1418}
+.nl{display:flex;align-items:center;justify-content:center;width:108px;height:46px;color:#93a3ab;text-decoration:none;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:14px;letter-spacing:.12em;transition:color .2s,background .2s}
+.nl:hover{color:#e6edf0;background:#141c21}
+.nl.on,.nl.on:hover{background:#ffb000;color:#0b0f12;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
+.screen{flex:1;min-height:0;padding:18px 28px 24px;display:flex;flex-direction:column;gap:16px;position:relative}
+.sweep{position:absolute;left:0;right:0;height:2px;top:0;background:linear-gradient(90deg,transparent,#ffb000,transparent);box-shadow:0 0 14px #ffb000;animation:sweep .55s ease-in forwards;pointer-events:none;z-index:3}
+@keyframes sweep{0%{top:0;opacity:1}100%{top:100%;opacity:0}}
+.panel{position:relative;background:#11171b;border:1px solid #27343c;padding:16px 20px;box-sizing:border-box;animation:slideL .42s cubic-bezier(.2,.8,.2,1) both}
+.panel::before{content:'';position:absolute;top:-1px;left:-1px;width:18px;height:18px;border-top:2px solid #ffb000;border-left:2px solid #ffb000}
+.panel::after{content:'';position:absolute;bottom:-1px;right:-1px;width:18px;height:18px;border-bottom:2px solid #ffb000;border-right:2px solid #ffb000}
+@keyframes slideL{from{opacity:0;transform:translateX(-26px)}to{opacity:1;transform:none}}
+.ph{display:flex;justify-content:space-between;align-items:center;margin:0 0 12px;font-family:'Chakra Petch',sans-serif;font-weight:600;font-size:15px;letter-spacing:.14em;color:#ffb000}
+.tag{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;color:#0b0f12;background:#93a3ab;padding:2px 7px}
+.k{font-size:11px;letter-spacing:.14em;color:#93a3ab;margin-bottom:4px}
+.v{font-size:16px}
+.back{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border:1px solid #33444e;color:#c3cfd5;text-decoration:none;font-size:13px;letter-spacing:.12em;transition:border-color .2s,color .2s}
+.back:hover{border-color:#ffb000;color:#ffb000}
+.res{font-family:'Chakra Petch',sans-serif;font-weight:700;font-size:15px;letter-spacing:.16em;padding:8px 18px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+.res.fail{background:#ff6b3d;color:#0b0f12}
+.trow{display:grid;grid-template-columns:56px 90px repeat(3,minmax(0,1fr));gap:8px;align-items:center;height:40px;border-bottom:1px solid #1e292f;font-size:15px;font-variant-numeric:tabular-nums;animation:slideL .35s ease-out both}
+.trow.h{height:26px;font-size:11px;letter-spacing:.14em;color:#93a3ab;animation:none}
+.switch{display:flex;align-items:center;gap:10px;height:38px;font-size:13px;color:#4fd1e8;border-bottom:1px solid #1e292f;animation:slideL .35s ease-out both}
+.switch b{font-weight:600}
+.opbar{display:flex;gap:6px;margin-bottom:12px}
+.op{height:44px;padding:0 16px;border:none;background:#1a2328;color:#c3cfd5;font:inherit;font-weight:600;font-size:14px;cursor:pointer;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);transition:background .2s,color .2s}
+.op:hover{background:#243038}
+.op.on{background:#4fd1e8;color:#0b0f12}
+.kv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;height:36px;border-bottom:1px solid #1e292f;font-size:14px}
+.kv span:first-child{color:#93a3ab}
+.photo{height:96px;background:repeating-linear-gradient(45deg,#141c21 0 8px,#11171b 8px 16px);border:1px dashed #33444e;display:flex;align-items:flex-end;padding:8px;box-sizing:border-box;font-size:12px;color:#93a3ab}
+.nomotion *,.nomotion *::before,.nomotion *::after{animation:none !important;transition:none !important}
+.nomotion .sweep{display:none}
+@media (prefers-reduced-motion: reduce){.root *,.root *::before,.root *::after{animation:none !important;transition:none !important}.sweep{display:none}}
+</style>
+</helmet>
+<div class="root {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 0 28px; height: 78px; border-bottom: 1px solid #27343c; flex-shrink: 0">
+<div style="display: flex; align-items: baseline; gap: 14px">
+<div class="d" style="font-weight: 700; font-size: 22px; letter-spacing: 0.12em; color: #e6edf0">CHIP TRACKER</div>
+<div style="font-size: 12px; color: #93a3ab; letter-spacing: 0.12em">UNIT CT-01</div>
+</div>
+<nav class="nav" aria-label="Screens">
+<a class="nl" href="IndustrialHUD.dc.html">LOG</a>
+<a class="nl" href="IndustrialHUD.dc.html">SETUP</a>
+<a class="nl" href="IndustrialHUD.dc.html">ANALYZE</a>
+<a class="nl on" href="HudChips.dc.html" aria-current="page">CHIPS</a>
+<a class="nl" href="HudTools.dc.html">TOOLS</a>
+<a class="nl" href="HudRecipes.dc.html">RECIPES</a>
+</nav>
+</header>
+<main class="screen">
+<div class="sweep" aria-hidden="true"></div>
+<section class="panel" style="display: flex; align-items: center; gap: 28px">
+<a class="back" href="HudChips.dc.html">← ALL CHIPS</a>
+<div><div class="k">CHIP ID</div><div class="d" style="font-size: 26px; font-weight: 700; color: #ffb000; letter-spacing: 0.06em">LDPN2-0041</div></div>
+<div><div class="k">CHIP NAME</div><div class="v">Sample 41</div></div>
+<div><div class="k">TYPE</div><div class="v">LDPN2 · setup v3</div></div>
+<div><div class="k">LOGGED</div><div class="v">Nov 21 · 14:02</div></div>
+<div style="flex: 1"></div>
+<span class="tag">SAMPLE DATA</span>
+<span class="res fail">FAIL</span>
+</section>
+<div style="flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 16px">
+<section class="panel" style="display: flex; flex-direction: column; min-height: 0; animation-delay: 60ms">
+<div class="ph"><span>OPERATIONS</span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #93a3ab; letter-spacing: 0.1em">RECIPE GRIND v2 · 1 DEVIATION</span></div>
+<div class="opbar"><sc-for list="{{ops}}" as="o" hint-placeholder-count="3"><button class="op {{o.cls}}" onClick="{{o.pick}}">{{o.label}}</button></sc-for></div>
+<sc-if value="{{isGrind}}" hint-placeholder-val="{{true}}">
+<div style="flex: 1; min-height: 0; overflow-y: auto">
+<div class="trow h"><span>PASS</span><span>FILM</span><span>BEFORE µm</span><span>AFTER µm</span><span>REMOVED µm</span></div>
+<div class="trow" style="animation-delay: 40ms"><span style="color: #ffb000">01</span><span>9 µm</span><span>142.0</span><span>118.5</span><span style="color: #4fd1e8">23.5</span></div>
+<div class="trow" style="animation-delay: 80ms"><span style="color: #ffb000">02</span><span>9 µm</span><span>118.5</span><span>96.0</span><span style="color: #4fd1e8">22.5</span></div>
+<div class="trow" style="animation-delay: 120ms"><span style="color: #ffb000">03</span><span>9 µm</span><span>96.0</span><span>75.2</span><span style="color: #4fd1e8">20.8</span></div>
+<div class="trow" style="animation-delay: 160ms"><span style="color: #ffb000">04</span><span>9 µm</span><span>75.2</span><span>52.0</span><span style="color: #4fd1e8">23.2</span></div>
+<div class="switch" style="animation-delay: 200ms"><span aria-hidden="true">◆</span><span>SWITCHED TO 3 µm at <b>52.0 µm</b> left · recipe planned <b>[A] µm</b> · reason: chipping showing early</span></div>
+<div class="trow" style="animation-delay: 240ms"><span style="color: #ffb000">05</span><span>3 µm</span><span>52.0</span><span>41.3</span><span style="color: #4fd1e8">10.7</span></div>
+<div class="trow" style="animation-delay: 280ms"><span style="color: #ffb000">06</span><span>3 µm</span><span>41.3</span><span>30.9</span><span style="color: #4fd1e8">10.4</span></div>
+<p style="font-size: 13px; color: #93a3ab; margin: 12px 0 0">+ 4 more passes</p>
+</div>
+</sc-if>
+<sc-if value="{{isOther}}" hint-placeholder-val="{{false}}">
+<div style="flex: 1; display: flex; align-items: center; justify-content: center; border: 1px dashed #33444e; color: #93a3ab; font-size: 14px; animation: slideL 0.35s ease-out both">This operation's fields, as defined in its setup.</div>
+</sc-if>
+</section>
+<div style="display: flex; flex-direction: column; gap: 16px; min-height: 0">
+<section class="panel" style="animation-delay: 110ms">
+<div class="ph"><span>CHIP FIELDS</span><span class="tag">EXAMPLE</span></div>
+<div class="kv"><span>Thickness</span><span>412 µm</span></div>
+<div class="kv"><span>Layers</span><span>Glass · Silicon · Glass</span></div>
+<div class="kv"><span>Fixture</span><span>[Fixture]</span></div>
+</section>
+<section class="panel" style="animation-delay: 160ms">
+<div class="ph"><span>DEFECTS</span></div>
+<div class="kv"><span>Type</span><span style="color: #ff6b3d">Chipping</span></div>
+<div class="kv"><span>Location</span><span>Glass–silicon interface</span></div>
+<div class="kv"><span>Found after</span><span>Pass 04 · 9 µm</span></div>
+</section>
+<section class="panel" style="flex: 1; min-height: 0; animation-delay: 210ms">
+<div class="ph"><span>PHOTOS &amp; NOTES</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px">
+<div class="photo" role="img" aria-label="Photo placeholder, pass 04">PHOTO · PASS 04</div>
+<div class="photo" role="img" aria-label="Photo placeholder, final">PHOTO · FINAL</div>
+</div>
+<p style="font-size: 13px; color: #c3cfd5; margin: 0; line-height: 1.5">[Your notes on this chip]</p>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":1194,"height":834}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { op: 'grind' };
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const ops = [['grind', 'GRIND'], ['op2', '[OPERATION 2]'], ['op3', '[OPERATION 3]']].map(([v, label]) => ({ label, cls: s.op === v ? 'on' : '', pick: () => this.setState({ op: v }) }));
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      ops,
+      isGrind: s.op === 'grind',
+      isOther: s.op !== 'grind'
+    };
+  }
+}
+</script>
+</body>
+</html>

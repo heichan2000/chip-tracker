@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Polish one at a time</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="FixtureRun.dc.html" aria-label="Back to fixture run"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>Polish · 0.5 <span class="mu">µm</span></h1><div class="sub">FX-LP-01 · one at a time · {{progress}}</div></div>
+<a class="ib" href="Photo.dc.html" aria-label="Take a photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h4l2-3h6l2 3h4v12H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"></path></svg></a>
+</header>
+<div class="sweep" aria-hidden="true"></div>
+<main class="body nt">
+<div style="display: flex; gap: 6px"><sc-for list="{{queue}}" as="q" hint-placeholder-count="4"><div class="slot {{q.cls}}" style="flex: 1; min-height: 60px; padding: 6px"><span class="n">S{{q.n}}</span><span style="font-size: 11px; letter-spacing: 0.08em">{{q.state}}</span></div></sc-for></div>
+<sc-if value="{{active}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<div class="ph"><span>Now polishing</span><span class="tag">EXAMPLE FIELDS</span></div>
+<div style="font: 700 24px 'Chakra Petch', sans-serif; letter-spacing: 0.06em; color: #ffb000">SLOT {{cur.n}}</div>
+<div style="font-size: 14px; color: #c3cfd5; margin-bottom: 12px">LPDN2-{{cur.chip}} · the others are on stand by</div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: #0b0f12; border: 1px solid #33444e; margin-bottom: 12px"><span class="big" style="font-size: 30px">{{clock}}</span><button class="chip {{timerCls}}" onClick="{{toggleTimer}}" style="min-width: 108px">{{timerLabel}}</button></div>
+<div class="grid2" style="margin-bottom: 4px">
+<div><label class="lb" for="po-rpm">RPM</label><input class="in" id="po-rpm" inputmode="numeric" placeholder="0"></div>
+<div><label class="lb" for="po-film">Film</label><select class="in" id="po-film"><option>F05-002</option></select></div>
+</div>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; border-bottom: 1px solid #1e292f"><span style="font-size: 14px">{{c.label}}</span><div class="seg" style="width: 136px"><button class="chip {{c.okCls}}" onClick="{{c.ok}}">OK</button><button class="chip {{c.ngCls}}" onClick="{{c.ng}}" style="{{c.ngStyle}}">NG</button></div></div>
+</sc-for>
+</section>
+<div class="grid2">
+<a class="sec" href="ExitSheet.dc.html">REMOVE / FAIL</a>
+<button class="btn" onClick="{{done}}" style="height: 48px"><span>DONE · NEXT →</span></button>
+</div>
+</sc-if>
+<sc-if value="{{finished}}" hint-placeholder-val="{{false}}">
+<section class="panel pop">
+<div class="ph"><span>Polish complete</span></div>
+<p class="cap" style="color: #e6edf0">All 4 chips polished. They move to Final inspection and the fixture is free.</p>
+</section>
+<a class="btn full" href="FinalInspection.dc.html"><span>UNMOUNT → FINAL INSPECTION</span></a>
+<button class="sec" onClick="{{reset}}">RESTART DEMO</button>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.q = [{ n: '1', chip: '0041' }, { n: '3', chip: '0043' }, { n: '4', chip: '0044' }, { n: '6', chip: '0046' }];
+    this.state = { idx: 2, timer: false, secs: 0, checks: { sq: 'ok', fin: 'ok' } };
+  }
+  componentWillUnmount() { clearInterval(this.iv); }
+  toggleTimer() {
+    if (this.state.timer) { clearInterval(this.iv); this.setState({ timer: false }); return; }
+    this.iv = setInterval(() => this.setState({ secs: this.state.secs + 1 }), 1000);
+    this.setState({ timer: true });
+  }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const finished = s.idx >= this.q.length;
+    const cur = this.q[Math.min(s.idx, this.q.length - 1)];
+    const setC = (k, v) => () => this.setState({ checks: { ...this.state.checks, [k]: v } });
+    const mm = Math.floor(s.secs / 60), ss = String(s.secs % 60).padStart(2, '0');
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      progress: finished ? 'done' : (s.idx + 1) + ' of ' + this.q.length,
+      queue: this.q.map((x, i) => ({ n: x.n, state: i < s.idx ? 'DONE' : i === s.idx ? 'NOW' : 'STAND BY', cls: i < s.idx ? 'done' : i === s.idx ? 'cur' : 'empty' })),
+      active: !finished, finished,
+      cur,
+      clock: mm + ':' + ss,
+      timerCls: s.timer ? 'on' : '',
+      timerLabel: s.timer ? '■ STOP' : '▶ START',
+      toggleTimer: () => this.toggleTimer(),
+      checks: [['sq', 'At polish square'], ['fin', 'Surface finish']].map(([k, label]) => ({ label, okCls: s.checks[k] === 'ok' ? 'on' : '', ngCls: s.checks[k] === 'ng' ? 'on' : '', ngStyle: s.checks[k] === 'ng' ? 'background: #ff6b3d' : '', ok: setC(k, 'ok'), ng: setC(k, 'ng') })),
+      done: () => { clearInterval(this.iv); this.setState({ idx: this.state.idx + 1, timer: false, secs: 0, checks: { sq: 'ok', fin: 'ok' } }); },
+      reset: () => this.setState({ idx: 0, timer: false, secs: 0 })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chip type editor</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}.st{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;min-height:60px;border-bottom:1px solid #1e292f;animation:slideL .35s ease-out both}.st .k{font:700 15px 'Chakra Petch',sans-serif;color:#ffb000}.md{font:600 10px/1 'Chakra Petch',sans-serif;letter-spacing:.12em;padding:4px 6px;border:1px solid #33444e;color:#c3cfd5;white-space:nowrap}.fr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;min-height:48px;border-bottom:1px solid #1e292f;font-size:14px}.ty{font-size:11px;letter-spacing:.08em;color:#4fd1e8;padding:3px 6px;background:#1a2328}.ty.sys{color:#93a3ab}.gh{font:600 12px 'Chakra Petch',sans-serif;letter-spacing:.14em;color:#93a3ab;margin:12px 0 2px}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar">
+<a class="ib" href="Setup.dc.html" aria-label="Back to Setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="tt"><h1>LPDN2</h1><div class="sub">Setup v3 · changes save as v4</div></div>
+</header>
+<div style="padding: 10px 16px 0"><div class="grid4"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button class="chip {{t.cls}}" onClick="{{t.pick}}" style="padding: 0 2px; font-size: 12px">{{t.label}}</button></sc-for></div></div>
+<main class="body nt">
+<sc-if value="{{isRoute}}" hint-placeholder-val="{{true}}">
+<section class="panel">
+<div class="ph"><span>Route · in order</span><span class="tag">EXAMPLE SETUP</span></div>
+<div class="st" style="animation-delay: 40ms"><span class="k">1</span><div><div style="font-size: 15px">Check-In</div><div style="font-size: 12px; color: #93a3ab">Inspect + pre-measure</div></div><span class="md">PER CHIP</span></div>
+<div class="st" style="animation-delay: 80ms"><span class="k">2</span><div><div style="font-size: 15px">Mount</div><div style="font-size: 12px; color: #93a3ab">Scan into numbered slots</div></div><span class="md">FIXTURE</span></div>
+<div class="st" style="animation-delay: 120ms; border-bottom: none"><span class="k">3</span><div><div style="font-size: 15px">Grind &amp; Polish</div><div style="font-size: 12px; color: #93a3ab">Passes on the fixture · film phases ↓</div></div><span class="md" style="border-color: #ffb000; color: #ffb000">FIXTURE RUN</span></div>
+<div style="margin: 0 0 6px 38px; padding: 8px 10px; background: #0e1418; border: 1px solid #27343c">
+<sc-for list="{{phases}}" as="p" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 48px"><span style="font: 700 14px 'Chakra Petch', sans-serif">{{p.film}}</span><div class="seg"><button class="chip {{p.bCls}}" onClick="{{p.batch}}" style="height: 40px; font-size: 12px">BATCH</button><button class="chip {{p.oCls}}" onClick="{{p.one}}" style="height: 40px; font-size: 12px">ONE BY ONE</button></div></div>
+</sc-for>
+<div style="font-size: 12px; color: #93a3ab; margin-top: 4px">Switch 9 → 3 <span class="mu">µm</span> at 30 ± 10 <span class="mu">µm</span>, then 3 → 0.5 <span class="mu">µm</span> at about 10 <span class="mu">µm</span> above square (recipe)</div>
+</div>
+<div class="st" style="animation-delay: 160ms"><span class="k">4</span><div><div style="font-size: 15px">Final inspection</div><div style="font-size: 12px; color: #93a3ab">Checks + photo</div></div><span class="md">PER CHIP</span></div>
+<div class="st" style="animation-delay: 200ms; border-bottom: none"><span class="k">5</span><div><div style="font-size: 15px">Check-Out</div><div style="font-size: 12px; color: #93a3ab">Logged in the company MES, moved out · a tick</div></div><span class="md">CHECK</span></div>
+<button class="ghost" style="margin-top: 10px; width: 100%">+ ADD STEP</button>
+</section>
+</sc-if>
+<sc-if value="{{isFixture}}" hint-placeholder-val="{{false}}">
+<section class="panel">
+<div class="ph"><span>Fixtures for LPDN2</span></div>
+<div class="fr"><span>FX-LP-01</span><span class="ty">6 SLOTS</span></div>
+<div class="fr"><span>FX-LP-02</span><span class="ty">6 SLOTS</span></div>
+<p class="cap" style="margin: 10px 0">Fixtures have a fixed angle and only work with this chip type. Slots are numbered 1 to n as marked on the fixture.</p>
+<div class="grid2"><div><label class="lb" for="ce-fx">New fixture ID</label><input class="in" id="ce-fx" placeholder="FX-LP-03"></div><div><label class="lb" for="ce-sl">Slots</label><input class="in" id="ce-sl" inputmode="numeric" placeholder="6"></div></div>
+<button class="ghost" style="margin-top: 10px; width: 100%">+ ADD FIXTURE</button>
+</section>
+</sc-if>
+<sc-if value="{{isLayers}}" hint-placeholder-val="{{false}}">
+<section class="panel">
+<div class="ph"><span>Layer stack</span></div>
+<sc-for list="{{layers}}" as="l" hint-placeholder-count="2"><div class="fr {{l.cls}}"><span><span style="color: #ffb000; font-weight: 600; margin-right: 10px">L{{l.n}}</span>{{l.mat}}</span><button class="chip" style="height: 40px; font-size: 12px">EDIT</button></div></sc-for>
+<button class="ghost" onClick="{{addLayer}}" style="margin-top: 10px; width: 100%">{{addLabel}}</button>
+<div class="gh">MATERIALS LIST</div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px"><span class="chip" style="display: inline-flex; align-items: center">Glass</span><span class="chip" style="display: inline-flex; align-items: center">Silicon</span><button class="chip" style="color: #ffb000">+ NEW</button></div>
+</section>
+</sc-if>
+<sc-if value="{{isFields}}" hint-placeholder-val="{{false}}">
+<section class="panel">
+<div class="ph"><span>Fields by step</span><span class="tag">EXAMPLE FIELDS</span></div>
+<div class="gh">EVERY CHIP</div>
+<div class="fr"><span>Chip ID · name · type</span><span class="ty sys">BUILT-IN</span></div>
+<div class="gh">1 · CHECK-IN</div>
+<div class="fr"><span>Edge chipping · Cracks · Contamination</span><span class="ty">PASS/FAIL ×3</span></div>
+<div class="fr"><span>Above square (<span class="mu">µm</span>)</span><span class="ty">NUMBER</span></div>
+<div class="fr"><span>Thickness (<span class="mu">µm</span>)</span><span class="ty">NUMBER</span></div>
+<div class="gh">3 · EACH PASS · SHARED</div>
+<div class="fr"><span>Film grit</span><span class="ty">CHOICE</span></div>
+<div class="fr"><span>Film used</span><span class="ty">TOOL</span></div>
+<div class="fr"><span>Time · RPM</span><span class="ty">NUMBER ×2</span></div>
+<div class="fr"><span>Machine setting</span><span class="ty">CHOICE</span></div>
+<div class="gh">3 · EACH PASS · PER SLOT</div>
+<div class="fr"><span><span class="mu">µm</span> left to square</span><span class="ty">NUMBER</span></div>
+<div class="fr"><span>Removed this pass</span><span class="ty">CALC</span></div>
+<div class="gh">4 · FINAL INSPECTION</div>
+<div class="fr"><span>Surface finish · Edge chipping · At polish square</span><span class="ty">PASS/FAIL ×3</span></div>
+<div class="fr"><span>Final thickness (<span class="mu">µm</span>)</span><span class="ty">NUMBER</span></div>
+<a class="ghost" href="FieldSheet.dc.html" style="margin-top: 12px">+ ADD FIELD</a>
+</section>
+</sc-if>
+<p class="cap">Chips logged on v3 keep v3. Fields you add show blank on them.</p>
+<button class="btn full {{saveCls}}" onClick="{{save}}"><div class="fill" aria-hidden="true"></div><span>{{saveLabel}}</span></button>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.base = [{ mat: 'Glass' }, { mat: 'Silicon' }];
+    this.state = { tab: 'route', modes: { '9 µm': 'batch', '3 µm': 'batch', '0.5 µm': 'one' }, layers: this.base, saved: false };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const setMode = (f, m) => () => this.setState({ modes: { ...this.state.modes, [f]: m } });
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      tabs: [['route', 'ROUTE'], ['fixture', 'FIXTURE'], ['layers', 'LAYERS'], ['fields', 'FIELDS']].map(([v, l]) => ({ label: l, cls: s.tab === v ? 'on' : '', pick: () => this.setState({ tab: v }) })),
+      isRoute: s.tab === 'route', isFixture: s.tab === 'fixture', isLayers: s.tab === 'layers', isFields: s.tab === 'fields',
+      phases: Object.keys(s.modes).map((f) => ({ film: f, bCls: s.modes[f] === 'batch' ? 'on' : '', oCls: s.modes[f] === 'one' ? 'on' : '', batch: setMode(f, 'batch'), one: setMode(f, 'one') })),
+      layers: s.layers.map((l, i) => ({ n: String(i + 1), mat: l.mat, cls: l.isNew ? 'pop' : '' })),
+      addLayer: () => this.setState({ layers: this.state.layers.length < 4 ? [...this.state.layers, { mat: '[New material]', isNew: true }] : this.base }),
+      addLabel: s.layers.length < 4 ? '+ ADD LAYER' : '↺ RESET DEMO',
+      saveCls: s.saved ? 'saved' : '',
+      saveLabel: s.saved ? 'SAVED AS v4 ✓' : 'SAVE AS v4',
+      save: () => { this.setState({ saved: true }); clearTimeout(this.t); this.t = setTimeout(() => this.setState({ saved: false }), 1400); }
+    };
+  }
+}
+</script>
+</body>
+</html>

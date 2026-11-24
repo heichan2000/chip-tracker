@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add field</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/5120a336498711336658f792bba20cd7">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>body{margin:0}a{color:#ffb000}a:hover{color:#ffc233}.tile{min-height:52px;border:1px solid #27343c;background:#0e1418;color:#c3cfd5;text-align:left;padding:6px 10px;font:inherit;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:2px;transition:border-color .2s,background .2s}.tile b{font:600 13px 'Chakra Petch',sans-serif;letter-spacing:.1em;color:#e6edf0}.tile small{font-size:11px;color:#93a3ab}.tile.on{border-color:#4fd1e8;background:rgba(79,209,232,.1);box-shadow:inset 3px 0 0 #4fd1e8}.och{display:inline-flex;align-items:center;gap:4px;height:36px;padding:0 4px 0 10px;background:#1a2328;border-left:3px solid #ffb000;font-size:13px}.x{width:30px;height:30px;border:none;background:none;color:#93a3ab;font:inherit;cursor:pointer}
+.body>*{flex-shrink:0}.app *{scrollbar-width:none;-ms-overflow-style:none}.app *::-webkit-scrollbar{display:none;width:0;height:0}
+.filt{flex-shrink:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px 12px;border-bottom:1px solid #27343c;background:#0b0f12}
+.hscroll{display:flex;gap:6px;overflow-x:auto;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:28px}
+.hscroll>*{flex-shrink:0}
+.mu{text-transform:none}</style>
+</helmet>
+<div class="app {{motionCls}}">
+<div class="hz" aria-hidden="true"></div>
+<header class="bar" aria-hidden="true"><span class="ib"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"></path></svg></span><div class="tt"><h1>LPDN2</h1><div class="sub">Setup v3 · changes save as v4</div></div></header>
+<div class="scrim" aria-hidden="true"></div>
+<section class="sheet" role="dialog" aria-modal="true" aria-labelledby="fs-title" style="max-height: 92%">
+<div class="grab" aria-hidden="true"></div>
+<div class="sh"><div style="flex: 1"><h2 id="fs-title" style="margin: 0; font: 700 17px 'Chakra Petch', sans-serif; letter-spacing: 0.12em; color: #ffb000">ADD FIELD</h2><div class="sub">to LPDN2 · saves as setup v4</div></div><a class="ib" href="ChipTypeEditor.dc.html" aria-label="Close">✕</a></div>
+<div class="sb">
+<div><label class="lb" for="fs-name">Field name</label><input class="in" id="fs-name" placeholder="e.g. Skew" value="{{name}}" onChange="{{onName}}"></div>
+<div><span class="lb">Type</span><div class="grid2" style="gap: 6px"><sc-for list="{{types}}" as="t" hint-placeholder-count="7"><button class="tile {{t.cls}}" onClick="{{t.pick}}"><b>{{t.label}}</b><small>{{t.hint}}</small></button></sc-for></div></div>
+<sc-if value="{{tNumber}}" hint-placeholder-val="{{true}}"><div class="grid3 pop"><div><label class="lb" for="fs-u">Unit</label><input class="in" id="fs-u" placeholder="µm"></div><div><label class="lb" for="fs-mn">Min</label><input class="in" id="fs-mn" inputmode="decimal" placeholder="opt."></div><div><label class="lb" for="fs-mx">Max</label><input class="in" id="fs-mx" inputmode="decimal" placeholder="opt."></div></div></sc-if>
+<sc-if value="{{tChoice}}" hint-placeholder-val="{{false}}"><div class="pop"><span class="lb">Options</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{options}}" as="o" hint-placeholder-count="2"><span class="och">{{o.label}}<button class="x" onClick="{{o.remove}}" aria-label="Remove option">✕</button></span></sc-for><button class="chip" onClick="{{addOption}}" style="color: #ffb000; height: 36px">+ ADD</button></div></div></sc-if>
+<sc-if value="{{tText}}" hint-placeholder-val="{{false}}"><button class="toggle pop {{multiCls}}" onClick="{{toggleMulti}}"><span>Multi-line notes</span><span class="knob" aria-hidden="true"></span></button></sc-if>
+<sc-if value="{{tPf}}" hint-placeholder-val="{{false}}"><div class="grid2 pop"><div><label class="lb" for="fs-pl">Pass label</label><input class="in" id="fs-pl" placeholder="OK"></div><div><label class="lb" for="fs-fl">Fail label</label><input class="in" id="fs-fl" placeholder="NG"></div></div></sc-if>
+<sc-if value="{{tPhoto}}" hint-placeholder-val="{{false}}"><div class="pop" style="max-width: 180px"><label class="lb" for="fs-np">Photos per entry</label><input class="in" id="fs-np" inputmode="numeric" placeholder="1"></div></sc-if>
+<sc-if value="{{tTool}}" hint-placeholder-val="{{false}}"><div class="pop"><label class="lb" for="fs-tt">Tool type</label><select class="in" id="fs-tt"><option>Film</option><option>Fixture</option><option>+ New tool type</option></select></div></sc-if>
+<sc-if value="{{tCalc}}" hint-placeholder-val="{{false}}"><div class="pop"><span class="lb">Formula</span><div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); gap: 6px; align-items: center"><select class="in" aria-label="First field"><option>Before</option></select><select class="in" aria-label="Operator" style="padding: 0 6px"><option>−</option><option>+</option><option>×</option><option>÷</option></select><select class="in" aria-label="Second field"><option>After</option></select></div></div></sc-if>
+<div><label class="lb" for="fs-step">Logged at</label><select class="in" id="fs-step"><option>3 · Grind &amp; Polish · each pass</option><option>1 · Check-In</option><option>4 · Final inspection</option><option>Chip (once)</option><option>Layer</option></select></div>
+<div><span class="lb">On a fixture run</span><div class="seg"><sc-for list="{{scopes}}" as="x" hint-placeholder-count="2"><button class="chip {{x.cls}}" onClick="{{x.pick}}">{{x.label}}</button></sc-for></div></div>
+<div><span class="lb">Role in analysis</span><div class="seg"><sc-for list="{{roles}}" as="r" hint-placeholder-count="3"><button class="chip {{r.cls}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for></div></div>
+<div style="background: #0b0f12; border: 1px solid #27343c; padding: 12px"><span class="lb">Preview · when logging</span><div style="font-size: 14px; margin-bottom: 6px">{{preview}}</div><div class="in" style="display: flex; align-items: center; color: #8496a0">{{previewInput}}</div></div>
+<p class="cap">Chips logged before v4 show this field blank. You can hide or rename it later; its data is kept.</p>
+</div>
+<div class="sf"><a class="sec" href="ChipTypeEditor.dc.html" style="flex: 1">CANCEL</a><button class="btn {{saveCls}}" onClick="{{add}}" style="flex: 2; height: 48px"><div class="fill" aria-hidden="true"></div><span>{{addLabel}}</span></button></div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"motion":{"editor":"boolean","default":true,"section":"Motion"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { name: '', type: 'number', scope: 'slot', role: 'outcome', options: ['Chipping', 'Scratch'], multi: false, added: false };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const motion = this.props.motion ?? true;
+    const seg = (key, vals) => vals.map(([v, l]) => ({ label: l, cls: s[key] === v ? 'on' : '', pick: () => this.setState({ [key]: v }) }));
+    const defs = [['number', 'NUMBER', 'value + unit'], ['choice', 'CHOICE', 'pick from a list'], ['passfail', 'PASS / FAIL', 'a check'], ['text', 'TEXT', 'notes'], ['photo', 'PHOTO', 'images'], ['tool', 'TOOL', 'counts usage'], ['calc', 'CALCULATED', 'from other fields']];
+    const prevIn = { number: '0.0  µm', choice: s.options.join(' · ') || 'no options yet', passfail: 'OK  ·  NG', text: 'Type a note', photo: '+ PHOTO', tool: 'Scan or pick a film', calc: '= calculated' };
+    return {
+      motionCls: motion ? '' : 'nomotion',
+      name: s.name,
+      onName: (e) => this.setState({ name: e.target.value }),
+      types: defs.map(([v, l, h]) => ({ label: l, hint: h, cls: s.type === v ? 'on' : '', pick: () => this.setState({ type: v }) })),
+      tNumber: s.type === 'number', tChoice: s.type === 'choice', tText: s.type === 'text', tPf: s.type === 'passfail', tPhoto: s.type === 'photo', tTool: s.type === 'tool', tCalc: s.type === 'calc',
+      options: s.options.map((o, i) => ({ label: o, remove: () => this.setState({ options: this.state.options.filter((_, j) => j !== i) }) })),
+      addOption: () => this.setState({ options: [...this.state.options, '[New option]'] }),
+      multiCls: s.multi ? 'on' : '', toggleMulti: () => this.setState({ multi: !this.state.multi }),
+      scopes: seg('scope', [['batch', 'SHARED BY BATCH'], ['slot', 'PER SLOT']]),
+      roles: seg('role', [['input', 'INPUT'], ['outcome', 'OUTCOME'], ['none', 'NONE']]),
+      preview: (s.name.trim() || 'New field') + (s.scope === 'slot' ? ' · each slot' : ' · once per pass'),
+      previewInput: prevIn[s.type],
+      saveCls: s.added ? 'saved' : '',
+      addLabel: s.added ? 'ADDED ✓' : 'ADD FIELD',
+      add: () => { this.setState({ added: true }); clearTimeout(this.t); this.t = setTimeout(() => this.setState({ added: false }), 1400); }
+    };
+  }
+}
+</script>
+</body>
+</html>
