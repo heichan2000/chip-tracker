@@ -88,13 +88,37 @@ async fn db_export_snapshot(app: AppHandle, state: State<'_, AppState>, name: St
     save_as(&app, &snap.name, ("SQLite database", &["db"]), &bytes)
 }
 
-/// Body is the raw JPEG bytes (`invoke('save_photo', uint8array)`).
+/// Body is the JPEG (`invoke('save_photo', uint8array)`). Desktop IPC delivers it raw;
+/// Android IPC goes through postMessage, which turns the Uint8Array into a JSON number array.
 #[tauri::command]
 async fn save_photo(state: State<'_, AppState>, request: Request<'_>) -> Res<SavedPhoto> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("save_photo expects raw bytes".into());
-    };
-    photos::save(&state.data_dir, bytes)
+    photos::save(&state.data_dir, &body_bytes(request.body())?)
+}
+
+fn body_bytes(body: &InvokeBody) -> Res<std::borrow::Cow<'_, [u8]>> {
+    match body {
+        InvokeBody::Raw(bytes) => Ok(bytes.into()),
+        InvokeBody::Json(serde_json::Value::Array(items)) => items
+            .iter()
+            .map(|v| v.as_u64().and_then(|n| u8::try_from(n).ok()))
+            .collect::<Option<Vec<u8>>>()
+            .map(Into::into)
+            .ok_or_else(|| "body is not a byte array".into()),
+        InvokeBody::Json(_) => Err("expected the bytes as the invoke body".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invoke_body_bytes_from_raw_or_android_json_array() {
+        assert_eq!(&*body_bytes(&InvokeBody::Raw(vec![0xFF, 0xD8])).unwrap(), &[0xFF, 0xD8]);
+        assert_eq!(&*body_bytes(&InvokeBody::Json(serde_json::json!([255, 216]))).unwrap(), &[0xFF, 0xD8]);
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!([256]))).is_err());
+        assert!(body_bytes(&InvokeBody::Json(serde_json::json!({"0": 255}))).is_err());
+    }
 }
 
 /// Absolute path of a saved photo; the webview turns it into a URL with convertFileSrc.
