@@ -86,7 +86,7 @@ function startOfLocalDay(d: Date): string {
 }
 
 async function chipTypeIds(db: Db): Promise<ChipTypeId[]> {
-  const rows = await db.q('SELECT id FROM chip_types WHERE deleted = 0 ORDER BY created_at, name');
+  const rows = await db.q('SELECT id FROM chip_types WHERE deleted = 0 ORDER BY created_at, rowid');
   return rows.map((r) => str(r, 'id') as ChipTypeId);
 }
 

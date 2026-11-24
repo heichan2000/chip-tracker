@@ -36,7 +36,7 @@ function sheetName(name: string, taken: Set<string>): string {
 export async function buildExportSheets(db: Db): Promise<XlsxSheet[]> {
   const sheets: XlsxSheet[] = [];
   const names = new Set<string>();
-  const types = await db.q('SELECT id, name FROM chip_types WHERE deleted = 0 ORDER BY created_at, name');
+  const types = await db.q('SELECT id, name FROM chip_types WHERE deleted = 0 ORDER BY created_at, rowid');
   const toolRows = await db.q('SELECT id, label FROM tools');
   const tools = new Map(toolRows.map((r) => [str(r, 'id'), str(r, 'label')]));
   const photoRows = await db.q('SELECT id, rel_path FROM photos');
