@@ -1,15 +1,23 @@
+import { onBackButtonPress } from '@tauri-apps/api/app';
 import { convertFileSrc, invoke, type InvokeArgs } from '@tauri-apps/api/core';
-import { Format, requestPermissions, scan } from '@tauri-apps/plugin-barcode-scanner';
+import { cancel, Format, requestPermissions, scan } from '@tauri-apps/plugin-barcode-scanner';
 
 import type { Row, SqlTransport, SqlValue, Statement } from '../data/transport';
 import type { Native, SavedPhoto, SnapshotInfo, XlsxSheet } from './native';
 
-/** Rust commands reject with a bare string; callers get an Error with that text. */
+/** Rust commands reject with a string, Kotlin plugins with an object; callers always get an Error. */
+function toError(e: unknown): Error {
+  if (e instanceof Error) return e;
+  if (typeof e === 'string') return new Error(e);
+  const message = (e as { message?: unknown } | null)?.message;
+  return new Error(typeof message === 'string' ? message : JSON.stringify(e));
+}
+
 async function call<T>(cmd: string, args?: InvokeArgs): Promise<T> {
   try {
     return await invoke<T>(cmd, args);
   } catch (e) {
-    throw e instanceof Error ? e : new Error(String(e));
+    throw toError(e);
   }
 }
 
@@ -33,7 +41,8 @@ const SCAN_FORMATS = [
   Format.ITF,
 ];
 
-const isCancel = (e: unknown) => /cancel/i.test(String(e));
+const CANCEL_RETRY_MS = [0, 1500, 3000, 6000, 10000];
+let scanGeneration = 0;
 
 export function createTauriNative(): Native {
   const isMobile = /android/i.test(navigator.userAgent);
@@ -55,11 +64,26 @@ export function createTauriNative(): Native {
     scanBarcode: async () => {
       if (!isMobile) return null;
       if ((await requestPermissions()) !== 'granted') return null;
+      // Without this, Android Back during a scan closes the app instead of the camera.
+      // A cancel that lands before the camera has bound does not stop it from opening
+      // (plugin 2.5.3), so repeat the cancel until a slow camera is surely up, unless
+      // another scan has started meanwhile.
+      const gen = ++scanGeneration;
+      const back = await onBackButtonPress(() => {
+        for (const ms of CANCEL_RETRY_MS) {
+          setTimeout(() => {
+            if (scanGeneration === gen) void cancel();
+          }, ms);
+        }
+      });
       try {
         return (await scan({ formats: SCAN_FORMATS, windowed: false })).content;
       } catch (e) {
-        if (isCancel(e)) return null;
-        throw e instanceof Error ? e : new Error(String(e));
+        const err = toError(e);
+        if (/cancel/i.test(err.message)) return null;
+        throw err;
+      } finally {
+        await back.unregister();
       }
     },
 

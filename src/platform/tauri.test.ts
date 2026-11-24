@@ -10,7 +10,8 @@ vi.mock('@tauri-apps/api/core', () => ({
   },
   convertFileSrc: (p: string) => `http://asset.localhost/${encodeURIComponent(p)}`,
 }));
-vi.mock('@tauri-apps/plugin-barcode-scanner', () => ({ Format: {}, requestPermissions: vi.fn(), scan: vi.fn() }));
+vi.mock('@tauri-apps/plugin-barcode-scanner', () => ({ Format: {}, cancel: vi.fn(), requestPermissions: vi.fn(), scan: vi.fn() }));
+vi.mock('@tauri-apps/api/app', () => ({ onBackButtonPress: vi.fn() }));
 
 const { createTauriNative, createTauriTransport } = await import('./tauri');
 
