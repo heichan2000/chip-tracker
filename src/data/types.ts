@@ -665,8 +665,11 @@ export interface CheckOutRow {
 }
 
 export interface FinalInspectionView {
+  /** The chip being inspected: the one asked for if it is waiting, else the oldest waiting. */
   current: { chipId: ChipId; chipCode: string; chipType: ChipTypeRef; reworkCount: number } | null;
   waiting: number;
+  /** Every chip waiting for Final inspection, oldest first (to match a scanned code). */
+  queue: { chipId: ChipId; chipCode: string; chipType: ChipTypeRef }[];
   /** Final inspection fields of the current chip's type, not hidden. */
   fields: FieldDef[];
   failReasons: ChoiceOption[];
@@ -927,7 +930,8 @@ export interface DataAdapter {
   polishOne(input: PolishOneInput): Promise<PolishOneResult>;
   /** Moves every running chip to Final inspection and ends the run. */
   unmountRun(runId: RunId): Promise<UnmountResult>;
-  finalInspectionView(): Promise<FinalInspectionView>;
+  /** `chipId`: the chip in hand (scanned). Ignored unless it is waiting for Final inspection. */
+  finalInspectionView(chipId?: ChipId): Promise<FinalInspectionView>;
   finalInspection(input: FinalInspectionInput): Promise<FinalInspectionResult>;
   checkOut(chipId: ChipId): Promise<{ status: ChipStatus }>;
 

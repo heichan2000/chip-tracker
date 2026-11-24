@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../app/AppContext';
-import { renderDataField, toDataValue, toUiValue } from '../app/fieldDef';
+import { renderDataField, fromUiValue, toUiValue } from '../app/fieldDef';
 import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
@@ -233,7 +233,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
                   <div key={f.id} style={checkRow}>
                     <span>{f.label}</span>
                     <div style={{ width: 'calc(3 * var(--touch-min))', flexShrink: 0 }}>
-                      <PassFail label={f.label} value={toUiValue(f, values[f.id] ?? null) as PassFailValue | null} onChange={(x) => setValue(f)(toDataValue(f, x))} />
+                      <PassFail label={f.label} value={toUiValue(f, values[f.id] ?? null) as PassFailValue | null} onChange={(x) => setValue(f)(fromUiValue(f, x))} />
                     </div>
                   </div>
                 ))}

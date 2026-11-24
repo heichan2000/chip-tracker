@@ -307,8 +307,8 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       return { moved: plan.moved, runEnded: true };
     },
 
-    async finalInspectionView() {
-      return views.finalInspectionView(db, (await settings()).checkOutNowDefault);
+    async finalInspectionView(chipId) {
+      return views.finalInspectionView(db, (await settings()).checkOutNowDefault, chipId);
     },
 
     async finalInspection(input) {

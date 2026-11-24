@@ -2,6 +2,7 @@ import { Fragment, type ReactNode } from 'react';
 import { ChipGroup, Field, NumberInput, PassFail, Segmented, Select, TextInput, type PassFailValue } from './controls';
 import { formatNum } from './format';
 import { Photo } from './misc';
+import { MuText } from './Mu';
 
 /**
  * The UI's view of a user-defined field (CLAUDE.md rule 1: no chip field is hardcoded).
@@ -36,6 +37,8 @@ export type FieldValue = number | string | null;
 export interface FieldOptions {
   /** Photo fields call this to open the camera. */
   onCapture?: (def: FieldDefLike) => void;
+  /** 'row': pass/fail as a check row, label left and OK / NG right (inspection checklists). */
+  layout?: 'row';
 }
 
 type Renderer<T extends FieldType> = (def: Extract<FieldDefLike, { type: T }>, value: FieldValue, onChange: (v: FieldValue) => void, opts: FieldOptions) => ReactNode;
@@ -81,11 +84,19 @@ const RENDERERS: { [T in FieldType]: Renderer<T> } = {
       </Field>
     );
   },
-  passfail: (def, value, onChange) => (
-    <Field label={def.label}>
-      {() => <PassFail label={def.label} value={value === 'ok' || value === 'ng' ? (value as PassFailValue) : null} onChange={onChange} />}
-    </Field>
-  ),
+  passfail: (def, value, onChange, opts) => {
+    const pf = <PassFail label={def.label} value={value === 'ok' || value === 'ng' ? (value as PassFailValue) : null} onChange={onChange} />;
+    return opts.layout === 'row' ? (
+      <div className="checkrow">
+        <span className="t">
+          <MuText>{def.label}</MuText>
+        </span>
+        {pf}
+      </div>
+    ) : (
+      <Field label={def.label}>{() => pf}</Field>
+    );
+  },
   photo: (def, value, _onChange, opts) => (
     <Field label={def.label}>
       {() => <Photo label={value ? '1 PHOTO · + ANOTHER' : '+ PHOTO'} onClick={() => opts.onCapture?.(def)} />}

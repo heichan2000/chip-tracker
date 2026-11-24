@@ -664,19 +664,20 @@ export async function polishView(db: Db, runId: RunId): Promise<PolishView> {
 
 // ---------- Final inspection ----------
 
-export async function finalInspectionView(db: Db, checkOutNowDefault: boolean): Promise<FinalInspectionView> {
+export async function finalInspectionView(db: Db, checkOutNowDefault: boolean, chipId?: ChipId): Promise<FinalInspectionView> {
   const waiting = await loadChips(db.q, "c.status = 'final'");
   waiting.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-  const cur = waiting[0];
+  const cur = waiting.find((c) => c.id === chipId) ?? waiting[0];
   const setup = cur ? await db.setup(cur.chipTypeId) : null;
   const list = setup ? listFor(setup, 'fail_reason') : null;
   const outs = await loadChips(db.q, "c.status = 'check_out'");
   outs.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
   const names = new Map<string, string>();
-  for (const c of outs) if (!names.has(c.chipTypeId)) names.set(c.chipTypeId, (await db.setup(c.chipTypeId)).chipType.name);
+  for (const c of [...waiting, ...outs]) if (!names.has(c.chipTypeId)) names.set(c.chipTypeId, (await db.setup(c.chipTypeId)).chipType.name);
   return {
     current: cur && setup ? { chipId: cur.id, chipCode: cur.code, chipType: setup.chipType, reworkCount: cur.reworkCount } : null,
     waiting: waiting.length,
+    queue: waiting.map((c) => ({ chipId: c.id, chipCode: c.code, chipType: { id: c.chipTypeId, name: names.get(c.chipTypeId) ?? '' } })),
     fields: setup ? entryFields(setup, 'step', 'final') : [],
     failReasons: list?.items.filter((i) => !i.hidden) ?? [],
     failReasonListId: list?.id ?? null,
