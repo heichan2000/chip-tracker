@@ -1,0 +1,43 @@
+[package]
+name = "chip-tracker"
+version = "0.1.0"
+description = "Chip Tracker"
+authors = ["Jin"]
+license = ""
+repository = ""
+edition = "2024"
+rust-version = "1.90"
+
+[lib]
+name = "chip_tracker_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "~2.7.6", features = [] }
+
+[dependencies]
+serde_json = { version = "1.0", features = ["preserve_order"] }
+serde = { version = "1.0", features = ["derive"] }
+log = "0.4"
+tauri = { version = "~2.12.7", features = ["protocol-asset"] }
+tauri-plugin-log = "~2.10.2"
+tauri-plugin-dialog = "~2.8.4"
+tauri-plugin-fs = "~2.7.1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+rust_xlsxwriter = "0.104"
+calamine = { version = "0.38", features = ["chrono"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+sha2 = "0.11"
+
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "~2.5.3"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "unwind"
+strip = true
