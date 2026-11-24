@@ -1,0 +1,435 @@
+import type { Native } from '../platform/native';
+import {
+  parseExpectedCells,
+  planCheckIn,
+  planCorrections,
+  planFinal,
+  planImport,
+  planPass,
+  planRemove,
+  planStartRun,
+  planTransition,
+  planUnmount,
+  polishedSlots,
+  type CorrectionTarget,
+} from './commands';
+import { sync, touched, type Ctx } from './ctx';
+import { fail } from './errors';
+import { buildExportSheets } from './excel';
+import { migrate } from './migrations';
+import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, runningSlots, toolLabels, type ChipData } from './queries';
+import { applySetupChanges, parseTemplate, phaseViews, planCreateChipType, planSetupVersion, slugKey, stepOf, type ChipTypeTemplate } from './setup';
+import { insert, str, update, uuid } from './sql';
+import iceman from './templates/iceman.json';
+import lpdn2 from './templates/lpdn2.json';
+import type { SqlTransport, Statement } from './transport';
+import type { ChipId, ChipTypeId, DataAdapter, FieldValue, FixtureId, MaterialId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
+import { displayValue } from './values';
+import * as views from './views';
+
+export const TEMPLATES: Record<string, ChipTypeTemplate> = { lpdn2: parseTemplate(lpdn2), iceman: parseTemplate(iceman) };
+
+export interface AdapterOptions {
+  transport: SqlTransport;
+  native: Native;
+  /** Defaults to the id stored in app_meta, created on first open. */
+  deviceId?: string;
+  /** Clock, injectable for tests and the sample seed. */
+  now?: () => Date;
+}
+
+/** Hooks for the sample seed and tests (not part of the screens' contract). */
+export interface AdapterInternals {
+  transport: SqlTransport;
+  /** The clock commands stamp with. */
+  now(): () => Date;
+  setNow(now: () => Date): void;
+}
+
+const internalsOf = new WeakMap<DataAdapter, AdapterInternals>();
+
+export function adapterInternals(a: DataAdapter): AdapterInternals {
+  return internalsOf.get(a) ?? fail('not_found', 'not an adapter from createDataAdapter');
+}
+
+const SETTING_DEFAULTS: Settings = { motion: true, vibrate: true, checkOutNowDefault: false, snapshotOnClose: true, cameraFallback: true };
+
+export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapter> {
+  const t = opts.transport;
+  const native = opts.native;
+  await migrate(t, native);
+  let clock = opts.now ?? (() => new Date());
+  const deviceId = opts.deviceId ?? (await ensureDeviceId(t));
+  const db = createDb((sql, params) => t.query(sql, params));
+  const ctx = (): Ctx => ({ now: clock().toISOString(), deviceId, id: uuid });
+
+  async function run(statements: Statement[]): Promise<void> {
+    if (statements.length) await t.tx(statements);
+  }
+
+  async function settings(): Promise<Settings> {
+    const rows = await t.query("SELECT key, value FROM app_meta WHERE key LIKE 'settings.%'");
+    const s: Settings = { ...SETTING_DEFAULTS };
+    for (const r of rows) {
+      const k = str(r, 'key').slice('settings.'.length) as keyof Settings;
+      if (k in s) s[k] = r['value'] === '1';
+    }
+    return s;
+  }
+
+  async function chipsById(ids: ChipId[]): Promise<Map<ChipId, ChipData>> {
+    const m = new Map<ChipId, ChipData>();
+    for (const id of ids) m.set(id, await loadChip(db.q, id));
+    return m;
+  }
+
+  async function correctionTargets(edits: { recordId: RecordId; fieldDefId: string; value: FieldValue }[]) {
+    const out: (CorrectionTarget & { recordKind: string })[] = [];
+    for (const e of edits) {
+      const rows = await t.query('SELECT id, kind, chip_type_id FROM records WHERE id = ? AND deleted = 0', [e.recordId]);
+      const rec = rows[0] ?? fail('not_found', 'record not found');
+      const setup = await db.setup(str(rec, 'chip_type_id') as ChipTypeId);
+      // the given def may be from any version: resolve it to the current version by stable key
+      const defRows = await t.query('SELECT stable_key FROM field_defs WHERE id = ?', [e.fieldDefId]);
+      const stableKey = defRows[0] ? str(defRows[0], 'stable_key') : fail('not_found', 'field not found');
+      const def = setup.fields.find((f) => f.stableKey === stableKey) ?? fail('not_found', 'field not found');
+      const stored = (await loadValues(db.q, [e.recordId])).get(e.recordId)?.get(stableKey);
+      out.push({ recordId: e.recordId, recordKind: str(rec, 'kind'), def, existing: stored ? { fieldDefId: stored.fieldDefId, row: stored.row } : null, value: e.value });
+    }
+    return out;
+  }
+
+  const adapter: DataAdapter = {
+    // ---------- Setup ----------
+    listTemplates: () => Object.values(TEMPLATES).map((x) => ({ key: x.key, name: x.name, description: x.description })),
+
+    async createChipTypeFromTemplate(templateKey) {
+      const tpl = TEMPLATES[templateKey] ?? fail('not_found', `no template ${templateKey}`);
+      const dup = await t.query('SELECT id FROM chip_types WHERE name = ? COLLATE NOCASE AND deleted = 0', [tpl.name]);
+      if (dup.length) fail('duplicate', `${tpl.name} already exists`);
+      const mats = await t.query('SELECT id, name FROM materials WHERE deleted = 0');
+      const tts = await t.query('SELECT stable_key FROM tool_types WHERE deleted = 0');
+      const r = planCreateChipType(ctx(), tpl, { materials: new Map(mats.map((m) => [str(m, 'name').toLowerCase(), str(m, 'id')])), toolTypes: new Set(tts.map((x) => str(x, 'stable_key'))) });
+      await run(r.statements);
+      db.invalidate();
+      return r.chipTypeId;
+    },
+
+    listChipTypes: () => views.chipTypeSummaries(db),
+    getSetup: (id, version) => views.setupView(db, id, version),
+
+    async saveSetup(chipTypeId, changes, notes) {
+      const setup = await db.setup(chipTypeId);
+      const c = ctx();
+      const applied = applySetupChanges(c, setup, changes);
+      const v = planSetupVersion(c, chipTypeId, setup.version + 1, applied.spec, notes ?? null);
+      await run([...applied.statements, ...v.statements]);
+      db.invalidate();
+      return { version: setup.version + 1, versionId: v.versionId };
+    },
+
+    async addFixture(chipTypeId, label, slots) {
+      await db.setup(chipTypeId);
+      const l = label.trim();
+      if (!l) fail('invalid_input', 'name the fixture');
+      if (!Number.isInteger(slots) || slots < 1 || slots > 64) fail('invalid_input', 'Slots must be 1 to 64.');
+      const dup = await t.query('SELECT id FROM fixtures WHERE label = ? COLLATE NOCASE AND deleted = 0', [l]);
+      if (dup.length) fail('duplicate', `${l} already exists`);
+      const c = ctx();
+      const id = c.id() as FixtureId;
+      await run([insert('fixtures', { id, chip_type_id: chipTypeId, label: l, slots, ...sync(c) })]);
+      return id;
+    },
+
+    async addChoiceItem(listId, label) {
+      const l = label.trim();
+      if (!l) fail('invalid_input', 'name the option');
+      const rows = await t.query('SELECT key, label FROM choice_items WHERE list_id = ?', [listId]);
+      if (!(await t.query('SELECT id FROM choice_lists WHERE id = ?', [listId])).length) fail('not_found', 'list not found');
+      const same = rows.find((r) => str(r, 'label').toLowerCase() === l.toLowerCase());
+      if (same) return str(same, 'key');
+      const key = slugKey(l, new Set(rows.map((r) => str(r, 'key'))));
+      const c = ctx();
+      await run([insert('choice_items', { id: c.id(), list_id: listId, key, label: l, sort: rows.length, hidden: 0, ...sync(c) })]);
+      db.invalidate();
+      return key;
+    },
+
+    async addMaterial(name) {
+      const n = name.trim();
+      if (!n) fail('invalid_input', 'name the material');
+      const dup = await t.query('SELECT id FROM materials WHERE name = ? COLLATE NOCASE AND deleted = 0', [n]);
+      if (dup.length) return str(dup[0]!, 'id') as MaterialId;
+      const c = ctx();
+      const id = c.id() as MaterialId;
+      await run([insert('materials', { id, name: n, ...sync(c) })]);
+      db.invalidate();
+      return id;
+    },
+
+    // ---------- Work loop ----------
+    home: () => views.home(db, clock()),
+    checkInView: (chipTypeId) => views.checkInView(db, clock(), chipTypeId),
+
+    async importExpectedList(chipTypeId, cells, listName) {
+      const setup = await db.setup(chipTypeId);
+      const parsed = parseExpectedCells(cells);
+      await native.snapshot('pre-import');
+      const known = await t.query('SELECT chip_code FROM chips');
+      const plan = planImport(ctx(), setup, listName, parsed.codes, new Set(known.map((k) => str(k, 'chip_code').toLowerCase())));
+      await run(plan.statements);
+      return { listName: listName.trim() || 'Expected list', column: parsed.column, headerMatched: parsed.headerMatched, imported: plan.imported.length, skippedBlank: parsed.blanks, skippedDuplicate: plan.duplicates, codes: plan.imported };
+    },
+
+    async checkIn(input) {
+      const setup = await db.setup(input.chipTypeId);
+      const existing = await findChipByCode(db.q, input.chipCode);
+      const exp = existing ? await t.query('SELECT id FROM expected_chips WHERE chip_id = ? AND checked_in_at IS NULL AND deleted = 0', [existing.id]) : [];
+      const plan = planCheckIn(ctx(), setup, existing, exp[0] ? str(exp[0], 'id') : null, input);
+      await run(plan.statements);
+      const ev = await t.query("SELECT id FROM chip_events WHERE chip_id = ? AND type IN ('accept','reject') ORDER BY at DESC, rowid DESC LIMIT 1", [plan.chipId]);
+      const row = await views.checkInSessionRow(db, setup, str(ev[0]!, 'id'));
+      const p = await views.expectedProgress(db, input.chipTypeId);
+      return { chipId: plan.chipId, row, next: p.current, progress: p.progress };
+    },
+
+    mountView: (chipTypeId) => views.mountView(db, chipTypeId),
+
+    async startRun(input) {
+      const fx = await t.query('SELECT id, chip_type_id, label, slots FROM fixtures WHERE id = ? AND deleted = 0', [input.fixtureId]);
+      const f = fx[0] ?? fail('not_found', 'fixture not found');
+      const chipTypeId = str(f, 'chip_type_id') as ChipTypeId;
+      const setup = await db.setup(chipTypeId);
+      const busy = (await t.query('SELECT id FROM runs WHERE fixture_id = ? AND ended_at IS NULL', [input.fixtureId])).length > 0;
+      const chips = await chipsById(input.slots.filter((x): x is ChipId => x !== null));
+      const phases = phaseViews(setup, setup.recipe);
+      const first = phases.find((p) => p.used) ?? phases[0] ?? null;
+      const plan = planStartRun(
+        ctx(),
+        setup,
+        { id: input.fixtureId, chipTypeId: chipTypeId, slots: Number(f['slots']), busy, label: str(f, 'label') },
+        chips,
+        input,
+        setup.recipe,
+        first ? first.key : null,
+      );
+      await run(plan.statements);
+      return { runId: plan.runId, chips: plan.chips };
+    },
+
+    grindPolishView: () => views.grindPolishView(db),
+    fixtureRunView: (runId) => views.fixtureRunView(db, runId),
+
+    async setRunPhase(runId, phaseKey) {
+      const r = await loadRun(db.q, runId);
+      if (r.endedAt) fail('invalid_transition', 'the run has ended');
+      const setup = await db.setup(r.chipTypeId);
+      if (!stepOf(setup, 'run').phases.some((p) => p.stableKey === phaseKey)) fail('invalid_input', `unknown film phase ${phaseKey}`);
+      await run([update('runs', { phase_key: phaseKey, ...touched(ctx()) }, { id: runId })]);
+    },
+
+    passEntryView: (runId) => views.passEntryView(db, runId),
+
+    async logPass(input) {
+      const c = await views.runContext(db, input.runId);
+      const plan = planPass(ctx(), c.setup, c.run, c.recipe, input, ['pass_slot']);
+      await run(plan.statements);
+      const after = await views.fixtureRunView(db, input.runId);
+      const pe = await views.passEntryView(db, input.runId);
+      return { passId: plan.passId, passNo: plan.passNo, readings: input.readings.length, nearSlots: after.nearSlots, film: pe.filmByPhase[input.phaseKey] ?? null };
+    },
+
+    passView: (passId) => views.passView(db, passId),
+
+    async correctValues(edits) {
+      if (!edits.length) return { changed: 0, edits: [] };
+      const targets = await correctionTargets(edits);
+      const plan = planCorrections(ctx(), targets);
+      await run(plan.statements);
+      const changed = plan.changed.map((x) => x.recordId as string);
+      const rec = changed.length ? await t.query(`SELECT id, seq, kind FROM records WHERE id IN (${changed.map(() => '?').join(', ')})`, changed) : [];
+      const slotOf = new Map(rec.filter((r) => r['kind'] === 'slot_reading').map((r) => [str(r, 'id'), Number(r['seq'])]));
+      const tools = await toolLabels(db.q);
+      return {
+        changed: plan.changed.length,
+        edits: plan.changed.map((x) => ({
+          at: ctx().now,
+          recordId: x.recordId,
+          fieldLabel: x.def.label,
+          unit: x.def.unit,
+          slot: slotOf.get(x.recordId) ?? null,
+          old: x.old,
+          new: x.new,
+          oldDisplay: displayValue(x.def, x.old, (id) => tools.get(id)),
+          newDisplay: displayValue(x.def, x.new, (id) => tools.get(id)),
+        })),
+      };
+    },
+
+    async removeChip(input) {
+      const c = await views.runContext(db, input.runId);
+      const chips = await chipsById(runningSlots(c.run).map((s) => s.chipId));
+      const plan = planRemove(ctx(), c.setup, c.run, chips, input);
+      await run(plan.statements);
+      const after = await loadChip(db.q, plan.chip.id);
+      return { chipId: after.id, chipCode: after.code, status: after.status, reworkCount: after.reworkCount, runEnded: plan.runEnded };
+    },
+
+    polishView: (runId) => views.polishView(db, runId),
+
+    async polishOne(input) {
+      const c = await views.runContext(db, input.runId);
+      const phase = c.phase;
+      if (!phase?.oneAtATime) fail('invalid_transition', 'this phase polishes as a batch: log a pass instead');
+      const cx = ctx();
+      const plan = planPass(cx, c.setup, c.run, c.recipe, { phaseKey: phase.key, batch: input.batch, readings: [{ slot: input.slot, values: input.values }] }, ['pass_slot', 'polish']);
+      const statements = [...plan.statements];
+      const polished = polishedSlots(c.setup, c.run) ?? new Set<number>();
+      polished.add(input.slot);
+      const running = runningSlots(c.run);
+      const finished = running.every((s) => polished.has(s.slot));
+      if (finished) {
+        const chips = await chipsById(running.map((s) => s.chipId));
+        const withPass = { ...c.run, passes: [...c.run.passes, { id: plan.passId, passNo: plan.passNo, phaseKey: phase.key, at: cx.now, readings: [] }] };
+        statements.push(...planUnmount(cx, withPass, chips).statements);
+      }
+      await run(statements);
+      const next = running.find((s) => !polished.has(s.slot));
+      return { passId: plan.passId, passNo: plan.passNo, finished, runEnded: finished, next: next ? { slot: next.slot, chipCode: next.chipCode } : null };
+    },
+
+    async unmountRun(runId) {
+      const r = await loadRun(db.q, runId);
+      if (r.endedAt) fail('invalid_transition', 'the run has ended');
+      const chips = await chipsById(runningSlots(r).map((s) => s.chipId));
+      const plan = planUnmount(ctx(), r, chips);
+      await run(plan.statements);
+      return { moved: plan.moved, runEnded: true };
+    },
+
+    async finalInspectionView() {
+      return views.finalInspectionView(db, (await settings()).checkOutNowDefault);
+    },
+
+    async finalInspection(input) {
+      const chip = await loadChip(db.q, input.chipId);
+      const setup = await db.setup(chip.chipTypeId);
+      const plan = planFinal(ctx(), setup, chip, input);
+      await run(plan.statements);
+      const after = await loadChip(db.q, input.chipId);
+      const next = (await loadChips(db.q, "c.status = 'final'")).sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))[0];
+      return { status: after.status, reworkCount: after.reworkCount, next: next ? { chipId: next.id, chipCode: next.code } : null };
+    },
+
+    async checkOut(chipId) {
+      const chip = await loadChip(db.q, chipId);
+      const plan = planTransition(ctx(), chip, 'check_out');
+      await run(plan.statements);
+      return { status: plan.to };
+    },
+
+    // ---------- Chips ----------
+    chips: (filter) => views.chipsView(db, filter),
+    chipDetail: (chipId) => views.chipDetail(db, chipId),
+    scanLookup: (code) => views.scanLookup(db, code),
+
+    async deleteChip(chipId) {
+      const chip = await loadChip(db.q, chipId);
+      if (chip.status === 'on_fixture') fail('invalid_transition', 'remove the chip from its fixture first');
+      await run([update('records', { deleted: 1, ...touched(ctx()) }, { id: chipId })]);
+    },
+
+    async addPhoto(input) {
+      const chip = await loadChip(db.q, input.chipId);
+      const saved = await native.savePhoto(input.jpeg);
+      const c = ctx();
+      const id = c.id();
+      const statements: Statement[] = [
+        insert('photos', {
+          id,
+          chip_id: chip.id,
+          record_id: input.recordId ?? chip.id,
+          field_def_id: input.fieldDefId ?? null,
+          sha256: saved.sha256,
+          rel_path: saved.relPath,
+          bytes: saved.bytes,
+          kind: input.kind ?? null,
+          labels_json: input.labels?.length ? JSON.stringify(input.labels) : null,
+          taken_at: c.now,
+          ...sync(c),
+        }),
+      ];
+      if (input.fieldDefId && input.recordId) {
+        const targets = await correctionTargets([{ recordId: input.recordId, fieldDefId: input.fieldDefId, value: id }]);
+        const existing = targets[0]!;
+        if (!existing.existing) statements.push(insert('field_values', { record_id: input.recordId, field_def_id: input.fieldDefId, value_num: null, value_text: null, value_ref: id, planned_num: null, planned_text: null, deviation_reason: null, ...touched(c) }));
+        else statements.push(...planCorrections(c, targets).statements);
+      }
+      await run(statements);
+      return { photoId: id as PhotoId, saved };
+    },
+
+    // ---------- Analyze, tools, recipes ----------
+    analyze: (chipTypeId) => views.analyze(db, chipTypeId),
+    toolsView: () => views.toolsView(db),
+
+    async addTool(input) {
+      const tt = await t.query('SELECT id FROM tool_types WHERE stable_key = ? AND deleted = 0', [input.toolTypeKey]);
+      const typeId = tt[0] ? str(tt[0], 'id') : fail('not_found', `no tool type ${input.toolTypeKey}`);
+      const l = input.label.trim();
+      if (!l) fail('invalid_input', 'name the tool');
+      const c = ctx();
+      const id = c.id() as ToolId;
+      await run([insert('tools', { id, tool_type_id: typeId, label: l, barcode: input.barcode ?? null, phase_key: input.phaseKey ?? null, in_service_at: c.now, retired_at: null, notes: null, ...sync(c) })]);
+      return id;
+    },
+
+    async setToolRetired(toolId, retired) {
+      const c = ctx();
+      await run([update('tools', { retired_at: retired ? c.now : null, ...touched(c) }, { id: toolId })]);
+    },
+
+    recipes: (chipTypeId) => views.recipesView(db, chipTypeId),
+
+    async createRecipeVersion(chipTypeId, values, changeNote) {
+      const setup = await db.setup(chipTypeId);
+      const step = stepOf(setup, 'run');
+      const version = (setup.recipe?.version ?? 0) + 1;
+      const c = ctx();
+      const id = c.id();
+      await run([insert('recipes', { id, chip_type_id: chipTypeId, step_key: step.stableKey, version, values_json: JSON.stringify(values), change_note: changeNote, ...sync(c) })]);
+      db.invalidate();
+      return { id, version, label: 'v' + version } as RecipeRef;
+    },
+
+    // ---------- Settings, Excel ----------
+    getSettings: settings,
+
+    async updateSettings(patch) {
+      const statements = Object.entries(patch)
+        .filter(([k, v]) => k in SETTING_DEFAULTS && typeof v === 'boolean')
+        .map(([k, v]) => ({ sql: 'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', params: [`settings.${k}`, v ? '1' : '0'] }));
+      await run(statements);
+      return settings();
+    },
+
+    buildExportSheets: () => buildExportSheets(db),
+  };
+
+  internalsOf.set(adapter, {
+    transport: t,
+    now: () => clock,
+    setNow(now) {
+      clock = now;
+    },
+  });
+  return adapter;
+}
+
+async function ensureDeviceId(t: SqlTransport): Promise<string> {
+  const rows = await t.query("SELECT value FROM app_meta WHERE key = 'device_id'");
+  if (rows[0]?.['value']) return String(rows[0]['value']);
+  const id = uuid();
+  await t.tx([{ sql: "INSERT INTO app_meta (key, value) VALUES ('device_id', ?)", params: [id] }]);
+  return id;
+}

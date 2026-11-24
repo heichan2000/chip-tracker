@@ -1,0 +1,360 @@
+{
+  "key": "iceman",
+  "name": "Iceman",
+  "description": "16-slot fixtures, 9 → 3 → 0.5 µm, batch polish. A synthetic starter: edit it to match your work.",
+  "fixtures": [
+    {
+      "label": "FX-ICE-01",
+      "slots": 16
+    },
+    {
+      "label": "FX-ICE-02",
+      "slots": 16
+    }
+  ],
+  "materials": [
+    "Glass",
+    "Silicon"
+  ],
+  "layers": [
+    {
+      "key": "layer_1",
+      "label": "Glass face",
+      "material": "Glass"
+    },
+    {
+      "key": "layer_2",
+      "label": "Silicon face",
+      "material": "Silicon"
+    }
+  ],
+  "toolTypes": [
+    {
+      "key": "film",
+      "name": "Film",
+      "usageUnit": "uses"
+    }
+  ],
+  "choiceLists": [
+    {
+      "key": "reject_reasons",
+      "name": "Reject reasons",
+      "purpose": "reject_reason",
+      "items": [
+        {
+          "key": "dicing_damage",
+          "label": "Dicing damage"
+        },
+        {
+          "key": "crack",
+          "label": "Crack"
+        },
+        {
+          "key": "wrong_chip",
+          "label": "Wrong chip"
+        }
+      ]
+    },
+    {
+      "key": "fail_reasons",
+      "name": "Fail reasons",
+      "purpose": "fail_reason",
+      "items": [
+        {
+          "key": "skew_over_tolerance",
+          "label": "Skew over tolerance"
+        },
+        {
+          "key": "past_polish_square",
+          "label": "Past polish square"
+        },
+        {
+          "key": "split",
+          "label": "Split"
+        },
+        {
+          "key": "heavy_damage",
+          "label": "Heavy damage"
+        }
+      ]
+    },
+    {
+      "key": "defect_types",
+      "name": "Defect types",
+      "purpose": "defect_type",
+      "items": [
+        {
+          "key": "chipping",
+          "label": "Chipping"
+        },
+        {
+          "key": "scratch",
+          "label": "Scratch"
+        },
+        {
+          "key": "skew",
+          "label": "Skew"
+        }
+      ]
+    },
+    {
+      "key": "machine_settings",
+      "name": "Machine settings",
+      "purpose": null,
+      "items": [
+        {
+          "key": "setting_a",
+          "label": "Setting A"
+        },
+        {
+          "key": "setting_b",
+          "label": "Setting B"
+        },
+        {
+          "key": "setting_c",
+          "label": "Setting C"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "key": "check_in",
+      "role": "check_in",
+      "name": "Check-In",
+      "mode": "per_chip",
+      "description": "Inspect + pre-measure"
+    },
+    {
+      "key": "mount",
+      "role": "mount",
+      "name": "Mount",
+      "mode": "fixture",
+      "description": "Scan into numbered slots"
+    },
+    {
+      "key": "grind_polish",
+      "role": "run",
+      "name": "Grind & Polish",
+      "mode": "fixture_run",
+      "description": "Passes on the fixture · film phases",
+      "phases": [
+        {
+          "key": "p9",
+          "label": "9 µm",
+          "oneAtATime": false
+        },
+        {
+          "key": "p6",
+          "label": "6 µm",
+          "oneAtATime": false
+        },
+        {
+          "key": "p3",
+          "label": "3 µm",
+          "oneAtATime": false
+        },
+        {
+          "key": "p05",
+          "label": "0.5 µm",
+          "oneAtATime": false
+        }
+      ]
+    },
+    {
+      "key": "final",
+      "role": "final",
+      "name": "Final inspection",
+      "mode": "per_chip",
+      "description": "Checks + photo"
+    },
+    {
+      "key": "check_out",
+      "role": "check_out",
+      "name": "Check-Out",
+      "mode": "check",
+      "description": "Logged in the company MES, moved out · a tick"
+    }
+  ],
+  "fields": [
+    {
+      "key": "ci_edge_chipping",
+      "step": "check_in",
+      "scope": "step",
+      "label": "Edge chipping (dicing)",
+      "type": "passfail",
+      "role": "outcome"
+    },
+    {
+      "key": "ci_cracks",
+      "step": "check_in",
+      "scope": "step",
+      "label": "Cracks",
+      "type": "passfail",
+      "role": "outcome"
+    },
+    {
+      "key": "ci_contamination",
+      "step": "check_in",
+      "scope": "step",
+      "label": "Contamination",
+      "type": "passfail",
+      "role": "outcome"
+    },
+    {
+      "key": "above_square",
+      "step": "check_in",
+      "scope": "step",
+      "label": "Above square",
+      "type": "number",
+      "unit": "µm",
+      "role": "input",
+      "binding": "start_um"
+    },
+    {
+      "key": "thickness",
+      "step": "check_in",
+      "scope": "step",
+      "label": "Thickness",
+      "type": "number",
+      "unit": "µm",
+      "role": "input"
+    },
+    {
+      "key": "ci_photo",
+      "step": "check_in",
+      "scope": "step",
+      "label": "Photo",
+      "type": "photo"
+    },
+    {
+      "key": "ci_notes",
+      "step": "check_in",
+      "scope": "step",
+      "label": "Notes",
+      "type": "text"
+    },
+    {
+      "key": "film",
+      "step": "run",
+      "scope": "pass_batch",
+      "label": "Film used",
+      "type": "tool",
+      "toolType": "film",
+      "role": "input",
+      "binding": "film"
+    },
+    {
+      "key": "time",
+      "step": "run",
+      "scope": "pass_batch",
+      "label": "Time",
+      "type": "number",
+      "unit": "s",
+      "role": "input",
+      "binding": "duration"
+    },
+    {
+      "key": "rpm",
+      "step": "run",
+      "scope": "pass_batch",
+      "label": "RPM",
+      "type": "number",
+      "unit": "rpm",
+      "role": "input"
+    },
+    {
+      "key": "machine_setting",
+      "step": "run",
+      "scope": "pass_batch",
+      "label": "Machine setting",
+      "type": "choice",
+      "list": "machine_settings",
+      "role": "input"
+    },
+    {
+      "key": "remaining",
+      "step": "run",
+      "scope": "pass_slot",
+      "label": "µm left to square",
+      "type": "number",
+      "unit": "µm",
+      "role": "outcome",
+      "binding": "remaining_um"
+    },
+    {
+      "key": "removed",
+      "step": "run",
+      "scope": "pass_slot",
+      "label": "Removed this pass",
+      "type": "calc",
+      "unit": "µm",
+      "role": "outcome",
+      "formula": "removal"
+    },
+    {
+      "key": "fi_surface",
+      "step": "final",
+      "scope": "step",
+      "label": "Surface finish",
+      "type": "passfail",
+      "role": "outcome"
+    },
+    {
+      "key": "fi_edge_chipping",
+      "step": "final",
+      "scope": "step",
+      "label": "Edge chipping",
+      "type": "passfail",
+      "role": "outcome"
+    },
+    {
+      "key": "fi_at_square",
+      "step": "final",
+      "scope": "step",
+      "label": "At polish square",
+      "type": "passfail",
+      "role": "outcome"
+    },
+    {
+      "key": "final_thickness",
+      "step": "final",
+      "scope": "step",
+      "label": "Final thickness",
+      "type": "number",
+      "unit": "µm",
+      "role": "outcome"
+    },
+    {
+      "key": "fi_photo",
+      "step": "final",
+      "scope": "step",
+      "label": "Photo",
+      "type": "photo"
+    }
+  ],
+  "recipe": {
+    "changeNote": "Starting point.",
+    "values": {
+      "phases": {
+        "p9": {
+          "used": true,
+          "switchAt": 40,
+          "switchNote": "30 ± 10 µm"
+        },
+        "p6": {
+          "used": false
+        },
+        "p3": {
+          "used": true,
+          "switchAt": 10,
+          "switchNote": "~10 µm"
+        },
+        "p05": {
+          "used": true,
+          "note": "to the square"
+        }
+      }
+    }
+  }
+}
