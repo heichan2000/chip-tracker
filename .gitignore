@@ -14,3 +14,4 @@ src-tauri/gen/android/build/
 test-results/
 playwright-report/
 .DS_Store
+*.tsbuildinfo
