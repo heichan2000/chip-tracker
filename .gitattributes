@@ -3,3 +3,6 @@
 *.woff2 binary
 *.woff binary
 *.jks binary
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.jar binary
