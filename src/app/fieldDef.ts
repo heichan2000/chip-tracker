@@ -8,11 +8,13 @@ import { renderField, type FieldDefLike, type FieldOptions, type FieldValue as U
  */
 export function toFieldDefLike(def: FieldDef, tools: readonly ToolView[] = []): FieldDefLike {
   const base = { id: def.id as string, label: def.label };
+  // "RPM (rpm)" reads twice: drop a unit that only repeats the label.
+  const unit = def.unit && def.unit.toLowerCase() !== def.label.toLowerCase() ? def.unit : undefined;
   switch (def.type) {
     case 'number':
-      return { ...base, type: 'number', unit: def.unit ?? undefined, min: def.min ?? undefined, max: def.max ?? undefined };
+      return { ...base, type: 'number', unit, min: def.min ?? undefined, max: def.max ?? undefined };
     case 'calc':
-      return { ...base, type: 'calc', unit: def.unit ?? undefined };
+      return { ...base, type: 'calc', unit };
     case 'choice':
       return { ...base, type: 'choice', choices: def.options.filter((o) => !o.hidden).map((o) => ({ value: o.key, label: o.label })) };
     case 'tool':
