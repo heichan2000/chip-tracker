@@ -105,6 +105,10 @@ select.in { appearance: auto; }
 .chips { display: flex; flex-wrap: wrap; gap: var(--space-1h); }
 .seg { display: flex; gap: var(--space-1); }
 .seg .chip { flex: 1; min-width: 0; }
+/* Check row: label left, OK / NG right (renderField layout 'row'). */
+.checkrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2h); min-height: var(--btn-h); border-bottom: 1px solid var(--line-soft); }
+.checkrow .t { font: var(--font-body-sm); min-width: 0; }
+.checkrow .seg { flex: 0 0 136px; }
 
 /* ---------- status badge ---------- */
 .res { display: inline-block; font: var(--font-badge); letter-spacing: var(--tracking-badge); padding: 5px 9px; color: var(--ink-on-accent); clip-path: polygon(var(--cut-xs) 0, 100% 0, calc(100% - var(--cut-xs)) 100%, 0 100%); white-space: nowrap; text-transform: uppercase; }

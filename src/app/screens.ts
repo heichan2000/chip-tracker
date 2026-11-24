@@ -38,7 +38,8 @@ export interface ScreenParams {
   ChipDetail: { chipId: string };
   Analyze: undefined;
   Scan: undefined;
-  Photo: { chipId?: string } | undefined;
+  /** tag: where the photo was taken, e.g. "slot 3 · after pass 4". recordId/fieldDefId: the record and photo field it fills. */
+  Photo: { chipId?: string; tag?: string; recordId?: string; fieldDefId?: string } | undefined;
   FirstRun: undefined;
   Setup: undefined;
   Settings: undefined;
