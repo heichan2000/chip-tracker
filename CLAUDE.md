@@ -2,7 +2,7 @@
 
 Personal, local-first app for logging every chip I (Jin) grind, lap and polish at work, pass or fail, with the operations, tools and results, so I can find defect patterns and improve recipes per chip type (LPDN2, Iceman, and any new type). **v1 runs on an Android phone only**, portrait, with a USB-C barcode scanner. The Windows laptop is v2. Works fully offline.
 
-Status: **pre-code, design approved for v1.** The phone design is final enough to build (`docs/2026-11-23-design-handoff.md`); the first job is the Android spike (see build plan).
+Status: **v1 prototype in field test (2026-11-24).** The work loop, Chips, Scan and Settings run on the phone. Deferred to v1.1: chip type editor, Recipes, Tools & films, Analyze (see `docs/2026-11-24-v1-prototype-guide.md`). The design is in `docs/2026-11-23-design-handoff.md`.
 
 ## Read these first
 
@@ -49,4 +49,19 @@ Tauri 2 (Android for v1; Windows in v2) · React 19 + TypeScript + Vite · Base 
 
 ## Commands
 
-_Fill in once the project is scaffolded (dev server, Android build, Windows build, tests, lint)._
+Node 22.12+ (26 LTS on the dev PC), Rust stable, JDK 21, Android SDK + NDK (`ANDROID_HOME`, `JAVA_HOME`).
+
+| Task | Command |
+|---|---|
+| Install | `npm ci` |
+| Dev server (browser, in-memory sql.js, starts empty) | `npm run dev` → http://localhost:1420 |
+| Dev with the synthetic sample data | `http://localhost:1420/?demo=1` · component gallery: `?gallery=1` |
+| Typecheck | `npm run typecheck` |
+| Unit tests (data layer, helpers) | `npm test` |
+| Rust tests (transport, snapshots, photos, xlsx) | `cd src-tauri && cargo test` |
+| e2e (Playwright on the production build) | `npm run e2e` (set `E2E_PORT` to avoid another checkout's port) |
+| Design tokens → CSS | `npm run tokens` (dev and build run it too) |
+| Android APKs, signed with the permanent key | `node scripts/build-android.mjs [phone\|emulator]` → `out/android/` |
+| Install on a device | `adb install -r out/android/chip-tracker-<version>-phone-arm64-v8a.apk` |
+
+The release keystore lives outside the repo in `C:\Users\shado\.chip-tracker-keys\` (see its README.txt). The app id `app.chiptracker.jin` and that key must never change, or updates can't install over the phone's data. Windows build: v2.
