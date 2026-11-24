@@ -1,0 +1,67 @@
+/* Grind & Polish, fixture run, pass entry, pass view, remove sheet. Tokens only. */
+
+/* Fixture card on Grind & Polish */
+.fxcard { display: block; width: 100%; text-align: left; padding: var(--space-2h); background: var(--surface-1); border: 1px solid var(--line); color: var(--ink); cursor: pointer; }
+.fxcard + .fxcard { margin-top: var(--space-2); }
+.fxcard .hd { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.fxcard .id { font: var(--font-sheet-title); letter-spacing: var(--tracking-sheet-title); color: var(--amber); }
+.fxcard .ln { display: block; font: var(--font-body-sm); color: var(--ink-2); margin: var(--space-1) 0 var(--space-2); }
+.fxcard .lk { display: block; text-align: right; font: var(--font-sub); color: var(--amber); margin-top: var(--space-2); }
+
+/* Status tags with counts; 0 fades */
+.sts { display: flex; flex-wrap: wrap; gap: var(--space-1h); margin-top: var(--space-2); }
+.sts > span { display: inline-flex; align-items: center; gap: var(--space-1h); font: var(--font-micro-display); letter-spacing: var(--tracking-micro-display); color: var(--ink-2); padding: var(--space-1) var(--space-1h); background: var(--surface-2); border: 1px solid var(--line); }
+.sts i { display: inline-block; width: var(--space-2); height: var(--space-2); }
+.sts b { color: var(--ink); }
+.sts .zero { opacity: .42; }
+.sts .r i { background: var(--cyan); } .sts .p i { background: var(--ink-muted); } .sts .w i { background: var(--amber); } .sts .f i { background: var(--fail); }
+
+/* Pass entry step switch */
+.steps { display: flex; gap: var(--space-1); padding: var(--space-2h) var(--space-4) 0; flex-shrink: 0; }
+.steps .chip { flex: 1; }
+
+/* Slot strip on the readings step */
+.dots { display: flex; flex-wrap: wrap; gap: var(--space-1h); }
+.dots .slot { flex: 1 0 17%; min-height: var(--btn-h); padding: var(--space-1h); }
+.dots .slot .v { font: var(--font-body-sm); color: var(--ink); }
+
+/* Entry panel heading row: SLOT 1 · LPDN2-0041 … last 41.8 µm */
+.enh { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.enh b { font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); color: var(--amber); text-transform: uppercase; font-weight: inherit; }
+.enh span { font: var(--font-sub); color: var(--ink-muted); }
+.enote { font: var(--font-sub); color: var(--ink-muted); }
+
+/* Film select with its scan button */
+.withbtn { display: flex; gap: var(--space-2); }
+
+/* Readings rows on Pass view */
+.rv { font: var(--font-value); color: var(--amber); font-variant-numeric: tabular-nums; }
+.row.cur { background: var(--amber-tint); box-shadow: inset 3px 0 0 var(--amber); }
+.cy { color: var(--cyan); }
+.am { color: var(--amber); }
+.mutedtx { color: var(--ink-muted); }
+
+/* Remove sheet outcome tiles */
+.outs .slot { min-height: var(--slot-h); justify-content: flex-start; gap: var(--space-2); }
+.outs .slot .d { font: var(--font-sub); color: var(--ink-2); line-height: 1.3; }
+.photonote { display: grid; grid-template-columns: var(--slot-h) minmax(0, 1fr); gap: var(--space-2h); align-items: end; }
+.photonote .photo { min-height: var(--slot-h); height: var(--slot-h); font: var(--font-sub); }
+.chip.add { color: var(--amber); }
+.chips > .chips { display: contents; }
+
+/* Pass entry */
+.stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.stack.extra { margin-top: var(--space-3); }
+.btn.btn-h48 { height: var(--input-h); }
+.hint-gap { margin-top: var(--space-2h); }
+.entry { padding: var(--space-3) var(--space-3h); }
+
+/* Pass view */
+.fixbar { margin-top: var(--space-2h); }
+.stack-gap { margin-bottom: var(--space-2h); }
+
+/* Fixture run */
+.phases .chip { height: var(--input-h); min-width: 0; padding: 0 var(--space-1); }
+.pnote { margin-top: var(--space-2); }
+.selkv { margin-top: var(--space-2h); }
+.wide { width: 100%; margin-top: var(--space-2h); }

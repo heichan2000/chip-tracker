@@ -79,7 +79,7 @@ export const SCREENS: { [S in ScreenId]: ScreenDef<S> } = {
   Home: def('home', Home, { fab: true }),
   CheckIn: def('home', CheckIn, { fab: true }),
   Mount: def('home', Mount),
-  GrindPolish: def('home', GrindPolish),
+  GrindPolish: def('home', GrindPolish, { fab: true }),
   FixtureRun: def('home', FixtureRun),
   PassEntry: def('home', PassEntry, { fullScreen: true }),
   PassView: def('home', PassView, { fullScreen: true }),
