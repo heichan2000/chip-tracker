@@ -65,4 +65,5 @@
 .pnote { margin-top: var(--space-2); }
 .selkv { margin-top: var(--space-2h); }
 .wide { width: 100%; margin-top: var(--space-2h); }
-.fixbar .btn { height: var(--input-h); font: var(--font-nav); letter-spacing: var(--tracking-nav); white-space: nowrap; padding: 0 var(--space-3); }
+.grid2.fixacts { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.fixacts .btn { height: var(--input-h); white-space: nowrap; }

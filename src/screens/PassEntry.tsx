@@ -89,21 +89,31 @@ function Entry({ view, run, tools }: Loaded) {
     return () => clearInterval(id);
   }, [timerFrom]);
 
+  /** Sets batch values; the time field shows its seconds as m:ss. */
+  const apply = (next: Values) => {
+    setBatch(next);
+    const id = view.durationField?.id;
+    if (id && id in next) {
+      setTimerFrom(null);
+      const d = next[id];
+      setDurText(typeof d === 'number' ? formatDuration(d) : '');
+    }
+  };
+
   const pickPhase = (key: PhaseKey) => {
     setPhaseKey(key);
-    setBatch((b) => ({ ...b, ...seedFor(view, key) }));
+    apply({ ...batch, ...seedFor(view, key) });
     setCopied(false);
   };
 
+  // Copies the previous pass as it was, blanks included.
   const sameAsLast = () => {
     const last = view.lastPass;
     if (!last) return toast('No previous pass to copy.');
     setPhaseKey(last.phaseKey);
-    const next: Values = { ...batch };
+    const next: Values = Object.fromEntries(view.batchFields.map((f) => [f.id, null]));
     for (const i of last.values) next[i.fieldDefId] = i.value;
-    setBatch(next);
-    const d = view.durationField && next[view.durationField.id];
-    setDurText(typeof d === 'number' ? formatDuration(d) : '');
+    apply(next);
     setCopied(true);
     toast(`Copied the batch inputs of pass ${last.passNo}.`);
   };

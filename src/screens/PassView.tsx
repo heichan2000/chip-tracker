@@ -106,7 +106,7 @@ function Pass({ pv, readingField, reload }: { pv: PassViewModel; readingField: F
                 <MuText>{fixNote}</MuText>
               </div>
               <Keypad value={entry} onChange={setEntry} />
-              <div className="grid2 fixbar">
+              <div className="grid2 fixbar fixacts">
                 <Button variant="secondary" onClick={() => setFixing(null)}>
                   CANCEL
                 </Button>

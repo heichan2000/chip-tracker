@@ -69,6 +69,7 @@ test('log a pass, fix a reading, remove a chip as rework', async ({ page }) => {
   await pass5.click();
   await expectScreen(page, 'PassView');
   await expect(page.getByText('No corrections.')).toBeVisible();
+  await expectNoUppercaseMu(page);
   await expect(page.locator('.kv', { hasText: 'Average removed this pass' })).toContainText('3.0 µm');
   await page.getByRole('button', { name: `Fix slot 1, ${readings['S1']}` }).click();
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Delete' }).click();
@@ -90,6 +91,7 @@ test('log a pass, fix a reading, remove a chip as rework', async ({ page }) => {
   const sheet = page.getByRole('dialog');
   await expect(sheet).toBeVisible();
   await sheet.getByRole('radio', { name: /REWORK/ }).click();
+  await expectNoUppercaseMu(page);
   await sheet.getByRole('button', { name: 'REMOVE · REWORK' }).click();
   await expect(page.locator('.toast')).toHaveText('Pick a reason for Rework.'); // the open sheet hides the page from the a11y tree
   await sheet.getByRole('radio', { name: 'Skew over tolerance' }).click();
@@ -110,6 +112,25 @@ test('log a pass, fix a reading, remove a chip as rework', async ({ page }) => {
     return;
   }
   await expect.poll(failedCount).toBe(failedBefore + 1);
+});
+
+test('unentered time and rpm are saved blank; same as last copies them', async ({ page }) => {
+  await openApp(page, '?demo=1');
+  await openFixture(page, 'FX-LP-01');
+  await page.getByRole('button', { name: '+ NEW PASS 5' }).click();
+  await page.getByRole('button', { name: 'SAME AS PASS 4' }).click();
+  await expect(page.getByLabel('Time (m:ss)')).toHaveValue('3:00');
+  await expect(page.getByLabel('RPM')).toHaveValue('300');
+  await page.getByLabel('Time (m:ss)').fill('');
+  await page.getByLabel('RPM').fill('');
+  await page.getByRole('button', { name: 'NEXT · READINGS →' }).click();
+  for (const v of ['40', '35', '60', '28']) {
+    await keypad(page, v);
+    await page.keyboard.press('Enter'); // a USB keypad confirms like the button
+  }
+  await page.getByRole('button', { name: 'SAVE PASS 5' }).click();
+  await expectScreen(page, 'FixtureRun');
+  await expect(page.getByRole('button', { name: /^Pass 5 · 9 µm/ })).toContainText('time — · rpm — · 4 readings');
 });
 
 test('Grind & Polish lists every running fixture with status counts', async ({ page }) => {
