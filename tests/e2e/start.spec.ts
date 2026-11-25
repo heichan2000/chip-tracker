@@ -46,14 +46,23 @@ test('from an empty app: first run, LPDN2 from its template, check in two chips,
   await barcode.press('Enter');
   await page.getByRole('radio', { name: 'REJECT' }).click();
   await button(page, 'SAVE · NEXT CHIP').click();
-  await expect(toast(page)).toHaveText('Pick a reject reason.');
-  await page.getByRole('radio', { name: 'Crack' }).click();
+  await expect(toast(page)).toHaveText('Type the reject reason.');
+  // Free text, not preset buttons; reasons used before come back as suggestions.
+  const reason = page.getByRole('combobox', { name: 'Reject reason' });
+  await reason.fill('   ');
+  await button(page, 'SAVE · NEXT CHIP').click();
+  await expect(toast(page)).toHaveText('Type the reject reason.');
+  await reason.fill('Edge chip near pad');
   await button(page, 'SAVE · NEXT CHIP').click();
   await expect(page.getByRole('heading', { name: 'This session · 2' })).toBeVisible();
   const rows = page.locator('.panel').filter({ hasText: 'This session' }).locator('.row');
   await expect(rows.first()).toContainText('E2E-0002');
-  await expect(rows.first()).toContainText('Crack');
+  await expect(rows.first()).toContainText('Edge chip near pad');
   await expect(rows.first()).toContainText('REJECTED');
+  await page.getByRole('radio', { name: 'REJECT' }).click();
+  await expect(page.locator('datalist option')).toHaveCount(1);
+  await expect(page.locator('datalist option')).toHaveAttribute('value', 'Edge chip near pad');
+  await page.getByRole('radio', { name: /^ACCEPT/ }).click();
   await expectNoUppercaseMu(page);
 
   // ---- Home counts follow the data
@@ -77,6 +86,13 @@ test('from an empty app: first run, LPDN2 from its template, check in two chips,
   await expectScreen(page, 'Home');
   await expect(button(page, 'Grind & Polish: 1 chip on the machine')).toBeVisible();
   await expect(page.getByText('1 fixture running')).toBeVisible();
+
+  // ---- The typed reject reason reads back on the chip
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'CHIPS' }).click();
+  await page.getByPlaceholder('Search chip ID').pressSequentially('E2E-0002');
+  await page.keyboard.press('Enter');
+  await expectScreen(page, 'ChipDetail');
+  await expect(page.locator('.kv').filter({ hasText: 'Now' })).toContainText('Rejected at Check-In · Edge chip near pad');
 });
 
 test('Check-In walks the expected list and warns about chips already checked in', async ({ page }) => {

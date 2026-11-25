@@ -5,7 +5,7 @@ import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipId, ChipTypeId, CheckInResult, CheckInSessionRow, FieldDef, FieldDefId, FieldValue } from '../data';
-import { Badge, Body, Button, Caption, Chip, ChipGroup, Panel, PassFail, Photo, Row, SaveButton, Screen, Segmented, Track, formatUm, useToast, type PassFailValue } from '../ui';
+import { Badge, Body, Button, Caption, Chip, Field, Panel, PassFail, Photo, Row, SaveButton, Screen, Segmented, Track, formatUm, useToast, type PassFailValue } from '../ui';
 import { ChipCodeField } from './lookupParts';
 import { useScannerKeys } from './useScannerKeys';
 
@@ -49,7 +49,7 @@ export function CheckIn({ params }: ScreenProps<'CheckIn'>) {
   const [values, setValues] = useState<Record<string, FieldValue>>({});
   const [photos, setPhotos] = useState<Record<string, Uint8Array[]>>({});
   const [result, setResult] = useState<Result>('accept');
-  const [reason, setReason] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
   const [typing, setTyping] = useState(false); // another text field has focus: scanner keys go there
   const [newest, setNewest] = useState<ChipId | null>(null);
   const [justSaved, setJustSaved] = useState(false);
@@ -74,7 +74,7 @@ export function CheckIn({ params }: ScreenProps<'CheckIn'>) {
     setValues(freshValues(v.fields));
     setPhotos({});
     setResult('accept');
-    setReason(null);
+    setReason('');
     setFilled((f) => ({ n: f.n + 1, scanned }));
   }, [v]);
   // After the filled code is on screen: select it, so the next scan replaces it instead of appending.
@@ -142,12 +142,18 @@ export function CheckIn({ params }: ScreenProps<'CheckIn'>) {
     if (!v?.chipType) throw new Error('Set up a chip type first.');
     const chipCode = code.trim();
     if (!chipCode) throw new Error('Scan or type the chip ID first.');
-    if (result === 'reject' && !reason) throw new Error('Pick a reject reason.');
+    // A typed reason becomes an item of the reject list; the same words reuse the same item, so they count together.
+    let rejectReasonKey: string | null = null;
+    if (result === 'reject') {
+      if (!reason.trim()) throw new Error('Type the reject reason.');
+      if (!v.rejectReasonListId) throw new Error('This setup has no reject reason list.');
+      rejectReasonKey = await adapter.addChoiceItem(v.rejectReasonListId, reason);
+    }
     const r = await adapter.checkIn({
       chipTypeId: v.chipType.id,
       chipCode,
       result,
-      rejectReasonKey: result === 'reject' ? reason : null,
+      rejectReasonKey,
       values: fields.filter((f) => f.type !== 'photo' && values[f.id] != null).map((f) => ({ fieldDefId: f.id as FieldDefId, value: values[f.id] ?? null })),
     });
     saved.current = r;
@@ -274,15 +280,22 @@ export function CheckIn({ params }: ScreenProps<'CheckIn'>) {
             <Panel title="Result" delay={3}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
                 <Segmented label="Result" options={RESULTS} value={result} onChange={setResult} />
-                {result === 'reject' &&
-                  (v!.rejectReasons.length ? (
-                    <div className="pop">
-                      <span className="lb">Reject reason</span>
-                      <ChipGroup label="Reject reason" options={v!.rejectReasons.map((r) => ({ value: r.key, label: r.label, tone: 'fail' as const }))} value={reason} onChange={setReason} />
-                    </div>
-                  ) : (
-                    <Caption>This setup has no reject reasons yet.</Caption>
-                  ))}
+                {result === 'reject' && (
+                  <div className="pop">
+                    <Field label="Reject reason">
+                      {(id) => (
+                        <>
+                          <input id={id} className="in" list={`${id}-used`} autoComplete="off" placeholder="What is wrong with it?" value={reason} onChange={(e) => setReason(e.target.value)} />
+                          <datalist id={`${id}-used`}>
+                            {v!.rejectReasons.map((r) => (
+                              <option key={r.key} value={r.label} />
+                            ))}
+                          </datalist>
+                        </>
+                      )}
+                    </Field>
+                  </div>
+                )}
                 <SaveButton onSave={save} onDone={afterSave}>
                   {justSaved ? 'SAVED ✓ · SCAN NEXT' : 'SAVE · NEXT CHIP'}
                 </SaveButton>

@@ -31,7 +31,6 @@ const REASON_KEY: Record<string, string> = {
   'Past polish square': 'past_polish_square',
   Split: 'split',
   'Heavy damage': 'heavy_damage',
-  'Dicing damage': 'dicing_damage',
 };
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -204,7 +203,8 @@ async function seed(a: DataAdapter, set: (iso: string) => void): Promise<void> {
   ];
   for (const [code, above, t] of nov22) await checkIn(lps, lp, code, above, at('Nov 22', t));
   set(at('Nov 22', '08:19'));
-  await a.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-0038', result: 'reject', rejectReasonKey: 'dicing_damage', values: [] });
+  const dicing = await a.addChoiceItem(lps.choiceLists.find((l) => l.purpose === 'reject_reason')!.id, 'Dicing damage');
+  await a.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-0038', result: 'reject', rejectReasonKey: dicing, values: [] });
   const extra = dataset.extra as Record<string, { sw: number }>;
   const sw22 = new Map<number, number>([
     [1, extra['LPDN2-0035']!.sw],

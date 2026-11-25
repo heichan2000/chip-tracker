@@ -49,7 +49,8 @@ describe('LPDN2 loop from an empty database', () => {
 
     tick();
     await expect(adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9002', result: 'reject', values: [] })).rejects.toMatchObject({ code: 'reason_required' });
-    await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9002', result: 'reject', rejectReasonKey: 'crack', values: [] });
+    const crack = await adapter.addChoiceItem(ci.rejectReasonListId!, 'Crack');
+    await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9002', result: 'reject', rejectReasonKey: crack, values: [] });
     tick();
     const r3 = await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9003', result: 'accept', values: values(setup, { above_square: 140 }) });
     expect(r3.next).toBeNull();

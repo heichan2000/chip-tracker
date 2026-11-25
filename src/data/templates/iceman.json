@@ -40,20 +40,7 @@
       "key": "reject_reasons",
       "name": "Reject reasons",
       "purpose": "reject_reason",
-      "items": [
-        {
-          "key": "dicing_damage",
-          "label": "Dicing damage"
-        },
-        {
-          "key": "crack",
-          "label": "Crack"
-        },
-        {
-          "key": "wrong_chip",
-          "label": "Wrong chip"
-        }
-      ]
+      "items": []
     },
     {
       "key": "fail_reasons",

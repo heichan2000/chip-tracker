@@ -1,6 +1,6 @@
 import type { XlsxSheet } from '../platform/native';
 import { deriveRun, loadChips, loadHeights, loadRun, loadValues, type Db } from './queries';
-import { fieldByBinding, type Setup } from './setup';
+import { eventReason, fieldByBinding, type Setup } from './setup';
 import { num, numOrNull, str, strOrNull } from './sql';
 import type { ChipTypeId, FieldDef, FieldValue, RunId } from './types';
 import { decodeValue, displayValue } from './values';
@@ -66,12 +66,12 @@ async function chipSheet(db: Db, setup: Setup, name: string, tools: Map<string, 
   for (const s of steps) latestStep.set(`${str(s, 'chip_id')}:${str(s, 'def_key')}`, str(s, 'id'));
   const stepKey = new Map(setup.steps.map((s) => [s.role, s.stableKey]));
 
-  const head: Cell[] = ['Chip ID', 'Chip name', 'Status', 'Rework count', 'Recipe', 'Setup version', 'Created at', 'Updated at'];
+  const head: Cell[] = ['Chip ID', 'Chip name', 'Status', 'Reason', 'Rework count', 'Recipe', 'Setup version', 'Created at', 'Updated at'];
   for (const f of cols) head.push(header(f, f.scope === 'step' && f.stepRole ? stepName.get(f.stepRole) : undefined));
   if (readingDef) head.push(`${header(readingDef)} · latest`);
   const rows: Cell[][] = [head];
   for (const c of chips) {
-    const row: Cell[] = [c.code, c.name, c.status, c.reworkCount, c.recipeId ? (recipes.get(c.recipeId) ?? null) : null, versions.get(c.setupVersionId) ?? null, c.createdAt, c.updatedAt];
+    const row: Cell[] = [c.code, c.name, c.status, eventReason(setup, c.lastEvent, c.lastReasonKey), c.reworkCount, c.recipeId ? (recipes.get(c.recipeId) ?? null) : null, versions.get(c.setupVersionId) ?? null, c.createdAt, c.updatedAt];
     for (const f of cols) {
       const rid = f.scope === 'chip' ? c.id : latestStep.get(`${c.id}:${stepKey.get(f.stepRole!)}`);
       const stored = rid ? vals.get(rid)?.get(f.stableKey) : undefined;
