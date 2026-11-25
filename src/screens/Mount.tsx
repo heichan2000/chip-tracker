@@ -4,15 +4,13 @@ import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import { clearSlot, newMountDraft, placeChip, selectSlot, waitingNotPlaced, type ChipId, type ChipTypeId, type FixtureView, type MountDraft, type MountView, type RunId, type WaitingChip } from '../data';
-import { Badge, Body, Caption, Chip, Hint, IconButton, Panel, Row, SaveButton, Screen, Segmented, formatUm, useToast } from '../ui';
+import { Badge, Body, Caption, Chip, Hint, IconButton, Panel, Row, SaveButton, Screen, Segmented, formatUm, slotChars, slotCode, slotColumns, useToast } from '../ui';
 import { useCameraScan } from './lookupParts';
 import { useScannerKeys } from './useScannerKeys';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
-/** Slot label: "LPDN2-0045" → "#0045" when the code starts with the chip type name. */
-const short = (code: string, typeName: string) => (code.toUpperCase().startsWith(`${typeName.toUpperCase()}-`) ? `#${code.slice(typeName.length + 1)}` : code);
 
 function waitingSub(w: WaitingChip): string {
   if (w.reworkCount) return `Rework · ${w.reasonLabel ? w.reasonLabel.toLowerCase() : '—'}`;
@@ -79,13 +77,14 @@ function MountForm({ view, preselect, onScan }: { view: MountView; preselect: st
   const t = draft.target;
   const filled = draft.slots.filter(Boolean).length;
   const total = draft.slots.length;
+  const columns = slotColumns(total);
   const sel = t >= 0 ? draft.slots[t] ?? null : null;
   const waiting = waitingNotPlaced(view.waiting, draft);
   const prompt =
     t < 0
       ? `All ${total} slots filled. Start the run, or tap a slot to change it.`
       : sel
-        ? `Slot ${t + 1} holds ${short(code(sel), typeName)}. Tap a waiting chip to swap it in; ${short(code(sel), typeName)} goes back to waiting.`
+        ? `Slot ${t + 1} holds ${code(sel)}. Tap a waiting chip to swap it in; ${code(sel)} goes back to waiting.`
         : `Scan a chip or tap one below to place it in slot ${t + 1}.`;
 
   return (
@@ -104,7 +103,7 @@ function MountForm({ view, preselect, onScan }: { view: MountView; preselect: st
         </p>
       </Panel>
       <Panel title={`Slots · ${filled} of ${total}`} delay={1}>
-        <div className="slots" style={{ gridTemplateColumns: `repeat(${total <= 6 ? 3 : 4}, minmax(0, 1fr))` }}>
+        <div className="slots" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {draft.slots.map((id, i) => (
             <button
               key={i}
@@ -119,7 +118,7 @@ function MountForm({ view, preselect, onScan }: { view: MountView; preselect: st
             >
               <span className="n">SLOT {i + 1}</span>
               <span className="v" style={{ font: 'var(--font-body-sm)' }}>
-                {id ? short(code(id), typeName) : i === t ? 'SCAN NOW' : 'empty'}
+                {id ? slotCode(code(id), slotChars(columns), typeName) : i === t ? (columns > 3 ? 'SCAN' : 'SCAN NOW') : 'empty'}
               </span>
             </button>
           ))}

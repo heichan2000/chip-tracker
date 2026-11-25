@@ -144,12 +144,12 @@ button.row { cursor: pointer; }
 
 /* ---------- slot map ---------- */
 .slots { display: grid; gap: var(--space-2); }
-.slot { min-height: var(--slot-h); background: var(--surface-1); border: 1px solid var(--line); padding: var(--space-2); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; font: var(--font-sub); color: var(--ink-2); text-align: left; transition: border-color var(--dur-hover), background var(--dur-hover); }
+.slot { min-width: 0; overflow: hidden; min-height: var(--slot-h); background: var(--surface-1); border: 1px solid var(--line); padding: var(--space-2); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; font: var(--font-sub); color: var(--ink-2); text-align: left; transition: border-color var(--dur-hover), background var(--dur-hover); }
 button.slot { cursor: pointer; }
-.slot .top { display: flex; justify-content: space-between; gap: var(--space-1); }
+.slot .top { display: flex; justify-content: space-between; gap: var(--space-1); min-width: 0; }
 .slot .n { font: var(--font-slot-number); letter-spacing: var(--tracking-slot-number); color: var(--amber); }
-.slot .c { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slot .v { font: var(--font-slot-value); color: var(--ink); font-variant-numeric: tabular-nums; }
+.slot .c { min-width: 0; overflow: hidden; white-space: nowrap; }
+.slot .v { white-space: nowrap; overflow: hidden; font: var(--font-slot-value); color: var(--ink); font-variant-numeric: tabular-nums; }
 .slots.dense .slot { min-height: calc(var(--slot-h) - var(--space-4)); }
 .slots.dense .slot .v { font: var(--font-body-sm); }
 .slot.cur { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); background: var(--cyan-tint); }

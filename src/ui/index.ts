@@ -13,5 +13,5 @@ export { Mu, MuText } from './Mu';
 export { Caption, DividerLabel, Panel, Tag, type PanelProps } from './Panel';
 export { Body, IconButton, Screen, type ScreenFrameProps } from './Screen';
 export { Sheet, type SheetFrameProps } from './Sheet';
-export { MiniSlots, ROUTE_STEPS, RouteProgress, SlotMap, Track, type MiniCell, type SlotState, type SlotView } from './slots';
+export { MiniSlots, ROUTE_STEPS, RouteProgress, SlotMap, Track, slotChars, slotCode, slotColumns, type MiniCell, type SlotState, type SlotView } from './slots';
 export { Fab, TabBar, type TabItem } from './TabBar';

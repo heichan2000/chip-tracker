@@ -4,17 +4,17 @@ import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { FixtureRunView, PhaseView, RunId, RunSlotView } from '../data';
-import { Body, Button, Caption, Chip, Hint, IconButton, KV, MuText, Panel, Row, Screen, SlotMap, formatUm, useToast, type SlotView } from '../ui';
+import { Body, Button, Caption, Chip, Hint, IconButton, KV, MuText, Panel, Row, Screen, SlotMap, formatUm, slotChars, slotCode, slotColumns, useToast, type SlotView } from '../ui';
 import { useReloadAfterSheet } from './RemoveChip';
-import { batchSummary, offWord, phaseNote, shortCode, switchHint } from './runText';
+import { batchSummary, offWord, phaseNote, switchHint } from './runText';
 import './run.css';
 
-function slotView(s: RunSlotView): SlotView {
+function slotView(s: RunSlotView, chars: number, typeName: string): SlotView {
   const running = s.state === 'running';
   const value = running ? formatUm(s.last) : offWord(s.state);
   return {
     n: s.slot,
-    chip: shortCode(s.chipCode),
+    chip: s.chipCode ? slotCode(s.chipCode, chars, typeName) : '',
     value,
     state: s.state === 'empty' ? 'empty' : !running ? 'out' : s.near ? 'near' : 'done',
     label: `Slot ${s.slot}${s.chipCode ? `, ${s.chipCode}` : ''}, ${running ? `${value} left${s.near ? ', near switch' : ''}` : value.toLowerCase()}`,
@@ -118,7 +118,7 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
         </Panel>
 
         <Panel title={d.readingField?.label ?? 'µm left to square'} tag="LAST READING" delay={1}>
-          <SlotMap slots={d.slots.map(slotView)} selected={s.slot - 1} onSelect={(i) => setSel(i + 1)} />
+          <SlotMap slots={d.slots.map((x) => slotView(x, slotChars(slotColumns(d.slots.length)), d.chipType.name))} selected={s.slot - 1} onSelect={(i) => setSel(i + 1)} />
           <div className="selkv">
             <KV k={`Slot ${s.slot}${s.chipCode ? ` · ${s.chipCode}` : ''}`} v={slotStateText(s)} />
             <KV k="Removed per pass (avg)" v={s.removedPerPass != null ? `${formatUm(s.removedPerPass)} ${d.readingField?.unit ?? ''}`.trim() : '—'} />
