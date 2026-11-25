@@ -4,6 +4,7 @@ import { useApp } from './AppContext';
 import { useNav } from './nav';
 import { topEntry, type Direction } from './navState';
 import { SCREENS, SHEETS, type TabId } from './screens';
+import { useSnapshotOnClose } from './snapshotOnClose';
 
 const TAB_ITEMS: readonly TabItem<TabId>[] = [
   { id: 'home', label: 'HOME', icon: 'home' },
@@ -95,6 +96,7 @@ export function Shell() {
   const fab = def.fab && !def.fullScreen;
   const chrome = useMemo(() => ({ back: nav.back, tabsVisible: !def.fullScreen, fabVisible: fab }), [nav.back, def.fullScreen, fab]);
   const typing = useTextEntryFocus();
+  useSnapshotOnClose();
 
   return (
     <AppFrame motion={motion} haptic={haptic} overlay={(t) => t && <Toast message={t} low={def.fullScreen} />}>
