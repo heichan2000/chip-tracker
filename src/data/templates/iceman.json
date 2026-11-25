@@ -123,7 +123,7 @@
       "role": "check_in",
       "name": "Check-In",
       "mode": "per_chip",
-      "description": "Inspect + pre-measure"
+      "description": "Pre-measure"
     },
     {
       "key": "mount",
@@ -178,30 +178,6 @@
   ],
   "fields": [
     {
-      "key": "ci_edge_chipping",
-      "step": "check_in",
-      "scope": "step",
-      "label": "Edge chipping (dicing)",
-      "type": "passfail",
-      "role": "outcome"
-    },
-    {
-      "key": "ci_cracks",
-      "step": "check_in",
-      "scope": "step",
-      "label": "Cracks",
-      "type": "passfail",
-      "role": "outcome"
-    },
-    {
-      "key": "ci_contamination",
-      "step": "check_in",
-      "scope": "step",
-      "label": "Contamination",
-      "type": "passfail",
-      "role": "outcome"
-    },
-    {
       "key": "above_square",
       "step": "check_in",
       "scope": "step",
@@ -210,15 +186,6 @@
       "unit": "µm",
       "role": "input",
       "binding": "start_um"
-    },
-    {
-      "key": "thickness",
-      "step": "check_in",
-      "scope": "step",
-      "label": "Thickness",
-      "type": "number",
-      "unit": "µm",
-      "role": "input"
     },
     {
       "key": "ci_photo",

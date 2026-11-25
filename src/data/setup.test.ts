@@ -7,7 +7,7 @@ describe('setup versions', () => {
     const h = await freshAdapter();
     const lp = await h.adapter.createChipTypeFromTemplate('lpdn2');
     const v1 = await h.adapter.getSetup(lp);
-    const r = await h.adapter.checkIn({ chipTypeId: lp, chipCode: 'OLD-1', result: 'accept', values: values(v1, { above_square: 150, thickness: 500 }) });
+    const r = await h.adapter.checkIn({ chipTypeId: lp, chipCode: 'OLD-1', result: 'accept', values: values(v1, { above_square: 150, ci_notes: 'first' }) });
     return { ...h, lp, v1, oldChip: r.chipId };
   }
 
@@ -33,23 +33,49 @@ describe('setup versions', () => {
     expect(fresh.steps.find((s) => s.role === 'check_in')!.values.find((v) => v.field.stableKey === 'bow')?.value).toBe(3.5);
   });
 
-  it('hiding a field keeps its data; renaming keeps its history', async () => {
-    const { adapter, lp, oldChip } = await withOneChip();
+  it('new LPDN2 and Iceman setups log no thickness and no checks at Check-In', async () => {
+    const { adapter } = await freshAdapter();
+    for (const key of ['lpdn2', 'iceman']) {
+      const id = await adapter.createChipTypeFromTemplate(key);
+      const ci = await adapter.checkInView(id);
+      expect(ci.fields.map((f) => f.label)).toEqual(['Above square', 'Photo', 'Notes']);
+    }
+  });
+
+  it("hiding fields on a phone set up from the old template: new version, old chips keep their values and export them", async () => {
+    const { adapter, lp } = await withOneChip();
+    // Jin's phone: LPDN2 was created when the template still had Thickness and checks at Check-In.
     await adapter.saveSetup(lp, [
+      { kind: 'add_field', field: { label: 'Thickness', type: 'number', unit: 'µm', scope: 'step', stepRole: 'check_in', role: 'input' } },
+      { kind: 'add_field', field: { label: 'Cracks', type: 'passfail', scope: 'step', stepRole: 'check_in', role: 'outcome' } },
+    ]);
+    const old = await adapter.getSetup(lp);
+    const r = await adapter.checkIn({ chipTypeId: lp, chipCode: 'OLD-2', result: 'accept', values: values(old, { above_square: 151, thickness: 500, cracks: 'pass' }) });
+
+    const saved = await adapter.saveSetup(lp, [
       { kind: 'update_field', stableKey: 'thickness', patch: { hidden: true } },
+      { kind: 'update_field', stableKey: 'cracks', patch: { hidden: true } },
       { kind: 'update_field', stableKey: 'above_square', patch: { label: 'Height above square' } },
     ]);
-    const v2 = await adapter.getSetup(lp);
-    expect((await adapter.checkInView(lp)).fields.map((f) => f.stableKey)).not.toContain('thickness');
-    expect(v2.fields.find((f) => f.stableKey === 'thickness')?.hidden).toBe(true);
-    const vals = (await adapter.chipDetail(oldChip)).steps.find((s) => s.role === 'check_in')!.values;
+    expect(saved.version).toBe(old.version + 1);
+    const now = await adapter.getSetup(lp);
+    expect(now.fields.filter((f) => f.hidden).map((f) => f.stableKey).sort()).toEqual(['cracks', 'thickness']);
+    expect((await adapter.checkInView(lp)).fields.map((f) => f.stableKey)).toEqual(['above_square', 'ci_photo', 'ci_notes']);
+
+    const vals = (await adapter.chipDetail(r.chipId)).steps.find((s) => s.role === 'check_in')!.values;
     expect(vals.find((v) => v.field.stableKey === 'thickness')?.value).toBe(500);
-    expect(vals.find((v) => v.field.stableKey === 'above_square')).toMatchObject({ value: 150, field: { label: 'Height above square' } });
-    const sheets = await adapter.buildExportSheets();
-    const lpSheet = sheets.find((s) => s.name === 'LPDN2')!;
-    expect(lpSheet.rows[0]).toContain('Check-In · Thickness (µm)');
-    expect(lpSheet.rows[0]).toContain('Check-In · Height above square (µm)');
-    expect(lpSheet.rows[1]).toContain(500);
+    expect(vals.find((v) => v.field.stableKey === 'cracks')?.value).toBe('pass');
+    expect(vals.find((v) => v.field.stableKey === 'above_square')).toMatchObject({ value: 151, field: { label: 'Height above square' } });
+
+    const sheet = (await adapter.buildExportSheets()).find((s) => s.name === 'LPDN2')!;
+    const head = sheet.rows[0]!;
+    const row = sheet.rows.find((x) => x[head.indexOf('Chip ID')] === 'OLD-2')!;
+    expect(row[head.indexOf('Check-In · Thickness (µm)')]).toBe(500);
+    expect(row[head.indexOf('Check-In · Cracks')]).toBe('OK');
+    expect(row[head.indexOf('Check-In · Height above square (µm)')]).toBe(151);
+
+    await adapter.saveSetup(lp, [{ kind: 'update_field', stableKey: 'thickness', patch: { hidden: false } }]);
+    expect((await adapter.checkInView(lp)).fields.map((f) => f.stableKey)).toContain('thickness');
   });
 
   it('phase mode is a setup choice: switching 0.5 µm to batch makes a new version', async () => {

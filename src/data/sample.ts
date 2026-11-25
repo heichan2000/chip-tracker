@@ -74,13 +74,12 @@ async function seed(a: DataAdapter, set: (iso: string) => void): Promise<void> {
     Object.entries(v)
       .filter(([, x]) => x !== null)
       .map(([k, value]) => ({ fieldDefId: s.fields.find((f) => f.stableKey === k)!.id, value }));
-  const checks = { ci_edge_chipping: 'pass', ci_cracks: 'pass', ci_contamination: 'pass' };
   const finalOk = { fi_surface: 'pass', fi_edge_chipping: 'pass', fi_at_square: 'pass' };
   const ids = new Map<string, ChipId>();
 
   const checkIn = async (s: SetupView, chipTypeId: ChipTypeId, code: string, above: number, iso: string) => {
     set(iso);
-    const r = await a.checkIn({ chipTypeId, chipCode: code, result: 'accept', values: vals(s, { ...checks, above_square: above }) });
+    const r = await a.checkIn({ chipTypeId, chipCode: code, result: 'accept', values: vals(s, { above_square: above }) });
     ids.set(code, r.chipId);
   };
   const start = async (chipTypeId: ChipTypeId, label: string, slots: [number, string][], iso: string): Promise<RunId> => {
@@ -205,7 +204,7 @@ async function seed(a: DataAdapter, set: (iso: string) => void): Promise<void> {
   ];
   for (const [code, above, t] of nov22) await checkIn(lps, lp, code, above, at('Nov 22', t));
   set(at('Nov 22', '08:19'));
-  await a.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-0038', result: 'reject', rejectReasonKey: 'dicing_damage', values: vals(lps, { ci_edge_chipping: 'fail' }) });
+  await a.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-0038', result: 'reject', rejectReasonKey: 'dicing_damage', values: [] });
   const extra = dataset.extra as Record<string, { sw: number }>;
   const sw22 = new Map<number, number>([
     [1, extra['LPDN2-0035']!.sw],

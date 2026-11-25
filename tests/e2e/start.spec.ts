@@ -30,11 +30,10 @@ test('from an empty app: first run, LPDN2 from its template, check in two chips,
   await barcode.press('Enter');
   await expect(page.getByLabel(/Above square/)).toBeFocused();
   await page.keyboard.type('152.5');
-  // Checks start blank (never log a check nobody made); ALL OK sets every one in a tap.
-  const oks = page.getByRole('radio', { name: 'OK' });
-  await expect(oks.first()).toHaveAttribute('aria-checked', 'false');
-  await page.getByRole('button', { name: 'Set every check to OK' }).click();
-  for (const ok of await oks.all()) await expect(ok).toHaveAttribute('aria-checked', 'true');
+  // The inspection team checks chips before they arrive: no checks panel, no ALL OK, no thickness.
+  await expect(page.getByRole('radio', { name: 'OK' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Set every check to OK' })).toHaveCount(0);
+  await expect(page.getByLabel(/Thickness/)).toHaveCount(0);
   await button(page, 'SAVE · NEXT CHIP').click();
   await expect(page.getByRole('heading', { name: 'This session · 1' })).toBeVisible();
   const first = page.locator('.row').filter({ hasText: 'E2E-0001' });
@@ -136,13 +135,13 @@ test('Mount never loses a chip: busy fixtures, swap, back to waiting, scanner', 
   await expectNoUppercaseMu(page);
 });
 
-test('Setup lists chip types with a read-only summary and the library', async ({ page }) => {
+test('Setup lists chip types with a summary and the library', async ({ page }) => {
   await openApp(page, '?demo=1');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'SETUP' }).click();
   await expectScreen(page, 'Setup');
   await button(page, /^LPDN2/).click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet).toContainText('read only');
+  await expect(sheet).toContainText('Setup v1');
   await expect(sheet).toContainText('Grind & Polish');
   await expect(sheet).toContainText('FX-LP-01');
   await expect(sheet).toContainText('Above square');
@@ -152,6 +151,35 @@ test('Setup lists chip types with a read-only summary and the library', async ({
   await expect(toast(page)).toHaveText('Coming in v1.1');
   await button(page, '+ NEW CHIP TYPE').click();
   await expect(page.getByRole('dialog')).toContainText('Already set up');
+});
+
+test('hiding a field in Setup takes it off Check-In; showing it brings it back', async ({ page }) => {
+  await openApp(page, '?demo=1');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'SETUP' }).click();
+  await button(page, /^LPDN2/).click();
+  const sheet = page.getByRole('dialog');
+  const notes = sheet.getByRole('switch', { name: /^Notes/ });
+  await expect(notes).toHaveAttribute('aria-checked', 'true');
+  // Fields the app computes with have no switch.
+  await expect(sheet.getByRole('switch', { name: /^Above square/ })).toHaveCount(0);
+  await notes.click();
+  await expect(notes).toHaveAttribute('aria-checked', 'false');
+  await expect(sheet).toContainText('Setup v2');
+  await expect(toast(page)).toContainText('Notes hidden · setup v2');
+  await page.keyboard.press('Escape');
+  await expect(button(page, /^LPDN2/)).toContainText('Setup v2');
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'HOME' }).click();
+  await button(page, '+ CHECK-IN').click();
+  await expectScreen(page, 'CheckIn');
+  await expect(page.getByLabel(/Above square/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Set every check to OK' })).toHaveCount(0);
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'SETUP' }).click();
+  await button(page, /^LPDN2/).click();
+  await page.getByRole('dialog').getByRole('switch', { name: /^Notes/ }).click();
+  await expect(toast(page)).toContainText('Notes shown · setup v3');
 });
 
 // Visual evidence: EVIDENCE_DIR=... npx playwright test start -g screenshots

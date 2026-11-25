@@ -56,7 +56,7 @@
     }
   ],
   "steps": [
-    { "key": "check_in", "role": "check_in", "name": "Check-In", "mode": "per_chip", "description": "Inspect + pre-measure" },
+    { "key": "check_in", "role": "check_in", "name": "Check-In", "mode": "per_chip", "description": "Pre-measure" },
     { "key": "mount", "role": "mount", "name": "Mount", "mode": "fixture", "description": "Scan into numbered slots" },
     {
       "key": "grind_polish",
@@ -75,11 +75,7 @@
     { "key": "check_out", "role": "check_out", "name": "Check-Out", "mode": "check", "description": "Logged in the company MES, moved out · a tick" }
   ],
   "fields": [
-    { "key": "ci_edge_chipping", "step": "check_in", "scope": "step", "label": "Edge chipping (dicing)", "type": "passfail", "role": "outcome" },
-    { "key": "ci_cracks", "step": "check_in", "scope": "step", "label": "Cracks", "type": "passfail", "role": "outcome" },
-    { "key": "ci_contamination", "step": "check_in", "scope": "step", "label": "Contamination", "type": "passfail", "role": "outcome" },
     { "key": "above_square", "step": "check_in", "scope": "step", "label": "Above square", "type": "number", "unit": "µm", "role": "input", "binding": "start_um" },
-    { "key": "thickness", "step": "check_in", "scope": "step", "label": "Thickness", "type": "number", "unit": "µm", "role": "input" },
     { "key": "ci_photo", "step": "check_in", "scope": "step", "label": "Photo", "type": "photo" },
     { "key": "ci_notes", "step": "check_in", "scope": "step", "label": "Notes", "type": "text" },
 

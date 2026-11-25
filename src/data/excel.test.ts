@@ -31,7 +31,7 @@ describe('Excel export', () => {
     await adapter.createChipTypeFromTemplate('iceman');
     const s = await adapter.getSetup(lp);
     const film = await adapter.addTool({ toolTypeKey: 'film', label: 'F9-001', phaseKey: 'p9' as PhaseKey });
-    await adapter.checkIn({ chipTypeId: lp, chipCode: 'E-1', result: 'accept', values: values(s, { above_square: 150, ci_cracks: 'pass' }) });
+    await adapter.checkIn({ chipTypeId: lp, chipCode: 'E-1', result: 'accept', values: values(s, { above_square: 150 }) });
     const mv = await adapter.mountView(lp);
     tick();
     const { runId } = await adapter.startRun({ fixtureId: mv.fixtures[0]!.id, slots: [mv.waiting[0]!.chipId, null, null, null, null, null] });
@@ -46,8 +46,7 @@ describe('Excel export', () => {
     const col = (h: string) => row[chip.rows[0]!.indexOf(h)];
     expect(col('Chip ID')).toBe('E-1');
     expect(col('Check-In · Above square (µm)')).toBe(150);
-    expect(col('Check-In · Cracks')).toBe('OK');
-    expect(col('Check-In · Thickness (µm)')).toBeNull();
+    expect(col('Check-In · Notes')).toBeNull();
     expect(col('µm left to square (µm) · latest')).toBe(120.5);
 
     const passes = sheets[1]!;

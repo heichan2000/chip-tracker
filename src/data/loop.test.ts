@@ -39,10 +39,9 @@ describe('LPDN2 loop from an empty database', () => {
     expect(ci.current?.chipCode).toBe('LPDN2-9001');
     expect(ci.progress).toEqual({ done: 0, total: 3 });
     expect(ci.fields.map((f) => f.stableKey)).toContain('above_square');
-    const checksOk = { ci_edge_chipping: 'pass', ci_cracks: 'pass', ci_contamination: 'pass' };
 
     tick();
-    const r1 = await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9001', result: 'accept', values: values(setup, { ...checksOk, above_square: 150 }) });
+    const r1 = await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9001', result: 'accept', values: values(setup, { above_square: 150 }) });
     expect(r1.row).toMatchObject({ chipCode: 'LPDN2-9001', result: 'accepted', start: 150, startUnit: 'µm' });
     expect(r1.next?.chipCode).toBe('LPDN2-9002');
     expect(r1.progress).toEqual({ done: 1, total: 3 });
@@ -50,9 +49,9 @@ describe('LPDN2 loop from an empty database', () => {
 
     tick();
     await expect(adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9002', result: 'reject', values: [] })).rejects.toMatchObject({ code: 'reason_required' });
-    await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9002', result: 'reject', rejectReasonKey: 'crack', values: values(setup, { ci_cracks: 'fail' }) });
+    await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9002', result: 'reject', rejectReasonKey: 'crack', values: [] });
     tick();
-    const r3 = await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9003', result: 'accept', values: values(setup, { ...checksOk, above_square: 140 }) });
+    const r3 = await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9003', result: 'accept', values: values(setup, { above_square: 140 }) });
     expect(r3.next).toBeNull();
     ci = await adapter.checkInView(lp);
     expect(ci.allDone).toBe(true);
@@ -65,7 +64,7 @@ describe('LPDN2 loop from an empty database', () => {
 
     // a chip that was not on any list
     tick();
-    await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9004', result: 'accept', values: values(setup, { ...checksOk, above_square: 160 }) });
+    await adapter.checkIn({ chipTypeId: lp, chipCode: 'LPDN2-9004', result: 'accept', values: values(setup, { above_square: 160 }) });
     home = await adapter.home();
     expect(counts(home)).toEqual({ check_in: 0, mount: 3, run: 0, final: 0, check_out: 0 });
 
