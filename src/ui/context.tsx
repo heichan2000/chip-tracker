@@ -16,6 +16,8 @@ export interface ScreenChrome {
   back: () => void;
   /** The tab bar shows under this screen, so scroll areas need room for it. */
   tabsVisible: boolean;
+  /** The scan FAB shows over this screen, so the last control must scroll clear of it. */
+  fabVisible?: boolean;
 }
 
 const noop = () => {};

@@ -46,6 +46,8 @@ button { font: inherit; color: inherit; }
 /* ---------- scroll body ---------- */
 .body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-3h) var(--space-4) var(--body-pad-tabs); display: flex; flex-direction: column; gap: var(--space-3); }
 .body.nt { padding-bottom: var(--body-pad-end); }
+/* The FAB sits fab-bottom above the frame's bottom edge; 104px alone leaves its lower 42px over the last control. */
+.body.fab-room { padding-bottom: calc(var(--fab-bottom) + var(--fab-size) + var(--space-3)); }
 .body > * { flex-shrink: 0; }
 
 /* ---------- panel ---------- */
