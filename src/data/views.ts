@@ -75,6 +75,8 @@ import type {
 import { decodeValue, displayValue, formatNumber, valueView } from './values';
 
 const ROUTE: StepRole[] = ['check_in', 'mount', 'run', 'final', 'check_out'];
+/** The route step where an ending event happens. */
+const FAIL_STEP: Record<string, StepRole> = { reject: 'check_in', remove_fail: 'run', final_fail: 'final' };
 const DEFAULT_STEP_NAMES: Record<StepRole, string> = { check_in: 'Check-In', mount: 'Mount', run: 'Grind & Polish', final: 'Final inspection', check_out: 'Check-Out' };
 
 export function localDate(d: Date): string {
@@ -889,6 +891,8 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
   const last = latestOf(heights);
   const order: Record<string, number> = { expected: 0, waiting_mount: 1, on_fixture: 2, final: 3, check_out: 4, checked_out: 5 };
   const ri = order[chip.status] ?? -1;
+  // A failed or rejected chip stopped at the step of its last event; the steps before it were done.
+  const failedAt = ri < 0 ? ROUTE.indexOf(FAIL_STEP[chip.lastEvent ?? ''] ?? 'check_in') : -1;
   const recipe = recipes.find((r) => r.id === chip.recipeId) ?? null;
   const latestStep = (role: StepRole) => {
     const key = setup.steps.find((s) => s.role === role)?.stableKey;
@@ -912,7 +916,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
     route: ROUTE.map((role, i) => ({
       role,
       label: stepName(role),
-      state: ri < 0 ? (i === 0 ? 'done' : 'todo') : ri === 5 ? 'done' : i < ri ? 'done' : i === ri ? 'current' : 'todo',
+      state: ri < 0 ? (i < failedAt ? 'done' : i === failedAt ? 'failed' : 'todo') : ri === 5 ? 'done' : i < ri ? 'done' : i === ri ? 'current' : 'todo',
     })),
     nextAction: nextActionOf(chip, fxLabel, null),
     timeline,

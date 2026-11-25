@@ -167,6 +167,7 @@ button.slot { cursor: pointer; }
 .route i.d { background: var(--cyan); } .route i.c { background: var(--amber); }
 .route-labels { display: flex; justify-content: space-between; margin-top: var(--space-1h); font: var(--font-micro-display); letter-spacing: var(--tracking-micro-display); color: var(--ink-muted); }
 .route-labels .c { color: var(--amber); }
+.route i.f { background: var(--fail); } .route-labels .f { color: var(--fail); }
 .track { height: var(--track-h); background: var(--surface-3); }
 .bar-f { height: var(--track-h); background: var(--cyan); animation: grow var(--dur-bar) var(--ease-snap) both; transform-origin: left; }
 .bar-f.amber { background: var(--amber); } .bar-f.fail { background: var(--fail); }

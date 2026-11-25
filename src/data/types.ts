@@ -775,7 +775,8 @@ export interface ChipDetailView {
   recipe: RecipeRef | null;
   start: { value: number | null; unit: string | null; label: string } | null;
   latest: { value: number; unit: string | null } | null;
-  route: { role: StepRole; label: string; state: 'done' | 'current' | 'todo' }[];
+  /** failed: the step a failed or rejected chip stopped at. */
+  route: { role: StepRole; label: string; state: 'done' | 'current' | 'todo' | 'failed' }[];
   nextAction: NextAction | null;
   /** Oldest first. */
   timeline: TimelineItem[];
