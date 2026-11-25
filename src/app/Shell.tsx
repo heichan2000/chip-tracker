@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Fab, ScreenChromeProvider, TabBar, Toast, UiEnvProvider, type TabItem, type UiEnv } from '../ui';
+import { BackLayerProvider, Fab, ScreenChromeProvider, TabBar, Toast, UiEnvProvider, type TabItem, type UiEnv } from '../ui';
 import { useApp } from './AppContext';
 import { useNav } from './nav';
 import { topEntry, type Direction } from './navState';
@@ -78,7 +78,9 @@ export function Shell() {
     <AppFrame motion={motion} haptic={haptic} overlay={(t) => t && <Toast message={t} low={def.fullScreen} />}>
       <div key={`${nav.state.tab}:${top.key}`} className={`scr ${ENTER[nav.state.dir]}`} data-screen={top.screen}>
         <ScreenChromeProvider value={chrome}>
-          <Screen params={top.params} />
+          <BackLayerProvider value={nav.registerLayer}>
+            <Screen params={top.params} />
+          </BackLayerProvider>
         </ScreenChromeProvider>
       </div>
       {def.fab && !def.fullScreen && !sheet && <Fab onClick={() => nav.push('Scan')} />}
