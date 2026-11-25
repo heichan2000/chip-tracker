@@ -5,6 +5,7 @@ import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import { clearSlot, newMountDraft, placeChip, selectSlot, waitingNotPlaced, type ChipId, type ChipTypeId, type FixtureView, type MountDraft, type MountView, type RunId, type WaitingChip } from '../data';
 import { Badge, Body, Caption, Chip, Hint, IconButton, Panel, Row, SaveButton, Screen, Segmented, formatUm, useToast } from '../ui';
+import { useCameraScan } from './lookupParts';
 import { useScannerKeys } from './useScannerKeys';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -177,8 +178,6 @@ function MountForm({ view, preselect, onScan }: { view: MountView; preselect: st
 
 /** Mount: place waiting chips into a free fixture's slots, then start the run. */
 export function Mount({ params }: ScreenProps<'Mount'>) {
-  const toast = useToast();
-  const { native } = useApp();
   const types = useView((a) => a.listChipTypes(), []);
   const preselect = params?.chipId;
   const preType = useView(async (a) => (preselect ? (await a.chipDetail(preselect as ChipId)).chipType.id : null), [preselect]);
@@ -187,19 +186,11 @@ export function Mount({ params }: ScreenProps<'Mount'>) {
   const view = useView((a) => (chipTypeId ? a.mountView(chipTypeId) : Promise.resolve(null)), [chipTypeId]);
   const onScan = useRef<(code: string) => void>(() => {});
 
-  const scanWithCamera = async () => {
-    if (!native.cameraScanAvailable) return toast('Camera scan works on the phone');
-    try {
-      const c = await native.scanBarcode();
-      if (c) onScan.current(c);
-    } catch (e) {
-      toast(message(e));
-    }
-  };
+  const scanWithCamera = useCameraScan((c) => onScan.current(c));
 
   const v = view.data;
   return (
-    <Screen title="Mount" sub={v ? `${v.chipType.name} · only ${v.chipType.name} fixtures shown` : ' '} back actions={<IconButton icon="scan" label="Scan with camera" onClick={() => void scanWithCamera()} />}>
+    <Screen title="Mount" sub={v ? `${v.chipType.name} · only ${v.chipType.name} fixtures shown` : ' '} back actions={<IconButton icon="scan" label="Scan chip with camera" onClick={() => void scanWithCamera()} />}>
       <Body>
         {(types.data?.length ?? 0) > 1 && chipTypeId && (
           <Panel>

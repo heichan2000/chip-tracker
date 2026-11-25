@@ -1,6 +1,9 @@
 import { forwardRef } from 'react';
+import { useApp } from '../app/AppContext';
 import type { Nav } from '../app/nav';
 import type { ChipId, NextAction, StatusBadge } from '../data';
+import { Field, IconButton, useToast } from '../ui';
+import { isScanEnd } from './useScannerKeys';
 import './lookup.css';
 
 /** A chip status badge as the data layer labels and tones it (EXPECTED · … · REWORK ×n · FAIL · REJECTED). */
@@ -50,7 +53,7 @@ export function openNext(nav: Nav, how: 'push' | 'replace', a: NextAction, chip:
 }
 
 /**
- * 48px barcode field. A USB-C scanner types like a keyboard and ends with Enter, so Enter submits.
+ * 48px barcode field. A USB-C scanner types like a keyboard and ends with Enter (or Tab), so both submit.
  * No autocorrect or capitalisation, so scanned codes arrive exactly as printed.
  */
 export const BarcodeInput = forwardRef<HTMLInputElement, {
@@ -61,7 +64,9 @@ export const BarcodeInput = forwardRef<HTMLInputElement, {
   placeholder?: string;
   autoFocus?: boolean;
   label?: string;
-}>(function BarcodeInput({ id, value, onChange, onEnter, placeholder, autoFocus, label }, ref) {
+  /** Select the text on focus, so the next scan replaces it. */
+  selectOnFocus?: boolean;
+}>(function BarcodeInput({ id, value, onChange, onEnter, placeholder, autoFocus, label, selectOnFocus }, ref) {
   return (
     <input
       ref={ref}
@@ -77,12 +82,51 @@ export const BarcodeInput = forwardRef<HTMLInputElement, {
       spellCheck={false}
       enterKeyHint="search"
       onChange={(e) => onChange(e.target.value)}
+      onFocus={selectOnFocus ? (e) => e.currentTarget.select() : undefined}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') {
+        if (isScanEnd(e) && (e.key === 'Enter' || e.currentTarget.value.trim())) {
           e.preventDefault();
           onEnter(e.currentTarget.value);
         }
       }}
     />
+  );
+});
+
+/** Opens the camera scanner; a code goes to `onCode`, a failure (or no camera) to a toast. */
+export function useCameraScan(onCode: (code: string) => void): () => Promise<void> {
+  const { native } = useApp();
+  const toast = useToast();
+  return async () => {
+    try {
+      const code = (await native.scanBarcode())?.trim();
+      if (code) onCode(code);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e));
+    }
+  };
+}
+
+/**
+ * "Chip barcode" field with the camera scan button beside it. A camera scan fills the field and
+ * submits, exactly like a USB scan ending in Enter.
+ */
+export const ChipCodeField = forwardRef<HTMLInputElement, { value: string; onChange: (v: string) => void; onEnter: (v: string) => void; autoFocus?: boolean }>(function ChipCodeField(
+  { value, onChange, onEnter, autoFocus },
+  ref,
+) {
+  const camera = useCameraScan((code) => {
+    onChange(code);
+    onEnter(code);
+  });
+  return (
+    <Field label="Chip barcode">
+      {(id) => (
+        <div className="withbtn">
+          <BarcodeInput ref={ref} id={id} value={value} onChange={onChange} onEnter={onEnter} placeholder="Scan or type chip ID" autoFocus={autoFocus} selectOnFocus />
+          <IconButton icon="scan" label="Scan chip with camera" large onClick={() => void camera()} />
+        </div>
+      )}
+    </Field>
   );
 });

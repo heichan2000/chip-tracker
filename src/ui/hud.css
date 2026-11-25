@@ -69,6 +69,8 @@ button { font: inherit; color: inherit; }
 .in[aria-invalid='true'] { border-color: var(--amber); }
 .in[readonly] { color: var(--cyan); border-style: dashed; }
 select.in { appearance: auto; }
+.withbtn { display: flex; gap: var(--space-2); }
+.withbtn > .in { flex: 1; min-width: 0; }
 .field { display: flex; flex-direction: column; }
 .field .err { font: var(--font-sub); color: var(--amber); margin-top: var(--space-1); }
 .unitwrap { position: relative; }

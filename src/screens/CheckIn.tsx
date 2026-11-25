@@ -5,7 +5,8 @@ import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipId, ChipTypeId, CheckInResult, CheckInSessionRow, FieldDef, FieldDefId, FieldValue } from '../data';
-import { Badge, Body, Button, Caption, Chip, ChipGroup, Field, IconButton, Panel, PassFail, Photo, Row, SaveButton, Screen, Segmented, Track, formatUm, useToast, type PassFailValue } from '../ui';
+import { Badge, Body, Button, Caption, Chip, ChipGroup, Panel, PassFail, Photo, Row, SaveButton, Screen, Segmented, Track, formatUm, useToast, type PassFailValue } from '../ui';
+import { ChipCodeField } from './lookupParts';
 import { useScannerKeys } from './useScannerKeys';
 
 type Result = 'accept' | 'reject';
@@ -34,7 +35,7 @@ const statusLine: CSSProperties = { display: 'flex', justifyContent: 'space-betw
 const linkButton: CSSProperties = { border: 'none', background: 'none', color: 'var(--ink-muted)', font: 'inherit', letterSpacing: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 'var(--space-3) 0', margin: 'calc(-1 * var(--space-3)) 0' };
 
 /** Check-In: walk the expected list, check and pre-measure each chip, accept or reject (handoff §7.2). */
-export function CheckIn(_props: ScreenProps<'CheckIn'>) {
+export function CheckIn({ params }: ScreenProps<'CheckIn'>) {
   const nav = useNav();
   const toast = useToast();
   const { adapter, native } = useApp();
@@ -59,17 +60,30 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
   const saved = useRef<CheckInResult | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(savedTimer.current), []);
+  /** A code that arrived before the view loaded: from Scan (params) or a scan right after opening. */
+  const arrived = useRef(params?.code?.trim() ?? '');
+  const [filled, setFilled] = useState({ n: 0, scanned: '' });
 
-  // A (re)loaded view puts the next expected chip in the barcode field and resets the form.
+  // A (re)loaded view resets the form and puts the next expected chip in the barcode field,
+  // unless a scanned code is waiting: that one goes in and moves on, as if just scanned.
   useEffect(() => {
     if (!v) return;
-    setCode(v.current?.chipCode ?? '');
+    const scanned = arrived.current;
+    arrived.current = '';
+    setCode(scanned || (v.current?.chipCode ?? ''));
     setValues(freshValues(v.fields));
     setPhotos({});
     setResult('accept');
     setReason(null);
-    requestAnimationFrame(() => barcode.current?.select());
+    setFilled((f) => ({ n: f.n + 1, scanned }));
   }, [v]);
+  // After the filled code is on screen: select it, so the next scan replaces it instead of appending.
+  useEffect(() => {
+    if (!filled.n) return;
+    barcode.current?.select();
+    if (filled.scanned) void confirmCode(filled.scanned);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per fill
+  }, [filled]);
 
   /** Enter in the barcode field (or a scan): warn about chips already past Check-In, else go to the first measurement. */
   const confirmCode = async (raw: string) => {
@@ -92,20 +106,14 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
   };
 
   const takeCode = (c: string) => {
+    if (!v) {
+      arrived.current = c; // the loaded view picks it up
+      return;
+    }
     setCode(c);
     void confirmCode(c);
   };
-  useScannerKeys(takeCode);
-
-  const scanWithCamera = async () => {
-    if (!native.cameraScanAvailable) return toast('Camera scan works on the phone');
-    try {
-      const c = await native.scanBarcode();
-      if (c) takeCode(c);
-    } catch (e) {
-      toast(message(e));
-    }
-  };
+  useScannerKeys(takeCode, setCode);
 
   const importList = async () => {
     if (!v?.chipType) return;
@@ -175,7 +183,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
   const title = v?.chipType ? `${v.chipType.name} · ${p ? `${p.done} of ${p.total} expected` : 'no expected list'}` : ' ';
 
   return (
-    <Screen title="Check-In" sub={title} back actions={<IconButton icon="scan" label="Scan with camera" onClick={() => void scanWithCamera()} />}>
+    <Screen title="Check-In" sub={title} back>
       <Body>
         {view.status === 'error' && <Caption>{view.error.message}</Caption>}
         {v && !v.chipType && (
@@ -190,30 +198,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
                 <Segmented label="Chip type" options={types.data!.map((t) => ({ value: t.id, label: t.name }))} value={v.chipType.id} onChange={(id) => setChipTypeId(id as ChipTypeId)} />
               </div>
             )}
-            <Field label="Chip barcode">
-              {(id) => (
-                <input
-                  id={id}
-                  ref={barcode}
-                  className="in"
-                  autoFocus
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  enterKeyHint="next"
-                  placeholder="Scan or type chip ID"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void confirmCode(code);
-                    }
-                  }}
-                />
-              )}
-            </Field>
+            <ChipCodeField ref={barcode} value={code} onChange={setCode} onEnter={(c) => void confirmCode(c)} autoFocus />
             <div style={statusLine}>
               <span style={{ color: typing ? 'var(--ink-muted)' : 'var(--cyan)' }}>{typing ? '○ SCANNER PAUSED' : '● USB SCANNER READY'}</span>
               <button type="button" style={linkButton} onClick={() => void importList()}>

@@ -12,6 +12,9 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return h.toString(16).padStart(8, '0') + bytes.length.toString(16);
 }
 
+/** Playwright can stand in for the camera: `window.__cameraScan = async () => 'CODE'`. */
+const cameraStub = () => (globalThis as { __cameraScan?: () => Promise<string | null> }).__cameraScan;
+
 /**
  * Browser dev and Playwright. No snapshots, camera scan or xlsx files; photos live in memory as
  * object URLs for the session.
@@ -45,9 +48,13 @@ export function createBrowserNative(): Native {
       return photos.get(relPath) ?? '';
     },
     async scanBarcode() {
-      return null;
+      const stub = cameraStub();
+      if (!stub) throw new Error('Camera scan works on the phone.');
+      return stub();
     },
-    cameraScanAvailable: false,
+    get cameraScanAvailable() {
+      return cameraStub() != null;
+    },
     async exportXlsx() {
       return false;
     },
