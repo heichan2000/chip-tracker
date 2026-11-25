@@ -954,6 +954,6 @@ export interface DataAdapter {
   // Settings and Excel
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
-  /** One sheet per chip type (chips × fields), one passes sheet per chip type, raw values, field definitions. */
+  /** One sheet per chip type (chips × fields, reason, final result), one passes sheet per chip type, Events, Edits, raw values, field definitions. */
   buildExportSheets(): Promise<XlsxSheet[]>;
 }
