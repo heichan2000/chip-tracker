@@ -33,6 +33,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Chip Tracker",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -48,7 +49,8 @@
         "installMode": "currentUser"
       },
       "wix": {
-        "language": "en-US"
+        "language": "en-US",
+        "upgradeCode": "e7c2a9af-7897-5199-8431-b2c9d8702dc8"
       }
     }
   }
