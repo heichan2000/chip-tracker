@@ -18,6 +18,9 @@ const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', '
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 
+/** The local calendar day as yyyy-mm-dd (an export made at 00:30 is named for that day, not UTC's). */
+export const localDay = (d = new Date()): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
 /** "TODAY 07:48", "YESTERDAY 16:02", "NOV 21 08:05" (year added when it isn't this year). Local time. */
 export function formatWhen(iso: string, now = new Date()): string {
   const d = new Date(iso);
