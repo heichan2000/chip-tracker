@@ -55,6 +55,10 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
   const polish = d.polish;
   const polishing = !!polish && d.currentPhase?.key === polish.key;
   const polishLogged = !!polish && d.passes.some((p) => p.phaseKey === polish.key);
+  // Before the last used phase ahead of polish, the polish action skips a phase: say so.
+  const prePolish = polish ? d.phases.filter((p) => p.used && p.position < polish.position).at(-1) : undefined;
+  const skips = !!prePolish && !polishLogged && (d.currentPhase?.position ?? -1) < prePolish.position;
+  const polishVerb = polishLogged ? 'CONTINUE' : skips ? 'SKIP TO' : 'START';
 
   const pickPhase = async (p: PhaseView) => {
     if (!open || p.key === d.currentPhase?.key) return;
@@ -97,7 +101,7 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
   return (
     <Screen
       title={d.fixtureLabel}
-      sub={`${d.chipType.name} · Grind & Polish · ${d.recipe ? `recipe ${d.recipe.label}` : `setup v${d.setupVersion}`}`}
+      sub={`${d.chipType.name} · Grind & Polish · ${d.recipe ? d.recipe.label : `setup v${d.setupVersion}`}`}
       back
       actions={<IconButton icon="camera" label="Take a photo" onClick={() => nav.push('Photo', s.chipId ? { chipId: s.chipId } : undefined)} />}
     >
@@ -159,7 +163,7 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
         )}
         {open && polish && (
           <Button variant="secondary" onClick={() => void toPolish()}>
-            <MuText>{polish.oneAtATime ? `${polishLogged ? 'CONTINUE' : 'START'} ${polish.label} POLISH · ONE AT A TIME` : `LOG A BATCH POLISH PASS · ${polish.label}`}</MuText>
+            <MuText>{polish.oneAtATime ? `${polishVerb} ${polish.label} POLISH · ONE AT A TIME` : `LOG A BATCH POLISH PASS · ${polish.label}`}</MuText>
           </Button>
         )}
         {open && polish && !polish.oneAtATime && polishLogged && (

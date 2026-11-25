@@ -68,6 +68,11 @@ test('Pass entry: scanning a film label that is not in the app offers to add it'
 
 test('Polish one at a time: add the 0.5 µm film there', async ({ page }) => {
   await freshRun(page);
+  // One line under the fixture name; the polish action says it skips 3 µm from 9 µm.
+  const sub = page.locator('.bar .sub');
+  await expect(sub).toHaveText(/^LPDN2 · Grind & Polish · v\d+$/);
+  expect(await sub.evaluate((el) => el.getClientRects().length === 1 && el.scrollHeight <= parseFloat(getComputedStyle(el).lineHeight) * 1.5)).toBe(true);
+  await expect(button(page, /POLISH · ONE AT A TIME/)).toHaveText('SKIP TO 0.5 µm POLISH · ONE AT A TIME');
   await button(page, /POLISH · ONE AT A TIME/).click();
   await expectScreen(page, 'PolishOne');
   const film = page.getByLabel('Film used');
