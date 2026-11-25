@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../app/AppContext';
 import { renderDataField, fromUiValue, toUiValue } from '../app/fieldDef';
-import { useNav } from '../app/nav';
+import { useLeaveGuard, useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipId, ChipTypeId, CheckInResult, CheckInSessionRow, FieldDef, FieldDefId, FieldValue } from '../data';
@@ -63,6 +63,8 @@ export function CheckIn({ params }: ScreenProps<'CheckIn'>) {
   /** A code that arrived before the view loaded: from Scan (params) or a scan right after opening. */
   const arrived = useRef(params?.code?.trim() ?? '');
   const [filled, setFilled] = useState({ n: 0, scanned: '' });
+  // A half-filled chip: Back asks before throwing the entries away (a scanned code alone is not worth asking).
+  useLeaveGuard(Object.values(values).some((x) => x != null && x !== '') || Object.values(photos).some((p) => p.length > 0) || reason.trim() !== '', 'Discard this check-in?');
 
   // A (re)loaded view resets the form and puts the next expected chip in the barcode field,
   // unless a scanned code is waiting: that one goes in and moves on, as if just scanned.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../app/AppContext';
 import { fromUiValue, toFieldDefLike, toUiValue } from '../app/fieldDef';
-import { useNav } from '../app/nav';
+import { useLeaveGuard, useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import { formatDuration, type FieldDef, type FieldDefId, type FieldInput, type FieldValue, type FixtureRunView, type LogPassResult, type PassEntryView, type PhaseKey, type RunId, type ToolView, type ToolsView } from '../data';
@@ -45,6 +45,10 @@ function seedFor(view: PassEntryView, key: PhaseKey | null): Values {
   return out;
 }
 
+/** The batch inputs as one comparable string: blanks and key order do not count. */
+const typed = (phase: PhaseKey | null, batch: Values, dur: string) =>
+  JSON.stringify([phase, dur.trim(), Object.entries(batch).filter(([, v]) => v != null && v !== '').sort(([a], [b]) => a.localeCompare(b))]);
+
 function Entry({ view, run, tools, toolTypes, onToolsChanged }: Loaded & { onToolsChanged: () => void }) {
   const nav = useNav();
   const toast = useToast();
@@ -68,6 +72,15 @@ function Entry({ view, run, tools, toolTypes, onToolsChanged }: Loaded & { onToo
   const [picked, setCur] = useState<number | null>(view.slots[0]?.slot ?? null);
   const [entry, setEntry] = useState('');
   const result = useRef<LogPassResult | null>(null);
+
+  // Back asks before throwing away anything typed; the seeded presets alone are not input.
+  const [untouched] = useState(() => typed(firstPhase, seedFor(view, firstPhase), durText));
+  const dirty =
+    typed(phaseKey, batch, durText) !== untouched ||
+    Object.keys(vals).length > 0 ||
+    entry !== '' ||
+    Object.values(slotExtra).some((m) => Object.values(m).some((x) => x != null && x !== ''));
+  useLeaveGuard(dirty, 'Discard this pass?');
 
   const phase = view.phases.find((p) => p.key === phaseKey) ?? null;
   const switchTo = phase ? (view.phases.find((p) => p.position > phase.position && p.used) ?? null) : null;
@@ -203,7 +216,7 @@ function Entry({ view, run, tools, toolTypes, onToolsChanged }: Loaded & { onToo
   const done = () => {
     const r = result.current!;
     toast(`Pass ${r.passNo} logged for ${r.readings} ${r.readings === 1 ? 'chip' : 'chips'}.${r.nearSlots.length ? ` Slot ${r.nearSlots.join(', ')} near a film switch.` : ''}`);
-    nav.back();
+    nav.leave();
   };
 
   const phaseCols = { gridTemplateColumns: `repeat(${Math.max(1, view.phases.length)}, minmax(0, 1fr))` } as CSSProperties;
