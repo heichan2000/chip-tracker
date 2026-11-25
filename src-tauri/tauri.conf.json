@@ -13,8 +13,11 @@
     "windows": [
       {
         "title": "Chip Tracker",
-        "width": 412,
-        "height": 915,
+        "width": 1280,
+        "height": 720,
+        "minWidth": 1024,
+        "minHeight": 600,
+        "center": true,
         "resizable": true,
         "fullscreen": false
       }
@@ -23,7 +26,7 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/photos/**"]
+        "scope": ["$APPLOCALDATA/photos/**"]
       }
     }
   },
@@ -39,6 +42,14 @@
     ],
     "android": {
       "minSdkVersion": 31
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      },
+      "wix": {
+        "language": "en-US"
+      }
     }
   }
 }

@@ -158,7 +158,9 @@ pub fn run() {
             if cfg!(debug_assertions) {
                 app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
             }
-            let data_dir = app.path().app_data_dir()?;
+            // Local, not Roaming, AppData on Windows: roamed or redirected folders break SQLite WAL.
+            // Android resolves both to the same directory.
+            let data_dir = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db = Db::open(data_dir.join("chip-tracker.db"))?;
             app.manage(AppState { db, data_dir });
