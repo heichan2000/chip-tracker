@@ -6,6 +6,20 @@ const top = (s: NavState) => topEntry(s).screen;
 const names = (s: NavState) => s.stacks[s.tab].map((e) => e.screen);
 
 describe('nav reducer', () => {
+  it('goto opens a tab at the given stack (the laptop rail), asking first when the top screen has unsaved input', () => {
+    const s = run({ type: 'push', entry: { screen: 'CheckIn' } }, { type: 'goto', tab: 'home', entries: [{ screen: 'Home' }, { screen: 'GrindPolish' }] });
+    expect(names(s)).toEqual(['Home', 'GrindPolish']);
+    const chips = run({ type: 'goto', tab: 'chips', entries: [{ screen: 'Chips' }] });
+    expect(chips.tab).toBe('chips');
+    expect(names(chips)).toEqual(['Chips']);
+    const guarded = run({ type: 'push', entry: { screen: 'CheckIn' } });
+    const asked = navReducer(navReducer(guarded, { type: 'guard', key: topEntry(guarded).key, message: 'Discard this check-in?' }), { type: 'goto', tab: 'chips', entries: [{ screen: 'Chips' }] });
+    expect(asked.sheet?.sheet).toBe('LeaveConfirm');
+    expect(top(asked)).toBe('CheckIn');
+    const discarded = navReducer(asked, { type: 'leave', then: { type: 'goto', tab: 'chips', entries: [{ screen: 'Chips' }] } });
+    expect(discarded.tab).toBe('chips');
+  });
+
   it('starts on Home with every tab at its root', () => {
     const s = initialNav();
     expect(s.tab).toBe('home');

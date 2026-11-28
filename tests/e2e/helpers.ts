@@ -35,4 +35,15 @@ export async function expectScreen(page: Page, id: string): Promise<void> {
 export async function openApp(page: Page, query = ''): Promise<void> {
   await page.goto(`/${query}`);
   await expect(page.locator('.scr[data-screen]').first()).toBeVisible({ timeout: 30_000 });
+  // An empty app asks who is logging first; the demo seed has already picked Mina.
+  if (!query.includes('demo')) await pickOperator(page, 'Test operator');
+}
+
+/** Answers Who's logging? by typing a name and pressing Enter (adds the name the first time). */
+export async function pickOperator(page: Page, name: string): Promise<void> {
+  const picker = page.locator('[data-picker="operator"]');
+  await expect(picker).toBeVisible();
+  await page.locator('#who-name').fill(name);
+  await page.keyboard.press('Enter');
+  await expect(picker).toBeHidden();
 }

@@ -330,15 +330,20 @@ async function expectedRows(db: Db, chipTypeId?: ChipTypeId): Promise<ExpectedRo
   return rows.map((r) => ({ rowId: str(r, 'id'), listId: str(r, 'list_id'), listName: str(r, 'name'), chipId: str(r, 'chip_id') as ChipId, chipCode: str(r, 'chip_code'), status: str(r, 'status') }));
 }
 
-export async function expectedProgress(db: Db, chipTypeId: ChipTypeId): Promise<{ current: ExpectedChipRef | null; progress: { done: number; total: number } | null; allDone: boolean }> {
+export async function expectedProgress(
+  db: Db,
+  chipTypeId: ChipTypeId,
+): Promise<{ current: ExpectedChipRef | null; upcoming: ExpectedChipRef[]; progress: { done: number; total: number } | null; allDone: boolean }> {
   const rows = await expectedRows(db, chipTypeId);
   const cur = rows.find((r) => r.status === 'expected');
   const listId = cur?.listId ?? rows[rows.length - 1]?.listId;
-  if (!listId) return { current: null, progress: null, allDone: false };
+  if (!listId) return { current: null, upcoming: [], progress: null, allDone: false };
   const inList = rows.filter((r) => r.listId === listId);
   const done = inList.filter((r) => r.status !== 'expected').length;
+  const ref = (r: (typeof rows)[number]): ExpectedChipRef => ({ chipId: r.chipId, chipCode: r.chipCode, listName: r.listName });
   return {
-    current: cur ? { chipId: cur.chipId, chipCode: cur.chipCode, listName: cur.listName } : null,
+    current: cur ? ref(cur) : null,
+    upcoming: inList.filter((r) => r.status === 'expected').map(ref),
     progress: { done, total: inList.length },
     allDone: !cur,
   };
@@ -385,7 +390,7 @@ export async function defaultCheckInType(db: Db): Promise<ChipTypeId | null> {
 
 export async function checkInView(db: Db, now: Date, chipTypeId?: ChipTypeId): Promise<CheckInView> {
   const typeId = chipTypeId ?? (await defaultCheckInType(db));
-  if (!typeId) return { chipType: null, current: null, progress: null, allDone: false, fields: [], rejectReasons: [], rejectReasonListId: null, session: [] };
+  if (!typeId) return { chipType: null, current: null, upcoming: [], progress: null, allDone: false, fields: [], rejectReasons: [], rejectReasonListId: null, session: [] };
   const setup = await db.setup(typeId);
   const p = await expectedProgress(db, typeId);
   const list = listFor(setup, 'reject_reason');

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { version } from '../../package.json';
 import { useApp } from '../app/AppContext';
+import { useOperator } from '../app/operator';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipTypeId } from '../data';
@@ -15,6 +16,7 @@ export function Settings(_props: ScreenProps<'Settings'>) {
   return (
     <Screen title="Settings" sub="Backup, export, scanner, display" back>
       <Body>
+        <WhoIsLoggingPanel />
         <Backup />
         <Excel />
         <Panel title="Scanner" delay={2}>
@@ -55,6 +57,23 @@ function useSnapshots() {
   }, [native]);
   useEffect(reload, [reload]);
   return { list, reload };
+}
+
+/** The device's operator: every record saved here carries this name until someone switches. */
+function WhoIsLoggingPanel() {
+  const { view, switchOperator } = useOperator();
+  return (
+    <Panel title="Who's logging">
+      <div className="withbtn">
+        <div style={{ flex: 1 }}>
+          <KV k="Logging as" v={view?.current?.name ?? '—'} />
+        </div>
+        <Button variant="secondary" onClick={switchOperator}>
+          SWITCH
+        </Button>
+      </div>
+    </Panel>
+  );
 }
 
 function Backup() {

@@ -314,6 +314,8 @@ export interface CheckInView {
   chipType: ChipTypeRef | null;
   /** Next chip on the expected list (in import order), or null. */
   current: ExpectedChipRef | null;
+  /** Chips on the current expected list still to check in, in import order (current first). */
+  upcoming: ExpectedChipRef[];
   /** Progress on the current expected list: "n of N expected". Null when no list. */
   progress: { done: number; total: number } | null;
   /** An expected list exists and every chip on it is checked in. */

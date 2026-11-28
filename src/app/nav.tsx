@@ -22,6 +22,8 @@ export interface Nav {
   /** Marks a stack entry as having unsaved input (message) or not (null). Use useLeaveGuard. */
   guard: (key: number, message: string | null) => void;
   switchTab: (tab: TabId) => void;
+  /** Open `tab` with exactly `entries` as its stack. */
+  goto: (tab: TabId, entries: readonly EntryInit[]) => void;
   openSheet: <S extends SheetId>(sheet: S, params: SheetParams[S]) => void;
   closeSheet: () => void;
 }
@@ -95,6 +97,7 @@ export function NavProvider({ children, initial }: { children: ReactNode; initia
       },
       guard: (key, message) => dispatch({ type: 'guard', key, message }),
       switchTab: (tab) => dispatch({ type: 'switchTab', tab }),
+      goto: (tab, entries) => dispatch({ type: 'goto', tab, entries }),
       openSheet: (sheet, params) => dispatch({ type: 'openSheet', sheet: { sheet, params } as never }),
       closeSheet: () => dispatch({ type: 'closeSheet' }),
     }),
