@@ -81,7 +81,7 @@ kbd, .kbd { display: inline-flex; align-items: center; justify-content: center; 
 .lt-tbl { width: 100%; border-collapse: collapse; font: var(--font-body-sm); font-variant-numeric: tabular-nums; }
 .lt-tbl th { text-align: left; font: var(--font-micro); letter-spacing: var(--tracking-micro); color: var(--ink-muted); text-transform: uppercase; font-weight: 400; padding: 0 var(--space-2) var(--space-1h); border-bottom: 1px solid var(--line); white-space: nowrap; height: var(--row-dense); vertical-align: bottom; position: sticky; top: 0; background: var(--surface-2); }
 .lt-tbl th.r, .lt-tbl td.r { text-align: right; }
-.lt-tbl td { height: var(--row-dense); padding: 0 var(--space-2); border-bottom: 1px solid var(--line-soft); white-space: nowrap; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
+.lt-tbl td { height: calc(var(--row-dense) - 1px); padding: 0 var(--space-2); border-bottom: 1px solid var(--line-soft); white-space: nowrap; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; }
 .lt-tbl td.id { color: var(--amber); }
 .lt-tbl td.m { color: var(--ink-muted); }
 .lt-tbl td.cy { color: var(--cyan); }

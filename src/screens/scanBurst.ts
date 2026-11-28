@@ -3,9 +3,9 @@
  * keys faster than a person types, ending in Enter or Tab, is a scan. The field gets back the value
  * it had before the burst, and the code goes to the scan handler. A scan never lands in a reading.
  *
- * A USB scanner sends a key every few milliseconds; the fastest typist leaves 50 ms or more.
+ * A USB scanner sends a key every few milliseconds. A person may roll two keys closer than 50 ms, never four in a row.
  */
-export const BURST_GAP_MS = 30;
+export const BURST_GAP_MS = 50;
 export const BURST_MIN_CHARS = 4;
 
 export interface BurstTracker {
