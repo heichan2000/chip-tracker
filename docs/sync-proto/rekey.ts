@@ -116,8 +116,38 @@ const HLC_FROM: Record<string, string> = {
   value_edits: 'edited_at', expected_lists: 'created_at', expected_chips: 'created_at', photos: 'created_at', saved_views: 'created_at',
 };
 
+/**
+ * setup_versions and recipes lose their table-level UNIQUE on the version number (two devices can both
+ * make a v2). SQLite can only drop it by rebuilding the table. Foreign keys stay on: they are deferred,
+ * the old rows are copied with their rowids, and the commit checks every reference.
+ */
+const SYNC = 'created_at TEXT NOT NULL, updated_at TEXT NOT NULL, device_id TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0';
+const rebuild = (tbl: string, create: string, cols: string) => [
+  `CREATE TEMP TABLE copy_${tbl} AS SELECT rowid AS rid, ${cols} FROM ${tbl}`,
+  `DROP TABLE ${tbl}`,
+  create,
+  `INSERT INTO ${tbl} (rowid, ${cols}) SELECT rid, ${cols} FROM temp.copy_${tbl} ORDER BY rid`,
+  `DROP TABLE temp.copy_${tbl}`,
+];
+const REBUILD = [
+  'PRAGMA defer_foreign_keys = ON',
+  ...rebuild(
+    'setup_versions',
+    `CREATE TABLE setup_versions (id TEXT PRIMARY KEY, chip_type_id TEXT NOT NULL REFERENCES chip_types(id), version INTEGER NOT NULL, notes TEXT, ${SYNC}, based_on_id TEXT REFERENCES setup_versions(id), hlc INTEGER)`,
+    'id, chip_type_id, version, notes, created_at, updated_at, device_id, deleted',
+  ),
+  'CREATE INDEX setup_versions_by_type ON setup_versions(chip_type_id, version)',
+  ...rebuild(
+    'recipes',
+    `CREATE TABLE recipes (id TEXT PRIMARY KEY, chip_type_id TEXT NOT NULL REFERENCES chip_types(id), step_key TEXT NOT NULL, version INTEGER NOT NULL, values_json TEXT NOT NULL, change_note TEXT, ${SYNC}, based_on_id TEXT REFERENCES recipes(id), hlc INTEGER)`,
+    'id, chip_type_id, step_key, version, values_json, change_note, created_at, updated_at, device_id, deleted',
+  ),
+  'CREATE INDEX recipes_by_type ON recipes(chip_type_id, step_key, version)',
+];
+
 /** Columns and tables 002 adds (only those the prototype needs; the design lists the rest). */
 export const SCHEMA_002: string[] = [
+  ...REBUILD,
   'CREATE TABLE operators (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, device_id TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE sync_sets (id TEXT PRIMARY KEY, tbl TEXT NOT NULL, row_id TEXT NOT NULL, col TEXT NOT NULL, value TEXT, base_ids TEXT NOT NULL, head_event_id TEXT, hlc INTEGER NOT NULL, at TEXT NOT NULL, device_id TEXT NOT NULL, operator_id TEXT REFERENCES operators(id))',
   'CREATE INDEX sync_sets_by_row ON sync_sets(tbl, row_id, col)',
@@ -125,7 +155,7 @@ export const SCHEMA_002: string[] = [
   'ALTER TABLE chip_events ADD COLUMN base_event_id TEXT REFERENCES chip_events(id)',
   'ALTER TABLE chip_events ADD COLUMN setup_version_id TEXT REFERENCES setup_versions(id)',
   'ALTER TABLE value_edits ADD COLUMN base_ids TEXT',
-  ...Object.keys(HLC_FROM).map((tbl) => `ALTER TABLE ${tbl} ADD COLUMN hlc INTEGER`),
+  ...Object.keys(HLC_FROM).filter((tbl) => tbl !== 'setup_versions' && tbl !== 'recipes').map((tbl) => `ALTER TABLE ${tbl} ADD COLUMN hlc INTEGER`),
 ];
 
 /**

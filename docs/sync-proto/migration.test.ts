@@ -82,6 +82,9 @@ describe('migration 002 on the real schema', () => {
     expect(await hlcMonotonic(h.transport)).toEqual([]);
     const lp = (await a.listChipTypes()).find((x) => x.name === 'LPDN2')!;
     expect(lp.id).toBe(ids.chipType('LPDN2'));
+    // the rebuilt tables take a second v2: the version number is no longer unique
+    const v = (await h.transport.query('SELECT * FROM setup_versions WHERE chip_type_id = ? LIMIT 1', [lp.id]))[0]!;
+    await h.transport.tx([{ sql: 'INSERT INTO setup_versions (id, chip_type_id, version, notes, created_at, updated_at, device_id, deleted) VALUES (?, ?, ?, NULL, ?, ?, ?, 0)', params: ['twin', lp.id, v['version'] as number, '2026-12-01', '2026-12-01', 'laptop'] }]);
     const some = (await a.chips()).rows[0]!;
     expect(some.chipId).toBe(ids.chip(some.chipCode));
   }, 120_000);
