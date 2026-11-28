@@ -146,6 +146,33 @@ describe('migration 002 on the real schema', () => {
     expect(sets).toEqual([{ tbl: 'records', value: '1' }]);
   });
 
+  it('laptops that logged before sync: one template v1 and one chip id on both; a hand-edited v1 stays apart', async () => {
+    const laptop = async (start: string, edit = false) => {
+      const h = await freshAdapter(start);
+      const lp = await h.adapter.createChipTypeFromTemplate('lpdn2');
+      if (edit) await h.transport.tx([{ sql: "UPDATE field_defs SET label = 'Height' WHERE stable_key = 'above_square'" }]);
+      const s = await h.adapter.getSetup(lp);
+      await h.adapter.checkIn({ chipTypeId: lp, chipCode: 'X-1', result: 'accept', values: values(s, { ...checksOk, above_square: 150 }) });
+      await migrate002(h.transport, `laptop-${start}`);
+      expect(await clean(h.transport)).toEqual({ fk: [], integrity: 'ok' });
+      const one = async (sql: string) => (await h.transport.query(sql)).map((r) => Object.values(r).join(' ')).sort();
+      return {
+        versions: await one('SELECT id, version FROM setup_versions'),
+        fields: await one('SELECT id FROM field_defs'),
+        recipes: await one('SELECT id FROM recipes'),
+        chip: await one("SELECT id, setup_version_id FROM records WHERE kind = 'chip'"),
+        current: await one("SELECT value FROM sync_sets WHERE col = 'current_setup'"),
+      };
+    };
+    const A = await laptop('2026-12-01T08:00:00Z');
+    const B = await laptop('2026-12-01T09:30:00Z');
+    const C = await laptop('2026-12-01T10:00:00Z', true);
+    console.log('pre-sync laptops', JSON.stringify({ A: A.versions, B: B.versions, C: C.versions }));
+    expect(B).toEqual(A);
+    expect(C.versions).not.toEqual(A.versions);
+    expect(C.chip[0]!.split(' ')[0]).toBe(A.chip[0]!.split(' ')[0]); // the same chip either way
+  });
+
   it('legacy typed reasons "Chip >5µm" and "Chip <5µm": two items, and each old key resolves to its own label', async () => {
     const P = await freshAdapter('2026-11-20T08:00:00Z');
     const lp = await P.adapter.createChipTypeFromTemplate('lpdn2');

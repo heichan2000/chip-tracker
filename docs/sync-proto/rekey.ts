@@ -1,11 +1,11 @@
 // THROWAWAY PROTOTYPE for docs/2026-11-24-sync-and-operators-design.md §8. Not product code.
-// Migration 002's planning step on the real schema (src/data/migrations/001-init.ts): the re-key map,
+// The sync migration's planning step (named 002 here; 003 once the operator migration lands as 002) on the real schema (src/data/migrations/001-init.ts): the re-key map,
 // the generic FK-driven re-key, and the backfills (base_event_id, setup_version_id, hlc, register writes,
 // choice aliases). TypeScript plans; one transaction runs it all.
 import iceman from '../../src/data/templates/iceman.json';
 import lpdn2 from '../../src/data/templates/lpdn2.json';
 import type { Row, SqlTransport, Statement } from '../../src/data/transport';
-import { ids, K, nameKey, v5 } from './ids';
+import { ids, K, nameKey, sha256, v5 } from './ids';
 
 type Map2 = Map<string, Map<string, string>>;
 const s = (r: Row, c: string) => String(r[c]);
@@ -84,6 +84,32 @@ export async function buildMap(t: SqlTransport): Promise<RekeyPlan> {
     (await q('SELECT id, list_id, chip_id FROM expected_chips ORDER BY rowid')).map((r) => ({ id: s(r, 'id'), key: ids.expectedChip(nid('expected_lists', s(r, 'list_id')), nid('records', s(r, 'chip_id'))), live: true })),
     (k) => k,
   );
+  // A v1 made from a template: its id is v5 of chip type, template key and a hash of its definitions, so
+  // every laptop that made LPDN2 from one template before sync holds the same v1. A v1 from another
+  // template, or edited by hand, hashes differently and stays its own version.
+  const tplVersions = await q("SELECT v.id, v.chip_type_id, v.notes, ct.template_key FROM setup_versions v JOIN chip_types ct ON ct.id = v.chip_type_id WHERE v.version = 1 AND ct.template_key IS NOT NULL ORDER BY v.rowid");
+  const vMap = new Map<string, string>();
+  const defs: Record<string, { id: string; key: string; live: boolean }[]> = { step_defs: [], phase_defs: [], field_defs: [], layer_defs: [] };
+  for (const v of tplVersions) {
+    const vid = s(v, 'id');
+    const steps = await q('SELECT id, stable_key, position, name, description, mode, role FROM step_defs WHERE setup_version_id = ? ORDER BY stable_key', [vid]);
+    const phases = await q('SELECT p.id, s.stable_key AS step, p.stable_key, p.position, p.label, p.one_at_a_time FROM phase_defs p JOIN step_defs s ON s.id = p.step_def_id WHERE s.setup_version_id = ? ORDER BY s.stable_key, p.stable_key', [vid]);
+    const fields = await q('SELECT f.id, f.stable_key, f.scope, s.stable_key AS step, f.label, f.type, f.unit, f.spec_min, f.spec_max, f.options_json, f.role, f.binding, f.sort, f.hidden FROM field_defs f LEFT JOIN step_defs s ON s.id = f.step_def_id WHERE f.setup_version_id = ? ORDER BY f.stable_key', [vid]);
+    const layers = await q('SELECT l.id, l.stable_key, l.position, l.label, m.name AS material FROM layer_defs l LEFT JOIN materials m ON m.id = l.material_id WHERE l.setup_version_id = ? ORDER BY l.stable_key', [vid]);
+    const strip = (rows: Row[]) => rows.map(({ id: _id, ...rest }) => rest);
+    const hash = sha256(JSON.stringify({ notes: v['notes'], steps: strip(steps), phases: strip(phases), fields: strip(fields), layers: strip(layers).map((l) => ({ ...l, material: l['material'] == null ? null : nameKey(String(l['material'])) })) }));
+    const nv = ids.templateVersion(nid('chip_types', s(v, 'chip_type_id')), s(v, 'template_key'), hash);
+    vMap.set(vid, nv);
+    for (const r of steps) defs['step_defs']!.push({ id: s(r, 'id'), key: v5('step_def', nv, s(r, 'stable_key')), live: true });
+    for (const r of phases) defs['phase_defs']!.push({ id: s(r, 'id'), key: v5('phase_def', nv, s(r, 'step'), s(r, 'stable_key')), live: true });
+    for (const r of fields) defs['field_defs']!.push({ id: s(r, 'id'), key: v5('field_def', nv, s(r, 'stable_key')), live: true });
+    for (const r of layers) defs['layer_defs']!.push({ id: s(r, 'id'), key: v5('layer_def', nv, s(r, 'stable_key')), live: true });
+  }
+  assign('setup_versions', [...vMap].map(([id, key]) => ({ id, key, live: true })), (k) => k);
+  for (const [tbl, rows] of Object.entries(defs)) assign(tbl, rows, (k) => k);
+  const tplRecipes = await q("SELECT r.id, r.chip_type_id, r.step_key, r.values_json, r.change_note, ct.template_key FROM recipes r JOIN chip_types ct ON ct.id = r.chip_type_id WHERE r.version = 1 AND ct.template_key IS NOT NULL ORDER BY r.rowid");
+  assign('recipes', tplRecipes.map((r) => ({ id: s(r, 'id'), key: v5('recipe', nid('chip_types', s(r, 'chip_type_id')), 'template', s(r, 'template_key'), s(r, 'step_key'), sha256(`${r['values_json']}\u001f${r['change_note']}`)), live: true })), (k) => k);
+
   for (const m of map.values()) for (const [o, n] of [...m]) if (o === n) m.delete(o);
   return { map, kept };
 }
@@ -196,7 +222,7 @@ export async function planBackfill(t: SqlTransport, deviceId: string, map: Map2)
   for (const r of await t.query('SELECT id, name, current_setup_version_id, deleted, updated_at FROM chip_types ORDER BY rowid')) {
     const id = nid('chip_types', s(r, 'id'))!;
     set('chip_types', id, 'name', s(r, 'name'), s(r, 'updated_at'));
-    set('chip_types', id, 'current_setup', r['current_setup_version_id'], s(r, 'updated_at'));
+    set('chip_types', id, 'current_setup', nid('setup_versions', r['current_setup_version_id'] as string | null), s(r, 'updated_at'));
     if (r['deleted']) set('chip_types', id, 'deleted', 1, s(r, 'updated_at'));
   }
   for (const r of await t.query('SELECT id, label, slots, deleted, updated_at FROM fixtures ORDER BY rowid')) {

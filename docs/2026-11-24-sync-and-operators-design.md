@@ -1,123 +1,126 @@
 # Multi-device sync and operators
 
-2026-11-24 · Design for review. Nothing here is built yet. This replaces "Later sync" (Backups, item 4) in `docs/2026-11-23-data-model.md`.
+2026-11-24, revised 2026-11-28 · Design for review. Nothing here is built yet. This replaces "Later sync" (Backups, item 4) in `docs/2026-11-23-data-model.md`. A runnable model of every mechanism is in `docs/sync-proto/`. It is throwaway code, not product code.
 
 ## Goal
 
 From next week, Jin's team logs chips on several shared Windows laptops. Jin's phone joins by file. Every device must end up with every chip, pass and correction. There is no server. Sync works offline, and it never loses or silently overwrites a logged value. Every record says who logged it and on which device.
 
+## Why this revision
+
+An adversarial review of the first version found 15 ways it lost, overwrote or stranded data. Each one has a repro test. Each repro now passes against the prototype, as the [Findings addressed](#findings-addressed) table shows.
+
+Findings 10 to 15 broke the file layer. All six shared one premise: a reader must apply each device's files as one gap-free sequence. The watermark, the dependency vector and the covering file existed only to keep that sequence, and each one could stall it. So the premise was tested on its own. Merge is a union of insert-once facts, and every derived value is a fold of the facts present. The order of files then can't change the result. The only order that matters is a row's foreign-key parent, and that is per row, not per device. A model that applies any valid file in any order, and parks a row until its parent arrives, passes all nine file-layer repros. The same nine scenarios fail on the first version's model. The premise is dropped, and the watermark, the dependency vector and the covering file go with it.
+
+The other nine findings had four causes. Identity rows carried values that differ by device. The chip fold had no causal links, so it guessed cause from the clock. The clock was text with a counter that could overflow. The re-key assumed legacy data had no duplicates.
+
 ## The design in brief
 
-1. Each device keeps its own SQLite database. It writes only its own files, in its own folder under `chip-tracker-sync/devices/<device_id>/` in the team's Box folder. No device writes another device's file.
-2. A change file holds facts. A fact is a row that is inserted once and never updated by sync. Merging is a union of facts.
-3. Everything mutable is a cache or a register. A cache is recomputed from facts: chip status, placement, slot outcome, run end, current setup version, the current value of a corrected field. A register is a built-in column people change, such as a chip name or a `deleted` flag. Each change of a register is an append-only fact, and the latest one wins.
-4. A hybrid logical clock (HLC) orders facts. A device never stamps a fact earlier than a fact it has already merged, so a wrong clock can't put an effect before its cause.
-5. Rows with a natural key get a deterministic id: a UUIDv5 of the key. The same chip code checked in on two laptops is one chip id on both. Merge never remaps ids.
-6. Chip events are folded in HLC order. An event that is no longer valid from the folded state is either a duplicate or a conflict. Conflicts stay in a Sync conflicts list until someone resolves them, and a resolution is itself a fact.
-7. Each file applies in one transaction, together with the watermark of its source. A file carries a dependency vector, so it waits until the facts it builds on are present. Applying a file twice is a no-op.
-8. Setup and recipe versions made in parallel are both kept. Version numbers are ranks by HLC. Each chip keeps the exact version it was logged with.
-9. Operators are a synced table. "Who's logging?" picks one per device, and its id is stamped next to `device_id` on every row.
-10. The phone exports "changes since the last export" as one file. A laptop imports it with the same merge and copies it into its own folder for the other laptops. Laptop to phone is not in v1.
-11. Migration 002 is additive except for one step. That step re-keys natural-key rows on Jin's phone to their deterministic ids, in one transaction, after a snapshot.
-12. A Vitest suite proves convergence. Three in-memory adapters exchange files through a fake folder in many orders and must end with identical databases.
+1. Each device keeps its own SQLite database. It writes only its own files, under `chip-tracker-sync/devices/<device_id>/` in the team's Box folder.
+2. Every synced row is a fact. A fact is inserted once and never updated by sync. Merging is a union of facts.
+3. Every value people change is a register: a set of writes. Every other derived value is a cache: a fold of facts.
+4. An identity row has a deterministic id from its natural key, and carries only that key. Two devices that create the same chip write the same bytes.
+5. A file applies when it is readable and its hash holds, in any order, once. A row whose parent hasn't arrived waits in `sync_parked` and goes in when the parent does.
+6. Cause is carried by links, not by clocks. A chip event names the chip's previous event on its device. A register write names the writes it replaced. A fork in those links is a conflict.
+7. A hybrid logical clock (HLC), one integer per stamp, only breaks ties between writes that don't know each other.
+8. A conflict is a card. A card is resolved by writing a fact, and resolutions are registers too. Two opposite resolutions leave the card open. Nothing is voided.
+9. Setup and recipe version numbers are fixed when the version is made. The current version is a register.
+10. Migration 003 re-keys the data of every device that logged before sync, Jin's phone and the laptops, to deterministic ids. It runs in one transaction, after a snapshot. Legacy duplicates keep their ids. Links and clocks are backfilled from insert order.
+11. Operators already exist when sync ships: migration 002 adds them on their own branch. Sync keeps their identity and makes `name` and `hidden` registers.
+12. The phone exports a file. A laptop imports it and relays it to the folder. Laptop to phone is not in v1.
 
-## 1. What a change is
+## 1. Facts, registers and caches
 
-### Facts, registers and caches
+The current schema (`src/data/migrations/001-init.ts`) already logs most history as rows. Sync needs every mutable column to be a register or a cache, and every identity row to carry only its key.
 
-The current schema (`src/data/migrations/001-init.ts`) already logs most history as rows. The planners in `src/data/commands.ts` update only a few columns. Those updates are either caches of history (`chips.status` follows `chip_events`) or registers. So sync needs no new history. It needs every mutable column to be one of the two kinds.
+| Table | Kind | Id | In the file | Registers | Caches |
+|---|---|---|---|---|---|
+| `chips` and its `records` row | identity | v5 of the chip code | `id` | `code`, `chip_name`, `deleted` | `chip_type_id`, `setup_version_id`, `status`, `run_id`, `slot`, `recipe_id`, new `head_event_id`, the stamps |
+| `records` (step, run, pass, slot reading) | fact | random | every column | `deleted` | `updated_at` |
+| `chip_events` | fact | random | every column, new `base_event_id`, `setup_version_id` | | new `merge_state` |
+| `field_values` | fact: the first value | record + field | the first value | | `value_num`, `value_text`, `value_ref`: the current value |
+| `value_edits` | fact | random | every column, new `base_ids` | | |
+| `runs` | fact | random | every column but `ended_at` | `fixture_id`, `phase_key` | `ended_at` |
+| `run_slots` | fact: the placement | run + slot | `run_id`, `slot`, `chip_id` | | `off_status`, `off_after_pass`, `off_at` |
+| `expected_lists` | identity | v5 of chip type and the file's codes | `id`, `chip_type_id` | `name` | `imported_at`, the stamps |
+| `expected_chips` | identity | v5 of list + chip | `id`, `list_id`, `chip_id`, `position` | | `checked_in_at` |
+| `photos` | fact | random | every column | `deleted` | |
+| `chip_types` | identity | v5 of the name at creation | `id` | `name`, `deleted`, `current_setup_version_id` | the stamps |
+| `setup_versions` and the definition tables | fact. A template version is identity | random, or v5 of chip type, template key and template hash | every column, new `based_on_id` | | |
+| `choice_lists` | identity | v5 of chip type + stable key | `id`, `chip_type_id`, `stable_key`, `purpose` | `name` | |
+| `choice_items` | identity | v5 of list + label at creation, or list + template key | `id`, `list_id` | `label`, `hidden`, `sort` | `key` |
+| `choice_aliases` (new) | identity | v5 of list + old key | every column | | |
+| `materials` | identity | v5 of the name | `id` | `name`, `deleted` | |
+| `fixtures` | identity | v5 of chip type + label at creation | `id`, `chip_type_id` | `label`, `slots`, `deleted` | |
+| `tool_types` | identity | v5 of the stable key | `id`, `stable_key` | `name`, `usage_unit` | |
+| `tools` | fact | random | every column | `label`, `retired_at` | |
+| `recipes` | fact | random | every column, new `based_on_id` | | |
+| `saved_views` | fact | random | every column | `name`, `config_json`, `deleted` | |
+| `operators` (new) | identity | v5 of the name | `id` | `name`, `hidden` | |
+| `sync_sets` (new) | fact: one register write | random | every column | | |
+| `app_meta`, `sync_outbox`, `sync_parked`, `sync_applied`, `sync_seen`, `sync_files`, `sync_cards` (new) | local, never synced | | | | |
 
-| Table | Kind | Id | Mutable columns |
-|---|---|---|---|
-| `chips` and its `records` row | identity | UUIDv5 of the chip code | `chip_name` register. `status`, `run_id`, `slot`, `recipe_id` cache |
-| `records` (step, run, pass, slot reading) | fact | random | `deleted` register |
-| `chip_events` | fact | random | new `merge_state` cache: applied, duplicate, conflict or voided |
-| `field_values` | fact: the first value | record + field | `value_num`, `value_text`, `value_ref` cache: the latest correction |
-| `value_edits` | fact | random | none. New `base_edit_id` |
-| `runs` | fact | random | `phase_key`, `fixture_id` register. `ended_at` cache |
-| `run_slots` | fact: the placement | run + slot | `off_status`, `off_after_pass`, `off_at` cache, from the leave event |
-| `expected_lists` | identity | UUIDv5 of chip type, name and a hash of the codes | none |
-| `expected_chips` | identity | UUIDv5 of list + chip | `checked_in_at` cache |
-| `photos` | fact | random | `deleted` register |
-| `chip_types` | identity | UUIDv5 of the name at creation | `name`, `deleted` register. `current_setup_version_id` cache |
-| `setup_versions` | fact | random | `version` cache: the rank. New `based_on_id` |
-| `step_defs`, `phase_defs`, `layer_defs`, `field_defs` | fact | random | none. A change is a new setup version |
-| `choice_lists` | identity | UUIDv5 of chip type + key | none |
-| `choice_items` | identity | UUIDv5 of list + key | `label`, `hidden`, `sort` register |
-| `materials` | identity | UUIDv5 of the name | `name`, `deleted` register |
-| `fixtures` | identity | UUIDv5 of the label at creation | `label`, `slots`, `deleted` register |
-| `tool_types` | identity | UUIDv5 of the key | none |
-| `tools` | fact | random | `retired_at` register |
-| `recipes` | fact | random | `version` cache: the rank. New `based_on_id` |
-| `saved_views` | fact | random | `name`, `config_json`, `deleted` register |
-| `operators` (new) | identity | UUIDv5 of the name | `name`, `hidden` register |
-| `sync_sets` (new) | fact: one register write | random | none |
-| `sync_resolutions` (new) | fact: one conflict decision | random | none |
-| `app_meta`, `sync_outbox`, `sync_sources`, `sync_files`, `sync_conflicts` (new) | local, never synced | | |
+These rules follow from the table:
 
-Rules that follow from the table:
-
-- An identity row is a fact whose id comes from its natural key, so two devices can insert the same row. The earlier insert by (`hlc`, `device_id`) wins. If the payload columns differ, the other version goes to `sync_conflicts` and a card shows it.
+- An identity row in a file holds its id and its key columns. It holds no `created_at`, `device_id`, `operator_id` or `hlc`, because those differ by device. They come from its first register writes or its first event. A merge that finds an identity row already present with a different payload is a bug. It fails loudly and never keeps one copy silently.
+- Creating an identity row writes one register write per register, in the same transaction. Two devices that create one fixture write two label writes. If the labels match, there is no card.
+- A `field_values` row is a fact only when the command that creates its record writes it. Every later value is a correction, including a first value for a blank field and every value on a chip record. So two devices never write the same `field_values` key.
 - Every `deleted` column is a register. Soft delete stays the only delete (rule 4).
-- `updated_at` is a cache everywhere. The `created_at`, `device_id`, `operator_id` and `hlc` of the insert travel with the fact.
 - App settings in `app_meta` (motion, vibrate, check-out default) stay per device.
-- One registry in code, `src/data/sync/registry.ts`, lists every table with its kind, primary key, payload columns, cache columns and registers. A test fails if a table in the schema is missing from it.
+- One registry in code, `src/data/sync/registry.ts`, lists every table with its kind, file columns, registers, caches and parents. A test fails if a table or column in the schema is missing from it. A second test checks that every identity table's file columns are a function of its key.
 
 ### Registers and corrections
 
-A register write is a `sync_sets` row: `id, tbl, row_id, col, value, base_set_id, hlc, at, device_id, operator_id`. The current value is the set with the greatest (`hlc`, `device_id`, `id`). With no set, the value is the one in the winning insert. `base_set_id` is the set that was current when this one was written. Two sets with the same base and different values are a conflict.
+A register write is a `sync_sets` row: `id, tbl, row_id, col, value, base_ids, head_event_id, hlc, at, device_id, operator_id`. `base_ids` lists the writes that were current on the writing device. The heads of a register are the writes that no present write names in its `base_ids`. The value is the head with the greatest (`hlc`, `device_id`, `id`). Two heads with different values are a card.
 
-Corrections already work this way. `value_edits` is the history, and `field_values` holds the current value. The new `base_edit_id` is the edit that was current when the correction was made. It is null when the correction replaced the first value. The current value is the latest edit by (`hlc`, `device_id`, `id`). Two edits with the same base and different new values are a conflict. Nothing is overwritten without an edit row (rule 8).
+A few columns are quiet. Two heads that differ only in case or spacing are not a card: a chip code, a fixture label, a choice label and a chip type name. Neither are two names of one expected list. The latest head still shows.
 
-Last-write-wins stays only for registers and corrections. Everything else is a union of facts, or it is computed from facts.
+Corrections work the same way. `value_edits` is the history and `field_values` holds the current value. The new `base_ids` are the edits that were current. Two edits with one base and different values are a card. Picking a value writes a correction whose `base_ids` name both, so nothing is overwritten without an edit row (rule 8).
 
-### Ordering by a hybrid logical clock
+## 2. Cause comes from links, ties from the clock
 
-Each device keeps its last HLC value in `app_meta`. Every command takes the next value and stamps it on each row it writes. A command that writes two events for one chip takes one value per event. The next value is built like this:
+Each chip event stores `base_event_id`, the chip's head event on the writing device when it was logged. A first event has none. Each register write and correction stores `base_ids`. These links say what the writer knew, so they carry cause even when every clock is wrong.
 
-- physical part = the larger of the wall clock and the last physical part, in milliseconds
-- counter = the last counter + 1 if the physical part did not move, else 0
-- text form `2026-11-24T08:15:02.123Z#000003`, which sorts correctly as text
+The HLC orders only writes that don't link to each other. It is one integer, stored as SQLite `INTEGER` and as a JSON number:
 
-Merging a file sets the last value to the larger of the two. So a device that has seen a fact always stamps later facts after it, whatever its clock says. Prototype S9 shows the difference: with wall-clock order, a mount on a laptop 2 h slow sorts before the check-in it came from and becomes a false conflict. With the HLC it applies.
+- next = max(wall clock in ms × 1000, last + 1)
+- merge = max(last, highest stamp in the file)
 
-The tie-break everywhere is (`hlc`, `device_id`, `id`). Screens show wall times (`at`, `created_at`), never the HLC.
+The counter is the last three digits. When 1,000 stamps land in one millisecond, it carries into the millisecond part. It can't overflow, it never moves back, and it fits a JavaScript number until the year 2255. Test H1 stamps 1,000,001 causal writes with one clock 3 years ahead and checks each one sorts after the last.
 
-A clock that runs ahead pulls every device's HLC forward. Order then rests on the counter, which is still causal. The app never rejects a file for its clock, because that would hold data back. It warns instead (see failure modes).
+The HLC picks the provisional winner among concurrent heads and orders cards and timelines. It never decides cause. A laptop whose clock runs 3 years ahead pulls every stamp forward, and every result stays correct, because the links still hold. Sync status warns when a file's stamps are over 5 min ahead of this clock. Screens show wall times (`at`, `created_at`), never the HLC.
 
-### Identity
+## 3. Identity
 
-Deterministic ids are UUIDv5 with a fixed namespace in code. The name is the kind and the key parts joined by U+001F, for example `chip␟a123-07`. Keys are normalized to NFC, trimmed, and A to Z lowered, which matches SQLite `COLLATE NOCASE`. Python's `uuid.uuid5` computes the same ids, so the PC toolkit can join on them.
+Deterministic ids are UUIDv5 with a fixed namespace in code. The name is the kind and the key parts joined by U+001F, for example `chip␟a123-07`. Every key text goes through one function, `nameKey`: NFC, trimmed, inner whitespace collapsed to one space, and lower case. A local lookup by chip code computes the id and reads that row, so SQLite `NOCASE` no longer decides identity. The PC toolkit uses the same rule in Python, and a shared file of test strings keeps the two in step.
 
-A natural key is fixed when the row is created. Renaming a fixture or a chip type is a register write, and the id stays. A later creation of the old name lands on the renamed row. The v1 UI has no renames.
+A natural key is fixed when the row is made. Renaming a fixture or a chip type is a register write, and the id stays. Making a row whose key matches a deleted row restores that row with a `deleted = 0` write.
 
-Unique indexes:
+### Choice items
 
-- Kept: `chips_by_code` and the table-level `UNIQUE` keys on `choice_lists`, `choice_items` and `tool_types`. Their columns are the id's own key, so two devices can't produce two ids for one key.
-- Kept: the `UNIQUE` keys on the definition tables and `field_defs_by_binding`. One device writes a whole setup version in one transaction, and versions are never merged.
-- Kept: `UNIQUE (chip_type_id, version)` on `setup_versions` and `recipes`. Merge renumbers ranks in two steps: negate, then set.
-- Made plain (dropped and created again without `UNIQUE`): `chip_types_by_name`, `materials_by_name` and `fixtures_by_label`, because a rename can reach another row's name, and `runs_one_open_per_fixture`, because two laptops can start one fixture. Commands still refuse duplicates on their own device. Merge reports them as conflicts.
+A typed item's id comes from its label: v5 of the list and `nameKey(label)`. A template item's id comes from its template key. So "Chip >5µm" and "Chip <5µm" are two items, and "Edge chip near pad" typed on two laptops is one item. This covers the free-text reject reason that `addChoiceItem` makes at Check-In.
 
-Creating a row whose natural key matches a deleted row restores that row, with a register write of `deleted = 0`. Today a deleted chip's code can't be checked in again, because `chips_by_code` still holds it. With this rule the chip comes back with its history.
+From migration 003 on, a reason or a choice field stores the item id. Values logged before 003 keep their old slug keys, because a migration never rewrites a logged value (rule 2). Migration 003 writes one `choice_aliases` row per old item, which maps its old key to its item. A laptop resolves an old phone value through that row. `slugKey` now maps U+00B5 and U+03BC to `u`, but it only makes field stable keys now, never an item id.
 
-### Alternatives considered
+### Expected lists
 
-**Row-level last-write-wins on `updated_at`.** This was the plan in the data model. Every row, caches included, is exported when it changed after the last exchange, and the newer row wins. It fails here for four reasons:
+The list id is v5 of the chip type and every code in the file, in file order. Importing writes an `expected_chips` row for every code at its position in the file, whether the device knew the chip or not. Only a chip the device didn't know gets a new chip row and an `expect` event. The same file on two devices is one list with the same rows. Rows never depend on what a device held.
 
-- `chips.status` from one device and `chip_events` from another can disagree, and nothing explains the status.
-- Rework on one laptop and Pass on another is decided by the clock, silently. Rule 8 forbids that.
-- `chips_by_code` and `UNIQUE (chip_type_id, version)` stop the merge when two devices create the same chip or version.
-- "Changed after the last exchange" misses rows from a device whose clock is behind.
+### Setup and recipe versions
 
-**Replaying a command log.** Each device publishes its commands (`logPass {…}`), and every device replays all commands through the planners. It fails for three reasons:
+A version's number is set when it is made: the highest number this device knows for the chip type, plus 1. Merge never renumbers it, so a label that was shown or exported never changes. Two devices can make the same number. Both versions are kept, and the setup history shows the device next to each. The current version is the `chip_types.current_setup_version_id` register, so two saves from one base are a card. Every chip keeps the version it was logged with (rule 2).
 
-- Planners check the current state. A replayed command can fail on another device, and there is no row to show the failure.
-- Every device must run identical planner code forever. A bug fix would change history.
-- It replaces the domain layer. The chosen design keeps today's planners and tables.
+A v1 made from a template has a deterministic id: v5 of the chip type, the template key and a hash of its definitions. Its definition rows get v5 of the version and their stable key. LPDN2 made from one template on five laptops is one v1. A recipe v1 from a template gets v5 of the chip type, template key, step and a hash of its values. Recipes work the same way. The current recipe of a chip type and step is a register.
 
-A single shared database file in Box is ruled out entirely. SQLite needs file locks that Box does not provide, the `-wal` and `-shm` files sync separately, and Box makes conflict copies of the whole database.
+Three queries assume unique numbers today. `setup.ts` takes the highest recipe version as current, `views.ts` finds a setup by its number, and `excel.ts` maps numbers. They move to ids and registers in build step 3.
 
-## 2. Files in the shared folder
+### Unique indexes
+
+- Kept: `chips_by_code`, and the `UNIQUE` keys on `choice_lists`, `choice_items` (an item made after 003 has its id as its key), `tool_types`, the definition tables and `field_defs_by_binding`. Their columns are the id's own key, or one device writes them in one transaction.
+- Made plain: `chip_types_by_name`, `materials_by_name`, `fixtures_by_label` and `runs_one_open_per_fixture`. Commands still refuse duplicates on their own device. Merge shows them as cards.
+- Dropped: `UNIQUE (chip_type_id, version)` on `setup_versions` and `UNIQUE (chip_type_id, step_key, version)` on `recipes`. These are table constraints, so migration 003 rebuilds both tables (section 8).
+
+## 4. Files in the shared folder
 
 ### Layout
 
@@ -125,102 +128,95 @@ A single shared database file in Box is ruled out entirely. SQLite needs file lo
 <Box folder picked in Settings › Sync>/chip-tracker-sync/
   devices/
     <device_id>/
-      device.json                          label, app version, schema, last publish. Only the owner writes it.
+      device.json                                     label, app version, schema, last publish
       2026-11/
-        0000000412-0000000460.ctsync       outbox rows 413 to 460 of this device
-      relay/
-        <phone device_id>/
-          0000000000-0000000300.ctsync     a phone file this laptop imported, byte for byte
-      photos/<sha256>.jpg                  only when photo sync is on (question 3)
+        0000000412-0000000460-3fa9c2d17e0b.ctsync     outbox rows 413 to 460, then 12 hex of the body hash
+      relay/<phone device_id>/
+        0000000000-0000000300-91be04aa2c7d.ctsync     a phone file this laptop imported, byte for byte
+      dump/
+        0000000000-0000000000-5d0e7b1fe9a3.ctsync     everything this device held, on request
 ```
 
-`device.json` is for people and for Sync status. Readers never trust it for correctness. They list the files.
-
-Readers accept only two name patterns: `devices/<uuid>/<yyyy-mm>/<10 digits>-<10 digits>.ctsync` and `devices/<uuid>/relay/<uuid>/<10 digits>-<10 digits>.ctsync`. Anything else is ignored and counted in Sync status. That covers Box conflict copies, temporary files and files people drop in by hand. Month folders keep each listing short.
+The body hash in the name means two installs can never write different bytes to one path. Readers accept only these three name patterns. Anything else is ignored and counted in Sync status: Box conflict copies, `.partial-*` files and files people drop in. `device.json` is for people and for Sync status. Readers never trust it.
 
 ### File format
 
 A `.ctsync` file is UTF-8 JSON Lines. Line 1 is the header. Every other line is one row.
 
 ```
-{"format":"chip-tracker-sync","v":1,"schema":2,"device":"<uuid>","label":"LAPTOP-7","from":412,"to":460,
- "deps":{"<uuid of LAPTOP-2>":1203,"<uuid of Jin's phone>":300},"rows":48,"hlc_max":"2026-11-24T09:01:12.004Z#000000",
- "written_at":"2026-11-24T09:01:14Z","sha256":"<hash of every byte after line 1>"}
-{"t":"chip_events","r":{"id":"…","chip_id":"…","type":"mount","from_status":"waiting_mount",…}}
+{"format":"chip-tracker-sync","v":2,"schema":2,"kind":"changes","device":"<uuid>","epoch":"<uuid>",
+ "from":412,"to":460,"rows":48,"hlc_max":1795168805000001,"sha256":"<hash of every byte after line 1>"}
+{"t":"chip_events","r":{"id":"…","chip_id":"…","type":"mount","base_event_id":"…",…}}
 ```
 
-- `from` and `to` are a range of the writer's outbox sequence. The file holds every outbox row with `from < seq ≤ to`.
-- `deps` holds the writer's watermarks for the other sources at the time it wrote the file.
-- `r` holds the payload columns from the registry. Caches are never in a file.
+Every header field is a function of the outbox range. There is no write time and no dependency list. So rebuilding a range from the outbox gives the same bytes. `r` holds the file columns from the registry. Caches are never in a file.
 
 ### Publishing
 
-The outbox is filled where the writes happen. `insert()` in `src/data/sql.ts` tags each statement with its table and row. `run()` in the adapter appends an outbox row for every insert into a synced table, in the same transaction. Register changes go through a new `set()` helper, which inserts a `sync_sets` row, so they reach the outbox the same way. Plain `update()` is left for caches only. Merge writes its rows without tags, so merged rows never enter the local outbox.
+The outbox is filled where the writes happen. `insert()` in `src/data/sql.ts` tags each statement with its table and row. `run()` in the adapter appends an outbox row for every insert into a synced table, in the same transaction. Register changes go through a new `set()` helper that inserts a `sync_sets` row. Plain `update()` is left for caches. Merge writes its rows without tags, so merged rows never enter the local outbox.
 
 A laptop publishes when it has unpublished outbox rows and either 30 s have passed since the last write or 2 min since the last publish. It also publishes on close. Each publish runs these steps:
 
-1. Build a file from outbox rows `published_to < seq ≤ max`.
+1. Build a file from outbox rows `published_to < seq ≤ max`. A file ends at a transaction boundary.
 2. Write it to `.partial-<uuid>` in the target folder, and flush it to disk.
-3. Rename it to its final name. Files are never changed after this.
-4. Record the name and hash in `sync_files`, and set `published_to`.
+3. Rename it to its final name. A file never changes after this.
+4. Record the path and the file hash in `sync_files`, the body hash in `sync_applied`, and set `published_to`.
 
-A crash between steps 3 and 4 leaves a file the database doesn't know. On the next start the device rebuilds that range from its outbox. If the bytes match, it adopts the file. If they don't, another install is using this device id (see below).
+A crash before step 3 leaves a partial file that readers ignore. The next publish writes the range again. A crash between steps 3 and 4 leaves a file the database doesn't know. On the next start the device rebuilds that range, gets the same bytes, and adopts the file.
 
-On start, and once a day, a device checks the hash of each file in its own folder. A file that is missing or damaged triggers one new file covering `(0, max]`. Readers treat the overlap as a no-op. Relay copies are published and checked the same way, from a local copy of each imported file.
+On start and once a day, a device reads and hashes every file in `sync_files`. A file that is missing or damaged is written again at the same path, byte for byte. An own file is rebuilt from the outbox. A relay or dump file comes from the local copy kept next to the database.
 
 ### Reading
 
-A laptop reads the folder on start, every 30 s while the app is in front, every 2 min behind other windows, and on **Sync now**. For each source it lists the files with `to` above its watermark.
+A laptop reads the folder on start, every 30 s while the app is in front, every 2 min behind other windows, and on **Sync now**. It lists `devices/` and opens every matching path it hasn't read yet, its own folder included. A clone's file, or an own file from before a crash, is then read like any other.
 
-- A read that fails, takes over 10 s or fails the hash is "not ready". The device tries again on the next poll. Box online-only files land here when Box is offline. Listing a folder never downloads files.
-- A file that is still bad after 1 h with the same size and time is "damaged". Its source stops at that file until a file that covers the range arrives. Every other source goes on.
-- A deleted folder changes nothing for devices that already merged it, because its facts stay in their databases. A device that joins later can't get those facts. The rule is to never delete device folders, including those of retired laptops.
-- Compaction is later work, not v1. A device may roll a month of its own files into one file with the same range, then delete the small files 30 days after. Readers need no change, because they check ranges, not names.
+- A read that fails, takes over 10 s or fails the hash is not ready. The device tries again on the next poll. This covers Box online-only files while Box is offline. Listing a folder never downloads files.
+- A file still unreadable after 1 h with the same size and time shows as damaged in Sync status. It is still retried on every poll. No other file waits for it.
+- A file whose body hash is in `sync_applied` is skipped. A file applies once, whatever its name or folder.
 
-### Device identity over time
+### Epochs and device ids
 
-- `device_id` is created on first open and lives in `app_meta`. Today's `ensureDeviceId` in `src/data/adapter.ts` already does this.
-- A device is a database. A shared Windows account gives one device per laptop. Personal accounts give one device per account per laptop. Both work without special cases.
-- On Windows the database goes in `app_local_data_dir`. Today `src-tauri/src/lib.rs` uses `app_data_dir`, which is the roaming profile on Windows. A roaming profile would copy one database, and one device id, to several laptops. The Android path must not change, or the phone loses its data.
-- `app_meta` stores a host fingerprint: the computer name and Windows user SID, or on Android an install id kept in `no_backup` storage. A mismatch at open means the database was copied or restored from a backup. The device then takes a new `device_id`.
-- Restoring a snapshot always gives a new `device_id`. The restore command writes it right after the swap. The old id's files stay in the folder, and the restored device merges them like any other source, from watermark 0. It publishes its unpublished outbox rows under the new id. Some of them may repeat rows the old id already published, which is harmless. Without the new id, the restored device would reuse outbox numbers that readers have already passed, and its new rows would be skipped.
-- A file in its own folder that this database can't rebuild from its outbox means a clone. The device stops publishing, takes a new id and says so.
-- A reinstalled laptop starts empty with a new id and merges everything from the folder, including its old self. A reinstalled phone restores a snapshot, because v1 sends nothing to the phone.
+`app_meta` holds the `device_id` and an `epoch`, a random id that every header carries. The outbox numbers of one epoch are one stream.
 
-## 3. Import and merge
+- Restoring a snapshot starts a new epoch. The restore command writes it right after the swap and publishes the whole outbox again as one file. The restored device then reads its old files like any others, so the rows written after the snapshot come back.
+- `app_meta` stores a host fingerprint: the computer name and Windows user SID, or on Android an install id in `no_backup` storage. A mismatch at open means the database was copied or restored from a backup. The device takes a new `device_id` and a new epoch, and publishes the whole outbox.
+- A file in the device's current stream that the outbox can't rebuild means another install shares the id. That device takes a new `device_id` and says so. Both streams were already read, because their names differ by hash.
+- A reinstalled laptop starts empty with a new id and reads everything from the folder. A reinstalled phone restores a snapshot.
 
-### When a file can apply
+Sync status shows gaps per stream: "Waiting for Jin's phone rows 301 to 412". The gaps come from the ranges of applied files. They only inform. Nothing waits on a gap.
 
-All four must hold:
+### Rebuilding a folder
 
-1. The header is valid, the hash and row count match, and every row's table and columns are in the registry.
-2. The file's `schema` is not above this device's schema. A newer file waits, and the device shows **Update this laptop**.
-3. `from` ≤ the source's watermark, so there is no gap, and `to` > the watermark, so something is new. When `to` ≤ the watermark, the file is skipped.
-4. For every entry in `deps`, this device's watermark for that source is at least the entry, or the entry is this device.
+**Settings › Sync › Publish everything I hold** writes one dump file with every fact the device holds, parked rows included. Any device that merged a retired laptop can bring its deleted folder back this way. A new laptop can also start from one dump. People should still not delete device folders, but a deleted folder no longer loses data that any device holds.
 
-Check 4 keeps foreign keys whole across devices. A pass logged on laptop B on a run that laptop A started waits until A's run has arrived.
+Compaction is later work, not v1.
+
+## 5. Merge
 
 ### One file, one transaction
 
-The merge is a planner like the others. TypeScript loads the current facts for every key the file touches and plans the statements. Rust runs them in one `tx` call (rule 4):
+The merge is a planner like the others. TypeScript loads the facts the file touches and plans the statements. Rust runs them in one `tx` call (rule 4):
 
-1. `PRAGMA defer_foreign_keys = ON`, so foreign keys are checked at commit and row order inside the file doesn't matter.
-2. Each row is written with `INSERT … ON CONFLICT (<primary key>) DO NOTHING` for a fact. An identity row keeps the earlier insert, and a differing loser goes to `sync_conflicts`. The merge never uses `INSERT OR IGNORE`, because it also drops rows that fail `NOT NULL` or `CHECK`.
-3. Caches are recomputed for the keys the file touched. For a chip, that is the event fold: status, run, slot, recipe, each event's `merge_state`, and `checked_in_at`. For a run, it is the slot outcomes and `ended_at`. For a field value, it is the latest correction. For a register, it is the latest set. For a chip type, it is the version ranks and the current version. For a recipe step, it is the ranks. A row that is new on this device gets its cache columns from the fold in the same transaction.
-4. Derived conflicts are recomputed for the same keys.
-5. The source's watermark is set to `to`, and the HLC moves to `hlc_max` if that is later.
+1. Check the header, the hash, the row count, and that every table and column is in the registry.
+2. If the file's `schema` is above this device's schema, the file waits. The device shows **Update this laptop**. Rows in other files that need it are parked.
+3. If the body hash is in `sync_applied`, stop. The file was applied.
+4. `PRAGMA defer_foreign_keys = ON`, so foreign keys are checked at commit.
+5. The candidates are the file's rows that aren't present, plus every parked row. An identity row that is present with another payload stops the merge (a bug, see section 1).
+6. The rows that go in are the largest set of candidates whose parents are present or going in. A chip row also needs one of its first events going in, because its chip type and version come from that event. The rest stay in `sync_parked` with the row and the hash of the file it came from.
+7. Recompute the caches and cards for every key the rows touched: the chip folds, register values, current field values, slot outcomes, `ended_at` and `checked_in_at`.
+8. Record the body hash in `sync_applied`, the path in `sync_seen` and the range for the gap display. Move the HLC to `hlc_max` if that is later.
 
-A failure rolls back all of it. The file stays pending, and Sync status shows the error with the file name.
+Plain `INSERT` writes every row, because a key that is already present was filtered out in step 5. The merge never uses `INSERT OR IGNORE`, which also drops rows that fail `NOT NULL` or `CHECK`. A failure rolls back all of it. The file stays unapplied, Sync status shows the error with the file name, and every other file goes on.
 
-Local commands keep writing their caches directly, as they do today. Those values must equal what the fold computes. The replay test in section 10 enforces that.
+Parked rows show in Sync status, for example "4 rows wait for rows from Jin's phone". They are also still in their source files, so parking never holds the only copy. Local commands keep writing their caches directly. Those values must equal what the fold computes, and the replay test in section 12 enforces that.
 
-### Repeats and crashes
+### Repeats, crashes and order
 
-Applying a file twice does nothing, because check 3 skips it. Even when forced, the inserts hit existing keys and the caches come out the same. A crash during the transaction leaves nothing. A crash after the commit leaves the watermark saying "done". Nothing is half-applied, so there is nothing to reconcile.
+Applying a file twice does nothing, because step 3 skips it. A crash during the transaction leaves nothing. Union and fold don't depend on order, so files can arrive in any order, any number of times. The prototype applies three devices' files in 200 orders with every file twice, and crashes the merge at every statement. Every run gives the same rows, with nothing parked.
 
 ### Snapshots
 
-The app takes a `VACUUM INTO` snapshot before every manual file import and before every migration. That is rule 4 as written. For folder merges, which arrive every minute while the team works, the snapshot is taken before the first merge of each app session and then at most once an hour. A snapshot before every merge would fill the 10-snapshot rotation in 10 minutes. This reading of rule 4 is question 2.
+The app takes a `VACUUM INTO` snapshot before every manual file import, every migration and every restore (rule 4). For folder merges, which arrive every minute while the team works, it takes one before the first merge of each app session and then at most once an hour. A snapshot before every merge would fill the 10-snapshot rotation in 10 minutes. This reading of rule 4 is assumption 2.
 
 ### One device, one writer
 
@@ -232,232 +228,276 @@ The sync code lives in `src/data/sync/` and touches files only through this inte
 
 ```ts
 interface SyncFolder {
-	list(dir: string): Promise<{ name: string; isDir: boolean; bytes: number; modifiedAt: string }[]>;
+	list(dir: string): Promise<{ path: string; bytes: number; modifiedAt: string }[]>;
 	read(path: string, timeoutMs: number): Promise<Uint8Array>; // throws NotReady
 	writeAtomic(path: string, bytes: Uint8Array): Promise<void>; // partial file, flush, rename
 	remove(path: string): Promise<void>; // only this device's partial files
 }
 ```
 
-The Tauri version is a set of Rust commands. The browser and the tests use an in-memory `FakeFolder`. `DataAdapter` gains `operators`, `addOperator`, `setOperator`, `syncStatus`, `syncNow`, `syncConflicts`, `resolveConflict`, `exportSyncFile` and `importSyncFile`.
+The Tauri version is a set of Rust commands. The browser and the tests use an in-memory `FakeFolder`. `DataAdapter` gains `operators`, `addOperator`, `setOperator`, `syncStatus`, `syncNow`, `syncCards`, `resolveCard`, `exportSyncFile`, `importSyncFile` and `publishEverything`.
 
-## 4. Conflicts
+## 6. Conflicts
 
 ### How chip events fold
 
-The fold is a pure function of a chip's events, so every device computes the same result from the same facts:
+The fold is a pure function of a chip's events and its pick writes. Every device computes the same result from the same facts.
 
-1. Sort the chip's events by (`hlc`, `device_id`, `id`).
-2. Walk them with the state set to "new". An event whose transition in `src/data/lifecycle.ts` is valid from the current state is applied, and the state moves.
-3. An `expect` event that can't apply is ignored. This covers lists imported again after a chip was checked in.
-4. Any other event that can't apply is compared with the applied event that was taken from the last state where this event was valid. If type, run, slot and reason are the same, it is a duplicate. If not, it is a conflict.
-5. Voided events are skipped.
+1. An `expect` event never forks a chip's story. An event whose base is an `expect` event counts as a first event.
+2. Walk the tree from the root. Group the current node's children into duplicates: same type, run, slot, reason and chip type.
+3. If there is one group, it applies. Its earliest event is the canonical one, the others are duplicates, and the children of every member are the group's children.
+4. If there are several groups, the node is a fork, and the fork is a card. A pick write that names one of the fork's events chooses that group. Without a pick, the earliest group stands until someone picks. Every event in the other groups, and below them, is marked conflict.
+5. An event whose base hasn't arrived waits. An event that is invalid from the state it lands on is marked invalid, with everything below it. Only damaged legacy data can do that.
 
-Only applied events count toward numbers (rule 8): rework count, fail Pareto and pass rate. Status, placement and slot outcomes come from applied events only. A slot whose mount did not apply shows as void. Duplicates and conflicts stay in the chip timeline with a mark.
+Only applied events count toward numbers (rule 8): rework count, fail Pareto and pass rate. Status, placement and slot outcomes come from applied events. Duplicates and conflicts stay in the timeline with a mark.
 
-To resolve a chip conflict, someone picks a side. Keeping the applied side voids the conflicting events. Keeping the other side voids the applied events from the fork on. A void is a `sync_resolutions` row with the event id, the operator, the device and the time. The fold runs again, and the voided events stay visible, struck through. Prototype S3 shows both choices give the expected status and rework count.
+The base link settles both fold findings. A late Rework from a laptop that saw the chip on R1 has the R1 mount as its parent. It sits next to the first Rework as a duplicate, not after the remount on R2 (A1). A cycle-1 Pass sits next to the cycle-1 Rework as a fork, not on top of cycle 2 (A2).
+
+### Resolutions
+
+A pick is a register write on the fork. Its `base_ids` are the picks for that fork the writer had seen. If two devices pick different groups without seeing each other, both picks are heads. The card stays open as "resolved two ways", and the latest pick stands until a pick that saw both closes it (A3). Nothing is voided, so no outcome can vanish.
+
+A register card or a correction card is resolved the same way. Picking writes a new write whose `base_ids` name every head.
+
+A delete stores the chip's head event in `head_event_id`. If the chip's head later moves past it, because another device logged on the chip, the chip shows a card: **Restore** or **Keep deleted**.
 
 ### What happens in each case
 
 | Case | At merge | The user sees | Kept |
 |---|---|---|---|
-| Same chip code checked in on two laptops, same result | One chip id on both. The second accept is a duplicate. | One chip with two Check-In visits. No card. | Both visits and their values. The start height comes from the applied visit. |
-| Same code, accepted on one and rejected on the other | The later one is a conflict. | Card: accepted on LAPTOP-1 by Mei at 08:01, rejected on LAPTOP-2 by Jin at 08:03. Pick one. | Both events. The loser is voided. |
-| Same code checked in as two chip types | The chip row keeps the earlier chip type. | Card that explains it. Only **OK**. Changing a chip's type is not possible today either. | Both visits. |
-| Same fixture started on two laptops | Both runs are facts. The fixture has two open runs. | Card on the fixture. **Move to fixture…** writes the `runs.fixture_id` register. Ending one run also clears the card. | Both runs and all passes. |
-| Same chip mounted on two fixtures | The later mount is a conflict. Its slot shows void. | Card: which fixture was the chip on? | Readings on both runs. |
-| Same pass number logged twice on one run | Both passes are facts, ordered by (`seq`, `hlc`). | Card: pass 4 logged twice. **Delete one** soft-deletes it. **Keep both** acknowledges. | Both passes. |
-| A reading corrected on two laptops | Both edits are facts. The later one by HLC is current. Same base and different values is a conflict. | Card with both values, who and when. Picking one writes a new correction on top. The edit log lists every edit. | Every edit. |
-| Removed as Rework on one laptop, Passed on another | One side applies by HLC and the other side conflicts. | Card with both stories. Pick one. The rework count follows. | Every event. |
-| Setup saved on two laptops from the same version | Two setup versions with the same `based_on_id`. Ranked by HLC as v3 and v4. v4 is current. | Card: v3 from LAPTOP-1 and v4 from LAPTOP-2 were both made from v2, and v4 lacks these changes from v3. **Make v5 with both** or **OK**. | Both versions. Every chip keeps the version it was logged on (rule 2). |
+| Same chip code checked in on two laptops, same result | One chip id. Both check-ins are first events with the same action: duplicates. | One chip with two Check-In visits. No card. | Both visits and their values. Version and start height come from the earliest visit. |
+| Same code, accepted on one laptop and rejected on the other | A fork at the root. | Card: accepted on LAPTOP-1 by Mei at 08:01, rejected on LAPTOP-2 by Jin at 08:03. Pick one. | Both events. The earliest stands until a pick. |
+| Same code checked in as two chip types | A fork at the root, because the chip type is part of the action. | Card. Pick one. | Both visits. |
+| One removal logged on two laptops | Same parent and action: duplicates. | Nothing. | Both events. |
+| A decision logged by a laptop that hadn't seen another one | Same parent, other action: a fork, even after the chip moved on. | Card with both stories. | Every event. |
+| Rework on one laptop, Pass on another | A fork. | Card with both stories. Pick one. The rework count follows. | Every event. |
+| Same chip mounted on two fixtures | A fork. The losing slot shows void. | Card: which fixture was the chip on? | Readings on both runs. |
+| Same fixture started on two laptops | Both runs are facts. | Card on the fixture. **Move to fixture…** writes the `runs.fixture_id` register. | Both runs and all passes. |
+| Same pass number logged twice on one run | Both passes are facts, ordered by (`seq`, `hlc`). | Card: pass 4 logged twice. **Delete one** or **Keep both**. | Both passes. |
+| A card resolved two ways | Two pick writes that didn't see each other. | The card stays open. The latest pick stands. | Both picks. |
+| A reading corrected on two laptops from one value | Two edits with one base. | Card with both values, who and when. Picking writes an edit on top. | Every edit. |
+| A register set on two devices, such as a chip name | Two heads. | Card with both values. | Every write. |
+| Fixture made with one label and different slot counts | One fixture and two slots writes. | Card: keep 4 slots or 6. | Both writes. |
+| Chip code or label typed in another case on another device | One row and two quiet writes. | Nothing. The latest text shows. | Both writes. |
+| Choice item typed on two devices | Same words: one item. Other words: two items. | Nothing. | Every item. |
+| Expected list imported on two devices | Same file: one list, the same rows. | One list. | Nothing doubles. |
+| Chip deleted on one device while another logs on it | The delete stands. | Card: **Restore** or **Keep deleted**. | Every fact. |
+| Setup saved on two laptops from one version | Two versions that each keep their number, so both are v3. Two heads on the current version. | Card: v3 from LAPTOP-1 and v3 from LAPTOP-2 were both made from v2. **Make v4 with both**, or pick one. | Both versions. Every chip keeps its version and label. |
 | Recipe saved on two laptops | The same, with recipe versions. | The same. | Both recipes. Every run keeps its recipe. |
-| Choice item added with the same label on two devices | Same key, so the same id. One item. | Nothing. A card appears only if the labels differ, for example in case. | The other label, in the card. |
-| Fixture created with the same label and different slot counts | Same id. The earlier row wins. | Card: keep 4 slots or 6. | The other row, in `sync_conflicts`. |
-| Expected list imported on two devices | Same list id and the same expected-chip ids. The second `expect` events are ignored. | One list. | Nothing doubles. |
-| Chip deleted on one device while another logs on it | The `deleted` register wins by HLC. The new facts are kept. | Card: deleted on LAPTOP-1 at 10:00, logged on LAPTOP-2 at 10:05. **Restore** or **Keep deleted**. | Every fact. |
-| A register (chip name, label) set on two devices from the same base | The later set by HLC is current. | Card with both values. Pick one. | Every set. |
+| Two concurrent setup versions add one field key with two meanings | Both definitions are kept. Each value points at its own definition. | The setup card lists the clash. **Make v4 with both** gives the second field a new key. | Every value. |
 
-Who may edit setups and recipes is a product choice, question 4. Concurrent edits are safe either way, because nothing is merged into an existing version.
+Who may edit setups and recipes is assumption 4. Concurrent edits are safe either way, because nothing is merged into an existing version.
 
 ### What the user sees
 
-A **Sync conflicts** list opens from a count on Home and from **Settings › Sync**. Each conflict is one card. A card shows both sides with device label, operator and time, plus the choices. Picking a choice writes facts (voids, sets, corrections or an acknowledgement), so every device closes the card once it merges them. Acknowledgements use a key built from the facts involved, so every device finds the same card.
+A **Sync cards** list opens from a count on Home and from **Settings › Sync**. Each card shows both sides with the device label, operator and time, plus the choices. A choice writes facts, so every device closes the card once it merges them. Card keys come from the facts involved, so every device finds the same card.
 
-Unresolved conflicts never block logging. Until someone resolves one, screens use the provisional winner and show a small mark. Operators at the machine rarely see the list. It is meant for Jin.
+Unresolved cards never block logging. Screens use the provisional winner and show a small mark. Operators at the machine rarely see the list. It is meant for Jin.
 
-These screens are not in `design/2026-11-23-phone-v1/` yet. They need designs before they are built (rule 6): the Who's logging picker, Sync status, Sync conflicts and a card, the timeline marks, and the banners.
+These screens are not in `design/2026-11-23-phone-v1/` yet. They need designs before they are built (rule 6): Sync status, Sync cards and a card, the timeline marks, and the banners.
 
-## 5. Devices and operators
+## 7. Devices and operators
 
 ### Device
 
-The device label is the Windows computer name, or "Phone" on Android, and it can be edited in **Settings › Sync**. With personal accounts, two devices on one laptop add the first four characters of the device id, as in "LAPTOP-7 · a1b2". The Windows user name never goes into the folder. Records show "Mei · LAPTOP-7".
+- `device_id` is made on first open and lives in `app_meta`. Today's `ensureDeviceId` in `src/data/adapter.ts` already does this.
+- A device is a database. A shared Windows account gives one device per laptop. Personal accounts give one device per account per laptop.
+- On Windows the database goes in `app_local_data_dir` (`%LOCALAPPDATA%`). Today `src-tauri/src/lib.rs` uses `app_data_dir`, which roams on Windows and would copy one database to several laptops. The Android path must not change, or the phone loses its data.
+- The device label is the Windows computer name, or "Phone" on Android, and it can be edited in **Settings › Sync**. Two devices on one laptop add the first four characters of the device id, as in "LAPTOP-7 · a1b2". The Windows user name never goes into the folder. Records show "Mei · LAPTOP-7".
 
 ### Operators
 
-- `operators` is a synced table with `id`, `name`, `hidden` and the usual stamps. The id is the UUIDv5 of the name, so "Mei" added on two laptops is one operator.
-- **Who's logging?** appears at first start and opens from the header. The pick is stored in `app_meta` as `operator_id`. It is local to the device and is remembered until someone switches.
-- Every table with `device_id` gets `operator_id`. `sync(ctx)` and `touched(ctx)` in `src/data/ctx.ts` write it next to `device_id`, and `Ctx` gains `operatorId` and `hlc`.
-- Commands need an operator. With none picked, the work loop shows the picker first.
+Migration 002 adds operators before sync, on its own branch, because the team installs on the laptops next week. Sync takes that shape as existing schema:
+
+- `operators` has `id`, `name`, `hidden` and the usual stamps. The id is v5 of the name, so "Mei" added on two laptops is one operator.
+- Every table with `device_id` has `operator_id` next to it. `sync(ctx)` and `touched(ctx)` in `src/data/ctx.ts` write it, and `Ctx` has `operatorId`.
+- **Who's logging?** appears at first start and opens from the header. The pick lives in `app_meta.operator_id`. It is local to the device and lasts until someone switches.
+- A command with no operator picked fails with `operator_required`, and the work loop shows the picker first.
+
+Sync changes two things and keeps the identity:
+
+- `name` and `hidden` become registers. The columns stay as caches. Migration 003 writes one register write per operator for its name, and one for `hidden` when it is 1. Two laptops that both added "Mei" before sync then hold one id, and their two name writes are quiet.
+- An operator row in a file carries only its `id` (section 1).
+
+The id stays the same only if migration 002 computes it the way section 3 does: this design's UUIDv5 namespace and the name `operator␟nameKey(name)`. If 002 ships with another rule, migration 003 adds `operators` to the re-key list. The generic re-key then finds every `operator_id` column, provided each one is declared `REFERENCES operators(id)`.
+
+Other rules:
+
+- On a shared Windows account, the app asks "Still Mei?" at the first command of each day (assumption 6).
 - Hiding an operator is a register write. Hidden operators still show on their old records.
-- Rows logged before this change have no operator. They show the device label, for example "Jin's phone". No name is guessed (rule 8).
-- On Jin's phone the picker works the same way. Jin is the only operator unless he adds others. The phone's operators reach the laptops in its file.
+- Rows logged before migration 002 have no operator. They show the device label, for example "Jin's phone". No name is guessed (rule 8).
 - An operator is attribution, not a login. There are no passwords, and this design makes no security claim for it.
 
-## 6. Schema migration 002
+## 8. Schema migration 003
 
-`migrate()` in `src/data/migrations/index.ts` already takes a snapshot before migrating a database that holds data. Migration 002 runs as one transaction. It needs one addition to `Migration`: an optional planning step, because TypeScript computes the new ids before the transaction starts.
+Migration 002 is the operator migration, built now on its own branch so the laptops can install next week (section 7). The sync migration is 003. `migrate()` in `src/data/migrations/index.ts` already takes a snapshot before it migrates a database that holds data. Migration 003 runs as one transaction on every device that holds data: Jin's phone, and every laptop that logged before sync ships. It needs one addition to `Migration`: a planning step, because TypeScript computes the new ids and the backfills from the legacy rows before the transaction starts.
 
-1. New tables: `operators`, `sync_sets`, `sync_resolutions`, `sync_outbox`, `sync_sources` (watermark and status per source), `sync_files` (files this device wrote) and `sync_conflicts`.
-2. `ALTER TABLE … ADD COLUMN operator_id TEXT REFERENCES operators(id)` and `ADD COLUMN hlc TEXT` on the 24 tables that have `device_id`.
-3. `chip_events.merge_state TEXT NOT NULL DEFAULT 'applied'`, `value_edits.base_edit_id`, `setup_versions.based_on_id` and `recipes.based_on_id`.
-4. Drop the four unique indexes from section 1 and create them again as plain indexes. Indexes hold no data.
-5. Fill the new columns from existing data. `hlc` comes from `created_at`, `at`, `edited_at` or `updated_at`, with a counter in `rowid` order. `base_edit_id` chains each field's edits by `edited_at`. `based_on_id` is the previous version.
-6. Re-key the natural-key rows to their UUIDv5 ids: `chip_types`, `choice_lists`, `choice_items`, `materials`, `tool_types`, `fixtures`, chip `records`, `expected_lists` and `expected_chips`. `PRAGMA foreign_key_list` finds every referencing column, so none can be missed. With `PRAGMA defer_foreign_keys = ON`, the commit checks the result. If two old rows map to one id, such as a deleted LPDN2 and a live one, the later row keeps its random id and gets a conflict card.
-7. Copy every synced row into `sync_outbox`, parents first. Jin's first export then holds everything he has logged.
-8. Commit, then run `PRAGMA integrity_check`. A failure rolls back, the app reports it, and the snapshot stays.
+1. `PRAGMA defer_foreign_keys = ON`.
+2. Rebuild `setup_versions` and `recipes` without their version `UNIQUE`. For each one, copy the rows with their rowids into a temp table, drop the table, create it again with `based_on_id` and `hlc`, copy the rows back in rowid order, and drop the copy. Foreign keys stay on, and the commit checks every reference.
+3. Add the new tables: `sync_sets`, `choice_aliases`, `sync_outbox`, `sync_parked`, `sync_applied`, `sync_seen`, `sync_files` and `sync_cards`. `operators` and every `operator_id` column exist from migration 002.
+4. Add the new columns: `hlc` on every table with `device_id` except `field_values`, plus `chip_events.base_event_id`, `chip_events.setup_version_id`, `chip_events.merge_state`, `chips.head_event_id` and `value_edits.base_ids`.
+5. Drop the four unique indexes from section 3 and create them again as plain indexes.
+6. Re-key the identity rows to their v5 ids: `chip_types`, `choice_lists`, `choice_items`, `materials`, `tool_types`, `fixtures`, chip `records`, `expected_lists`, `expected_chips`, and each template v1 with its definition rows and its recipe v1 (section 3). A v1 edited by hand hashes differently and stays its own version. `PRAGMA foreign_key_list` finds every referencing column, so none can be missed. When several old rows map to one id, the live row takes it, else the first by rowid. The others keep their random ids and are listed in the migration report. A deleted LPDN2 and a live one, or a list imported three times, are the cases seen. The re-key never aborts and never merges two rows.
+7. Backfill from the legacy rows, all in insert order:
+   - `chip_events.base_event_id` is the previous event of the same chip in rowid order.
+   - `chip_events.setup_version_id` is the step record's version, else the chip's.
+   - `value_edits.base_ids` names the previous edit of the same record and field in rowid order.
+   - `hlc` runs per table in rowid order: max(wall time × 1000, previous + 1). It rises with insert order even where the phone clock stepped back.
+   - One register write for every legacy value that a register now holds: codes, names, labels, slots, sorts, current versions, operator names, every `hidden = 1` and every `deleted = 1`.
+   - One `choice_aliases` row for every legacy item key.
+8. Copy every synced row into `sync_outbox`, parents first. Jin's first export then holds everything he has logged.
+9. Commit, then run `PRAGMA integrity_check` and `PRAGMA foreign_key_check`. A failure rolls back, the app reports it, and the snapshot stays.
 
-Step 6 changes ids, not values. Every field value, event and edit keeps its content, and prototype 1 checked that on the 83-chip sample. It is the only step that is not additive, so it is question 1. If Jin says no, the fallback is a local `id_map` table that translates old ids to UUIDv5 ids in exported files, and back on import. That fallback stays in the export path for good.
+Rowid order is the insert order on one device. The tables involved (`records`, `chip_events`, `value_edits`) are rowid tables. `field_values` is `WITHOUT ROWID`, has no rowid to order by and needs no `hlc`, because a first value is ordered by its record. That `VACUUM INTO` snapshots keep the relative rowid order is inferred, not measured. Build step 2 tests it.
 
-The laptops start empty, so on them 002 only creates the schema.
+Step 6 changes ids, not values. Every field value, event and edit keeps its content. The prototype ran steps 1, 2, 3, 4, 6 and 7 on the 83-chip sample in one transaction, against the real schema on sql.js under Node. It re-keyed 203 rows in 15 tables with 1,730 statements, in 148 ms to 408 ms over three runs in memory. The slowest run was the first in a fresh process. That time leaves out disk writes, so the phone's time with `synchronous=FULL` is not measured. The foreign key check was clean and `integrity_check` returned `ok`. A 1.9 MB JSON dump of every view was identical after id substitution. Every chip's fold over its backfilled links equalled its stored status and rework count, and every `hlc` column rose strictly in rowid order. Three laptops that each made LPDN2 from the template and checked in X-1 before sync were migrated apart. Two of them ended with the same v1, field, recipe and chip ids. The third had a hand-edited field and kept its own v1, with the same chip id. Re-keying is the only step that is not additive, so it is question 1.
 
-Every later migration stays additive. A newer app must read every older file and schema. An older app holds back files with a newer schema (section 3, check 2). So when one laptop is updated first, nothing breaks. The others wait for its new files until they are updated too.
+A chip checked in on two laptops before sync gets the same id on both, and its two histories meet as duplicates or cards (section 6). Every later migration stays additive. A newer app must read every older file and schema. An older app holds back files with a newer schema (section 5, step 2), so updating one laptop first breaks nothing.
 
-## 7. Phone and laptop
+## 9. Phone and laptop
 
-On the phone, which has no shared folder:
+The phone has no shared folder. On the phone:
 
-- **Settings › Sync › Export changes** writes one file with the outbox rows since the last export and hands it to the share sheet. The phone is never on the company network. Use a USB cable or a USB drive.
-- **Export everything** writes `(0, max]`. It fills a gap after a lost file, or brings a new laptop up to date in one step.
+- **Settings › Sync › Export changes** writes one file with the outbox rows since the last export and hands it to the share sheet. After a new epoch it writes everything. The phone is never on the company network. Jin uses a USB cable or a USB drive.
+- **Export everything** writes the whole outbox. It fills a gap after a lost file, or brings a new laptop up to date in one step.
 - `exported_to` is local and moves only when the save succeeds.
 
-On a laptop:
+On a laptop, **Settings › Sync › Import a file** runs these steps:
 
-- **Settings › Sync › Import a file** checks the file, takes a snapshot, and applies it with the same rules. Then it copies the file into `devices/<this laptop>/relay/<phone id>/` and keeps a local copy, so it can relay the file again if the folder is lost. Every other laptop picks the file up from the relay folder.
-- The same file imported twice, or on two laptops, is a no-op after the first time.
-- A lost phone file leaves a gap. Laptops show "Waiting for phone rows 301 to 412", and **Export everything** fills it.
+1. Check the file and take a snapshot.
+2. Write the relay copy to `devices/<this laptop>/relay/<phone id>/`, and keep a local copy next to the database.
+3. Merge the file. The same transaction records the relay copy in `sync_files`.
 
-Laptop to phone is not in v1. The phone's database holds only what was logged on it. If Jin checks in a chip on the phone that a laptop already checked in, the laptops see a duplicate or a conflict, as in section 4. The merge code doesn't depend on the shell, so a later **Import a laptop bundle** on the phone is small. The bundle is every file beyond the watermarks in the header of the phone's last export. That is question 5.
+A crash at any step recovers. Before step 2, nothing happened, and Jin imports again. After step 2, the laptop's next poll reads the relay copy from its own folder and merges it. After step 3, the import is done. Importing a file again is a no-op that makes sure the relay copy exists. Every other laptop picks the file up from the relay folder.
 
-## 8. Privacy
+A lost phone file shows as a gap on the laptops: "Waiting for Jin's phone rows 301 to 412". Nothing else waits on it, and **Export everything** fills it.
 
-- What goes to Box: every synced row. That means chip codes and names, every field value, setups, recipes, tools, operator names, device labels and times. What stays on the device: settings, snapshots, the database file and caches. Photo files stay too, unless photo sync is on.
+Laptop to phone is not in v1. The phone's database holds only what was logged on it. If Jin checks in a chip on the phone that a laptop already checked in, the laptops see a duplicate or a card, as in section 6. The merge code doesn't depend on the shell, so a later **Import a laptop bundle** on the phone is small. That is question 3.
+
+## 10. Privacy
+
+- What goes to Box: every synced row. That means chip codes and names, every field value, setups, recipes, tools, operator names, device labels and times. What stays on the device: settings, snapshots, the database file and caches. Photo files stay too (assumption 3).
 - The app makes no network calls (rule 5). It reads and writes a local folder, and Box Drive moves the files. The phone does no networking. Jin carries the file.
-- Files are plain JSON. Anyone with access to the Box folder can read them. Question 6 covers access and encryption.
-- Photos: photo rows sync, so every device knows a photo exists. The files sync only if question 3 says so. Without them a device shows "Photo on LAPTOP-2".
+- Files are plain JSON in a Box folder that only the team can open (assumption 5).
+- Photo rows sync, so every device knows a photo exists. Without the file, a device shows "Photo on LAPTOP-2".
 - The Excel export doesn't change. It exports the merged data.
 - Tests and fixtures use only the synthetic generator (`src/data/sample.ts`). No real file from Box goes into the repo.
 
-## 9. Failure modes
+## 11. Failure modes
 
 | Situation | What each device does | What it shows |
 |---|---|---|
 | Box folder missing, Box Drive signed out, or no network | Logging goes on. The outbox grows. Publishing and reading resume when the folder is back. | Sync status: "Box folder not found" |
-| Online-only file while Box is offline | That file waits. Files that don't need it apply. | "3 files waiting for Box" |
+| Online-only file while Box is offline | That file is retried on every poll. Every other file applies. Rows that need it park. | "1 file waiting for Box" |
+| Corrupt or truncated file | Retried on every poll. After 1 h unchanged it shows as damaged. The writer's self-check writes it again if the writer's copy is bad. Nothing else waits. | "File 412 to 460 from LAPTOP-2 can't be read" |
 | Disk full | A database write fails like any failed command, and nothing is half-written. A publish fails, its partial file is removed, and it is retried. | "Disk full" |
-| Box conflict copy or an unknown file name | Ignored | A count in Sync status |
-| Clock wrong on one laptop | HLC keeps cause before effect. Wall times on that laptop's records are wrong, as they would be today. | A warning when a file's HLC is over 5 min ahead of this clock, or when this clock trails every other device |
-| Corrupt or truncated file | Retried. After 1 h it is "damaged", and that source stops there. Other sources go on. The writer's self-check republishes a covering file. | "File 412 to 460 from LAPTOP-2 is damaged" |
+| Box conflict copy or an unknown file name | Ignored. Two writers can't produce different bytes at one path. | A count in Sync status |
+| Clock wrong on one laptop | Links keep cause before effect. The HLC only breaks ties. Wall times on that laptop's records are wrong, as they would be today. | A warning when a file's stamps are over 5 min ahead of this clock |
 | Two app windows on one laptop | The second launch focuses the first window. | Nothing |
 | Two Windows users on one laptop at once | Two databases and two devices. Both publish. | Both labels in Sync status |
-| This laptop is older than a file's schema | Holds that file and every file that depends on it | Banner: "Update this laptop" |
+| This laptop is older than a file's schema | Holds that file. Rows in other files that need it park. | Banner: "Update this laptop" |
 | This laptop is newer than a file's schema | Reads it. Migrations are additive. | Nothing |
-| A device's own folder deleted | The self-check republishes `(0, max]` and the relay copies. | Nothing |
-| Another device's folder deleted | Devices that merged it keep its facts. A device that joins later misses them. | "Don't delete device folders" in the setup guide |
-| The whole sync folder deleted | Every device republishes its outbox and relay copies. | Nothing |
-| A merge fails on a constraint (a bug) | The transaction rolls back. The file stays pending, and that source stops. | The error with the file name |
-| Crash during a merge or a publish | See section 3 and section 2. | Nothing |
-| Database copied to another machine, Android backup restored, or snapshot restored | Takes a new `device_id` and merges its old self from the folder | "This copy is now a new device" |
-| Two installs with one device id write the same folder | The one that finds a file it can't rebuild takes a new id. | "Another install used this device's id" |
-| Lost phone file | Laptops wait at the gap. | "Waiting for phone rows 301 to 412" |
+| A device's own folder deleted | The self-check writes every file again, byte for byte. | Nothing |
+| Another device's folder deleted | Devices that merged it keep its facts. **Publish everything I hold** on any of them restores it for devices that join later. | "Don't delete device folders" in the setup guide |
+| The whole sync folder deleted | Every device writes its files again. | Nothing |
+| A merge fails (a bug) | The transaction rolls back. That file stays unapplied with the error. Every other file goes on. | The error with the file name |
+| Crash during a publish, an import or a merge | See sections 4, 5 and 9. | Nothing |
+| Snapshot restored | A new epoch. The whole outbox is published again, and the old files are read like any others. | Nothing |
+| Database copied to another machine, or Android backup restored | A new device id and a new epoch. | "This copy is now a new device" |
+| Two installs with one device id write the same folder | Both streams are read, because their names differ by hash. The one that notices takes a new id. | "Another install used this device's id" |
+| Lost phone file | A gap in the phone's stream. Nothing waits on it. | "Waiting for Jin's phone rows 301 to 412" |
+| A row whose parent never arrives | It stays parked and is kept in every dump. | "4 rows wait for rows from Jin's phone" |
 
-## 10. Test plan
+## 12. Test plan
 
-Data-layer work is test-first. The suite lives next to the code in `src/data/sync/*.test.ts`.
+### The prototype suite
 
-### Harness
+`docs/sync-proto/` is a throwaway model of this design. Its tests are the acceptance tests for the build. Run it from the repo root:
 
-- `FakeFolder` implements `SyncFolder` in memory. Faults can be switched on per path: online-only (reads fail until "downloaded"), slow (reads time out), truncated, Box conflict copy, and deleted folder.
+```
+node node_modules/vitest/vitest.mjs run --root docs/sync-proto --globals
+```
+
+| File | What it proves |
+|---|---|
+| `fold.test.ts` | The author's fold scenarios S1 to S9 and adversary A's A1 to A3, each folded in 200 shuffled orders with identical results. |
+| `devices.test.ts` | A1 to A3 again through device commands and real files, so the base links come from what each device had merged. It also covers the conflict-table rows the findings touch, and that devices converge after each one. |
+| `files.test.ts` | Adversary C's three sanity tests and nine BREAK tests (F1 to F6), with their assertions kept. Then files in 200 orders with every file twice, a crash at every merge statement, crashes before and after the rename, a dump that restores a retired laptop's folder, a lost phone file, and a newer-schema file. |
+| `identity.test.ts` | Adversary B's F1, F2, F3a and F5, adversary A's E1 and H1, the same words typed on two laptops, and an old slug key resolving through its alias. |
+| `migration.test.ts` | Migration 003 on the real schema and the real adapter: the 83-chip sample, B's F3b, F4a and F4b, three laptops that logged before sync, a deleted twin chip type, a legacy delete, and the legacy "Chip >5µm" and "Chip <5µm" reasons. |
+| `converge.test.ts` | The property test. Three laptops, one clock 2 h slow, and the phone run random commands on four chip codes for 200 seeds. In between, devices publish, crash before or after the rename, apply random subsets of the folder in random order with repeats, meet Box conflict copies, import phone files with a crash at each import step, and lose a USB drive. After a final exchange every laptop has the same facts and views, nothing is parked, and a fresh device that replays every file in a shuffled order equals them. |
+
+Result on 2026-11-28 (measured): 6 files, 58 tests passed. Across the 200 seeds, the property test ran 5,867 commands, 289 publish crashes, 339 import crashes, 195 lost phone files and 962 conflict copies, with up to 5 rows parked at once and 198 fork cards. Two deliberate breaks show the suite can fail. Dropping parked rows fails 5 tests. Folding a chip's events in arrival order fails 16.
+
+### The build suite
+
+Data-layer work is test-first. Each prototype test is ported onto the real adapter in `src/data/sync/*.test.ts`, with the same scenario and assertion:
+
+- `FakeFolder` implements `SyncFolder` in memory. Faults can be switched on per path: online-only, slow, truncated, Box conflict copy and deleted folder.
 - `device(name, { clockOffsetMin })` is `createDataAdapter` over sql.js, with a fixed device id, an injected clock and an operator picked.
-- `exchange(devices, order)` publishes on every device, then lets each device read in the given order.
-- `dump(device)` reads every payload and cache column of every synced table, plus `sync_conflicts`, sorted by primary key. Two devices have converged when their dumps are equal and their views are equal: `chips`, `chipDetail` for every chip, `fixtureRunView`, `passView`, `analyze` and `buildExportSheets`.
-- `replay(files)` builds a fresh database from the union of all files.
+- `dump(device)` reads every file column and cache of every synced table, plus `sync_cards`, sorted by key. Two devices have converged when their dumps and their views are equal: `chips`, `chipDetail` for every chip, `fixtureRunView`, `passView`, `analyze` and `buildExportSheets`.
+- `replay(files)` builds a fresh database from every file. A device's database must equal its replay. That proves no write skipped the outbox and that local caches equal the fold.
 
-### Scenarios
+CI runs the property test with 200 seeds.
 
-Every scenario ends with two checks. The devices have converged, and the database rebuilt from the files equals each device's database. Replay is what proves that no write skipped the outbox and that local caches equal the fold.
+## Findings addressed
 
-Round trip and idempotence:
+Each row names the mechanism that removes the finding and the prototype test that proves it. The adversaries' original repros are in the worktrees `agent-a08f35d2fa90ee0b0` (A), `agent-a3fca6a10aaee8907` (B) and `agent-a76e3f52ddacf382c` (C).
 
-1. A full chip life on A reaches B with identical views: check-in, mount, three passes, a correction, Stand By, Final pass and Check-Out.
-2. B applies the same file twice. The dump and the watermark don't change.
-3. The merge transaction fails at statement k, for every k. After a retry the state equals a clean merge.
-4. Publishing crashes after the rename and before the record. The next start adopts the file, and readers see no duplicate rows.
-5. Three devices log concurrently. Their files applied in 50 seeded orders give identical dumps on every device.
-6. C reads B's file before A's file that B depends on. C holds B's file, then applies both when A's arrives.
+| # | Finding | Mechanism that removes it | Test |
+|---|---|---|---|
+| 1 | A late duplicate Rework was applied again after the remount (A1) | `base_event_id`: the late Rework's parent is the R1 mount, so it is grouped with the first Rework as a duplicate | `fold.test.ts` A1, `devices.test.ts` A1 |
+| 2 | A cycle-1 Pass was applied to cycle 2 (A2) | `base_event_id`: the Pass's parent is the cycle-1 unmount, so it forks with the cycle-1 Rework | `fold.test.ts` A2, `devices.test.ts` A2 |
+| 3 | Two opposite resolutions voided both sides (A3) | A resolution is a pick write on the fork's register. Disagreeing heads keep the card open. Nothing is voided | `fold.test.ts` A3, `devices.test.ts` A3 |
+| 4 | The HLC counter overflowed and merge moved the clock back (H1) | One integer, max(wall × 1000, last + 1). The counter carries into the millisecond part. Merge is a numeric max | `identity.test.ts` H1 |
+| 5 | Identity rows with different payloads never converged, a same-result double check-in was a card, and legacy deletes had no fact (B F1) | An identity row carries only its key. Everything else is a register or a cache. A payload mismatch fails loudly. Migration 003 writes register facts for legacy values, deletes included | `identity.test.ts` F1, `migration.test.ts` legacy twins and deletes, `converge.test.ts` |
+| 6 | Choice item ids merged different labels, and `slugKey` turned µm into _m (B F2) | A typed item's id comes from its label. New values store item ids. Aliases resolve old keys. `slugKey` maps both µ characters to u | `identity.test.ts` F2 (4 tests), `migration.test.ts` legacy typed reasons |
+| 7 | The expected-list id depended on device state, and the re-key aborted on repeat imports (B F3, A E1) | The list id comes from the whole file, with a row for every code at its file position. Re-key twins keep their ids | `identity.test.ts` F3a and E1, `migration.test.ts` F3b |
+| 8 | HLC backfill from wall time broke legacy order, and the plan needed rowid on a `WITHOUT ROWID` table (B F4) | Links and `hlc` are backfilled in rowid order with a running max. `field_values` gets no `hlc` | `migration.test.ts` F4a, F4b and the sample |
+| 9 | Ranking by HLC renumbered exported versions (B F5) | Numbers are fixed at creation. The current version is a register. Migration 003 drops the version `UNIQUE` | `identity.test.ts` F5, `devices.test.ts` setup saved on two laptops, `migration.test.ts` sample |
+| 10 | Covering files deadlocked on their own dependencies (C F1, F1b) | No dependency vectors, watermarks or covering files. Any file applies, and rows park until their parents arrive | `files.test.ts` F1, F1b |
+| 11 | A new device id published past a gap that readers never crossed (C F2, F2b) | Files apply without a sequence. A new epoch publishes the whole outbox again | `files.test.ts` F2, F2b |
+| 12 | Two installs on one device id lost rows to the watermark (C F3, F3b) | File names carry the body hash. Every file is read, the own folder included | `files.test.ts` F3, F3b |
+| 13 | A crash between rename and record was taken for a clone (C F4) | The header holds no write time or dependencies, so a rebuild gives the same bytes and the file is adopted | `files.test.ts` F4, publish crashes |
+| 14 | A crash after the import commit stranded the laptop's stream (C F5) | The relay copy is written before the merge. Re-import makes sure it exists. Nothing waits on a dependency | `files.test.ts` F5 at all three crash points, `converge.test.ts` |
+| 15 | An online-only file unreadable for 1 h stopped its source for good (C F6) | Retried on every poll. Damaged is a label. No file waits on another | `files.test.ts` F6 |
 
-Conflicts, one test per row of the table in section 4:
+The premise test for findings 10 to 15 ran the same nine BREAK scenarios on adversary C's model of the first version, through a thin shim. All nine failed at their intent assertion. They pass on the set-based model. Two further F5 crash points, before and after the relay copy, have no equivalent in the old model.
 
-7. Same code checked in on A and B: one chip, two visits, no card, and a rework count of 0.
-8. Accepted on A, rejected on B: one card. Resolving it on C closes it on A and B after they read C's file.
-9. Rework on A, unmount and Final pass on B: a card. Each choice gives the expected status and rework count, and the event count never drops.
-10. Same fixture started on A and B: two open runs and a card. **Move to fixture** clears it.
-11. Same chip mounted on two fixtures: the losing slot is void, and the choice flips it.
-12. Reading corrected on A to 41.2 and on B to 41.5 from the same base: the later value is current, both edits are in the log, and there is a card. A third correction on top closes it.
-13. B corrects after reading A's correction: no card.
-14. "Edge chip" added on A and B: one choice item and no card.
-15. Setup saved on A and B from v2: v3 and v4 by HLC on both devices. Records keep their own versions, and the card lists the missing change.
-16. Recipe saved on A and B: the same as 15.
-17. Expected list imported on A and B: one list and no doubled expected chips.
-18. Chip deleted on A while B logs a pass on it: deleted wins, the pass is kept, and there is a card.
-19. Pass 4 logged on A and on B: both passes and a card. **Delete one** hides it everywhere.
+## Alternatives considered
 
-Clocks, files and devices:
-
-20. B's clock is 2 h slow. B reads A's check-in and mounts the chip. The mount applies with no conflict.
-21. A's clock is 3 years ahead. Order stays causal, and B shows the clock warning.
-22. A file with schema 3 reaching a schema-2 device is held, and so are the files that depend on it. After "updating" the device, both apply.
-23. Junk names, Box conflict copies and `.partial` files are ignored. A truncated file is retried, then reported as damaged, while other sources go on.
-24. A device's own folder is deleted. It republishes, and readers see no change.
-25. Two adapters share one device id. The second finds a file it can't rebuild from its outbox and takes a new id. Both streams then converge.
-26. A snapshot is restored. The device takes a new id, merges its old self, and republishes. Everyone converges.
-27. Phone round trip: the phone exports `(0, N]`. Laptop A imports it twice, and the second import is a no-op. Laptop B gets it from A's relay folder. The phone exports `(N, M]`, the file is lost, and **Export everything** closes the gap.
-
-Migration and operators:
-
-28. Migration 002 on the sample data as a legacy database: a snapshot is taken, the foreign key check is clean, every view is equal after mapping ids, and the outbox holds every row. An empty laptop that imports the first export ends with views equal to the phone's.
-29. Migration 002 with a deleted and a live chip type of the same name: the later row keeps its id and gets a card.
-30. Every new row carries the picked operator. With none picked, a command fails with `operator_required`. "Mei" added on two devices is one operator.
-
-### Property test
-
-A seeded generator drives three devices with random commands. Chip codes come from a pool of six, so duplicates are common. The commands cover two fixtures, passes, corrections, removals, Final inspection and resolutions. Between commands, a random device publishes and a random device reads a random subset of files in random order. After a final full exchange, all dumps are equal and replay matches. CI runs 200 seeds.
+- **Contiguous per-device sequences.** This was the first version: a watermark per source, a dependency vector per file, and covering files to fill gaps. It made one unreadable or missing file stall its whole source, and each repair path added a new stall (findings 10 to 15).
+- **Row-level last-write-wins on `updated_at`.** Every row, caches included, is exported when it changed, and the newer row wins. A clock decides Rework against Pass silently, which rule 8 forbids, and `chips_by_code` stops the merge when two devices create one chip.
+- **Replaying a command log.** Every device replays every command through the planners. A replayed command can fail on another device with no row to show it, and a planner bug fix would change history.
+- **One shared database file in Box.** SQLite needs file locks that Box does not provide, the `-wal` and `-shm` files sync separately, and Box makes conflict copies of the whole database.
 
 ## Build order
 
-Each step ends green on `npm test` and `cargo test` before the next one starts.
+Each step ends green on `npm test` and `cargo test` before the next one starts. Each step ports its prototype tests first.
 
-1. Registry, HLC, `Ctx.operatorId`, the outbox capture in `insert()` and `run()`, `set()` for registers. All existing tests pass, and a replay test runs after each of them.
-2. Migration 002 with the re-key and the backfills (tests 28 and 29).
-3. Folds and derived conflicts as pure functions (tests 7 to 19 at the fold level).
-4. File format, publish and read over `SyncFolder` and `FakeFolder` (tests 1 to 6, 20 to 27, then the property test).
+1. Registry, the integer HLC, `Ctx.hlc`, the outbox capture in `insert()` and `run()`, the `set()` helper, and corrections for every value after a record's first. All existing tests pass, and the replay test runs after each change.
+2. Migration 003 with the table rebuild, the re-key and the backfills (`migration.test.ts`). Test that a `VACUUM INTO` snapshot keeps relative rowid order.
+3. The folds and cards as pure functions: chip tree, registers, picks, corrections (`fold.test.ts`, `devices.test.ts`, `identity.test.ts`). Move the three version-number queries to ids and registers.
+4. File format, publish, read, parking, import and dump over `SyncFolder` and `FakeFolder` (`files.test.ts`, then `converge.test.ts`).
 5. Rust `SyncFolder` commands and the Windows data path. Then a Box spike on two real laptops: does a renamed file arrive whole, how does an online-only read fail offline, how long does Box take to sync, what do conflict copies look like, and how long does listing 10,000 files take.
-6. Operators, Sync status and Sync conflicts screens, after their designs exist.
+6. Sync status and Sync cards screens, after their designs exist. The operator picker ships with migration 002.
 7. Phone export and laptop import.
 
-## Prototypes run for this design
+## Assumptions
 
-Both are throwaway Vitest files outside the repo, run against the real `src/data` code. They are not committed.
+These defaults are pending Jin's confirmation. The design is built for them.
 
-1. **Re-key on the real schema.** The sample seed (`seedSampleData`: 83 chips, 2 chip types) was re-keyed to UUIDv5 ids with the generic `PRAGMA foreign_key_list` update in one transaction. That covered 139 rows in 9 tables, with 176 statements. The transaction took 24 ms and 148 ms in two runs, measured in memory on sql.js under Node. That number leaves out disk writes, so the phone's time with `synchronous=FULL` on flash is not measured. The foreign key check was clean, `integrity_check` returned `ok`, and every table's row count was unchanged. A 1.9 MB JSON dump of every view was identical after id substitution. That dump covered every chip detail, run, pass and setup, plus Analyze, Recipes, Tools and the Excel sheets. A run that left out one referencing column (`run_slots.chip_id`) failed at commit with a foreign key error and left the data untouched. Result: the generic re-key is sound on the real schema, and a missed column fails loudly instead of leaving broken references.
-2. **Chip event fold on `src/data/lifecycle.ts`.** Nine scenarios, S1 to S9, passed. Each one was folded in 200 shuffled input orders, with identical results every time. In order, the scenarios were a double check-in, accept against reject, rework against unmount plus Pass (both resolutions), a double unmount, a double mount, a list imported again, a second rework cycle, one removal logged twice, and clock skew. Two rules came out of it. First, "valid from the current state" has to replace "same `from_status`", or a check-in from an expected list and one without a list look like a conflict. Second, a stale event has to be compared with the applied action taken from the last state where it was valid, or a second rework cycle looks like a duplicate of the first.
+1. **Re-key once.** Migration 003 changes the internal ids of chips, chip types, setup v1s made from a template, choice lists and items, fixtures, materials, tool types and expected lists, on the phone and on every laptop that logged before sync. A snapshot comes first, and no user-visible value changes.
+2. **Snapshots.** One before the first folder merge of each app session, then at most hourly. Every manual import, migration and restore still takes one.
+3. **Photos.** Photo rows sync. Photo files don't in v1.
+4. **Setup editors.** Only Jin edits setups and recipes. Concurrent edits are still safe.
+5. **Box access.** Files are plain JSON in a Box folder that only the team can open.
+6. **Operator check.** On a shared Windows account the app asks "Still Mei?" at the first command of each day.
 
 ## Questions for Jin
 
-1. **Re-key once.** Migration 002 changes the internal ids of chips, chip types, choice lists and items, fixtures, materials, tool types and expected lists on your phone. A snapshot comes first, and no value changes. Ids are internal: screens and the Excel chip sheets show chip codes. Is that acceptable under rule 2? If not, the fallback is an id translation table in the export path, kept for good.
-2. **Snapshots before folder merges.** Is it OK to take one before the first merge of each session and then hourly, instead of before every merge? Manual imports and migrations keep a snapshot every time.
-3. **Photos in Box.** Should photo files sync through Box, or only their rows? With only the rows, a laptop shows "Photo on LAPTOP-2". The app saves the camera's JPEG without resizing it, so each photo is likely several MB (not measured), and every synced photo sits in Box.
-4. **Who may edit setups and recipes?** Every operator, or only operators you mark as setup editors (by default only you)? Concurrent edits are safe either way, as shown in section 4.
-5. **Laptop to phone.** Will you work the same chips on the phone and on the laptops? If yes, the phone needs **Import a laptop bundle**. It is small, because the merge is shared code.
-6. **Box access.** On a shared Windows account, whose Box login runs Box Drive? Who may open the sync folder? Should files be encrypted with a team passphrase, or is plain JSON in the team's Box acceptable?
-7. **Operator check on shared accounts.** Should the app ask "Still Mei?" at the first action of each day, or only switch when someone taps the header?
+1. **Re-key once.** Is assumption 1 acceptable under rule 2? Screens and the Excel chip sheets show chip codes, never ids. If not, the fallback is an id translation table in the export path, kept for good.
+2. **Two LPDN2 setups meet once.** The laptops will make LPDN2 from the template next week, before sync exists. When sync ships, your phone's LPDN2 versions arrive with their own numbers. LPDN2 then shows two versions called v1, your phone's and the template's, and a card asks you which version is current. Nothing is lost, and every chip keeps its version. Is that acceptable for one day? The alternative is that the laptops wait for your phone's setup, which needs sync first.
+3. **Laptop to phone.** Will you work the same chips on the phone and on the laptops? If yes, the phone needs **Import a laptop bundle**. It is small, because the merge is shared code.
+4. **Box login.** On a shared Windows account, whose Box login runs Box Drive? Who besides the team may open the sync folder?
+5. **The other assumptions.** Are assumptions 2 to 6 right? In particular, should any operator other than you edit setups or recipes?
