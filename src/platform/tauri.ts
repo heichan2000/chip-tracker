@@ -48,6 +48,7 @@ export function createTauriNative(): Native {
   const isMobile = /android/i.test(navigator.userAgent);
   return {
     kind: 'tauri',
+    device: isMobile ? 'phone' : 'laptop',
     sqliteVersion: () => call<string>('sqlite_version'),
 
     snapshot: (reason) => call<SnapshotInfo>('db_snapshot', { reason }),

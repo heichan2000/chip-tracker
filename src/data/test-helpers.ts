@@ -12,6 +12,7 @@ export function testNative(): TestNative {
   const snapshots: string[] = [];
   return {
     kind: 'browser',
+    device: 'browser',
     snapshots,
     async sqliteVersion() {
       return 'test';

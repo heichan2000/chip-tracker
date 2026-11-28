@@ -4,14 +4,14 @@ import { useApp } from '../app/AppContext';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipTypeId } from '../data';
-import type { SnapshotInfo } from '../platform/native';
+import { deviceNoun, type SnapshotInfo } from '../platform/native';
 import { Body, Button, Caption, Field, Hint, KV, Panel, Row, SaveButton, Screen, Segmented, ToggleRow, useHaptic, useToast } from '../ui';
 import { BarcodeInput, formatWhen, localDay } from './lookupParts';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Settings(_props: ScreenProps<'Settings'>) {
-  const { settings, setSettings } = useApp();
+  const { settings, setSettings, native } = useApp();
   return (
     <Screen title="Settings" sub="Backup, export, scanner, display" back>
       <Body>
@@ -27,7 +27,7 @@ export function Settings(_props: ScreenProps<'Settings'>) {
           </ToggleRow>
         </Panel>
         <Panel title="Display" delay={3}>
-          <ToggleRow on={settings.motion} onChange={(motion) => setSettings({ motion })} sub="Also off when the phone asks for reduced motion">
+          <ToggleRow on={settings.motion} onChange={(motion) => setSettings({ motion })} sub={`Also off when ${native.device === 'laptop' ? 'Windows' : 'the phone'} asks for reduced motion`}>
             Motion and transitions
           </ToggleRow>
         </Panel>
@@ -119,7 +119,7 @@ function Backup() {
             </div>
           )}
           {restoring && restoring !== 'pick' && <ConfirmRestore s={restoring} onCancel={() => setRestoring(null)} />}
-          <Caption>Snapshots are kept on this phone: the newest 10 plus one per week.</Caption>
+          <Caption>Snapshots are kept on {deviceNoun(native.device)}: the newest 10 plus one per week.</Caption>
         </>
       ) : (
         <div className="mt">
@@ -209,13 +209,14 @@ function Excel() {
 }
 
 function ScannerTest() {
+  const { native } = useApp();
   const haptic = useHaptic();
   const [text, setText] = useState('');
   const [reads, setReads] = useState<string[]>([]);
   const last = reads[0];
   return (
     <div>
-      <Field label="Test the USB-C scanner">
+      <Field label={native.device === 'laptop' ? 'Test the USB scanner' : 'Test the USB-C scanner'}>
         {(id) => (
           <BarcodeInput
             id={id}
@@ -243,10 +244,10 @@ function Privacy() {
   const { native } = useApp();
   return (
     <Panel title="Privacy" delay={4}>
-      <KV k="Data location" v={native.kind === 'tauri' ? 'This phone only' : 'This browser tab only'} />
+      <KV k="Data location" v={`${deviceNoun(native.device).replace(/^t/, 'T')} only`} />
       <KV k="Cloud features" v="OFF" />
       <div className="mt">
-        <Caption>Nothing leaves the phone unless you export it or turn on a cloud feature later.</Caption>
+        <Caption>Nothing leaves {deviceNoun(native.device)} unless you export it or turn on a cloud feature later.</Caption>
       </div>
     </Panel>
   );

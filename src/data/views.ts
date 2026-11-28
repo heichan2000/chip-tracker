@@ -457,6 +457,9 @@ async function passSummaries(db: Db, c: RunContext): Promise<PassSummary[]> {
   const vals = await loadValues(db.q, c.run.passes.map((p) => p.id));
   const tools = await toolLabels(db.q);
   const batchDefs = c.setup.fields.filter((f) => f.scope === 'pass_batch');
+  const by = new Map(
+    (await queryIn(db.q, `SELECT r.id, op.name FROM records r JOIN operators op ON op.id = r.operator_id WHERE r.id IN (%)`, c.run.passes.map((p) => p.id as string))).map((r) => [str(r, 'id'), str(r, 'name')]),
+  );
   return [...c.run.passes].reverse().map((p) => {
     const phase = c.phases.find((x) => x.key === p.phaseKey);
     return {
@@ -470,6 +473,7 @@ async function passSummaries(db: Db, c: RunContext): Promise<PassSummary[]> {
       edited: c.run.edited.has(p.id),
       oneAtATime: !!phase?.oneAtATime && p.readings.length === 1,
       batch: valuesFor(p.id as string as RecordId, batchDefs, vals.get(p.id), tools),
+      by: by.get(p.id) ?? null,
     };
   });
 }

@@ -21,8 +21,15 @@ export interface XlsxSheet {
   rows: (string | number | null)[][]; // first row = header
 }
 
+/** Where the app runs: the Android app, the Windows app, or a plain browser (dev, tests). */
+export type DeviceKind = 'phone' | 'laptop' | 'browser';
+
+/** "this phone", "this laptop", "this browser tab": for copy that says where data lives. */
+export const deviceNoun = (d: DeviceKind): string => (d === 'browser' ? 'this browser tab' : `this ${d}`);
+
 export interface Native {
   readonly kind: 'tauri' | 'browser';
+  readonly device: DeviceKind;
   sqliteVersion(): Promise<string>;
 
   snapshot(reason: string): Promise<SnapshotInfo | null>; // null when unavailable

@@ -453,6 +453,8 @@ export interface PassSummary {
   /** One-chip polish pass (one-at-a-time phase). */
   oneAtATime: boolean;
   batch: FieldValueView[];
+  /** Operator on the pass record (who logged it, or who last fixed a batch value); null before operators. */
+  by: string | null;
 }
 
 export interface FixtureRunView {

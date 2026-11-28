@@ -23,6 +23,7 @@ export function createBrowserNative(): Native {
   const photos = new Map<string, string>();
   return {
     kind: 'browser',
+    device: 'browser',
     async sqliteVersion() {
       return 'sql.js';
     },
