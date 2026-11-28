@@ -16,7 +16,7 @@ function cardLine(r: RunCard): string {
   return parts.join(' · ');
 }
 
-function FixtureCard({ r, onOpen }: { r: RunCard; onOpen: () => void }) {
+export function FixtureCard({ r, onOpen }: { r: RunCard; onOpen: () => void }) {
   const tags = [
     ['r', 'RUNNING', r.counts.running],
     ['p', 'STAND BY', r.counts.standBy],

@@ -4,7 +4,7 @@ import { useApp } from '../app/AppContext';
 import { useOperator } from '../app/operator';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
-import type { ChipTypeId } from '../data';
+import type { ChipTypeId, OperatorId } from '../data';
 import { deviceNoun, type SnapshotInfo } from '../platform/native';
 import { Body, Button, Caption, Field, Hint, KV, Panel, Row, SaveButton, Screen, Segmented, ToggleRow, useHaptic, useToast } from '../ui';
 import { BarcodeInput, formatWhen, localDay } from './lookupParts';
@@ -59,17 +59,51 @@ function useSnapshots() {
   return { list, reload };
 }
 
-/** The device's operator: every record saved here carries this name until someone switches. */
+/**
+ * Who's logging on this device, and the operators it knows. Every record saved here carries the picked
+ * name until someone switches. Hiding takes a name off the picker; its records keep it. design: laptop-v1 board 11.
+ */
 function WhoIsLoggingPanel() {
+  const { adapter } = useApp();
+  const toast = useToast();
   const { view, switchOperator } = useOperator();
+  const hide = async (id: OperatorId, name: string) => {
+    try {
+      await adapter.setOperatorHidden(id, true);
+      toast(`${name} is off the picker. Their records keep the name.`);
+    } catch (e) {
+      toast(message(e));
+    }
+  };
   return (
-    <Panel title="Who's logging">
+    <Panel title="Who's logging" right={view ? `${view.list.length} ${view.list.length === 1 ? 'OPERATOR' : 'OPERATORS'} · NAMES, NOT LOGINS` : undefined}>
       <div className="withbtn">
         <div style={{ flex: 1 }}>
           <KV k="Logging as" v={view?.current?.name ?? '—'} />
         </div>
         <Button variant="secondary" onClick={switchOperator}>
           SWITCH
+        </Button>
+      </div>
+      {view?.list.map((o) => (
+        <Row
+          key={o.id}
+          title={o.name}
+          sub={o.lastAt ? `Last logged ${formatWhen(o.lastAt)}` : 'Not logged yet'}
+          right={
+            o.id === view.current?.id ? (
+              <span className="cap">NOW</span>
+            ) : (
+              <button type="button" className="chip" aria-label={`Hide ${o.name}`} onClick={() => void hide(o.id, o.name)}>
+                HIDE
+              </button>
+            )
+          }
+        />
+      ))}
+      <div className="mt">
+        <Button variant="ghost" onClick={switchOperator}>
+          + ADD OPERATOR
         </Button>
       </div>
     </Panel>

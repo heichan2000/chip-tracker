@@ -3,6 +3,7 @@ import type { ScreenId, ScreenProps } from '../app/screens';
 import { LaptopCheckIn } from './LaptopCheckIn';
 import { LaptopChips } from './LaptopChips';
 import { LaptopFinal } from './LaptopFinal';
+import { LaptopHome } from './LaptopHome';
 import { LaptopRun } from './LaptopRun';
 
 type LaptopScreens = { [S in ScreenId]?: ComponentType<ScreenProps<S>> };
@@ -14,6 +15,7 @@ export const LAPTOP_SCREENS: LaptopScreens = {
   ChipDetail: LaptopChips,
   FinalInspection: LaptopFinal,
   FixtureRun: LaptopRun,
+  Home: LaptopHome,
   PassEntry: LaptopRun,
 };
 
