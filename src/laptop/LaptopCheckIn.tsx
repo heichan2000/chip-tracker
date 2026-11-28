@@ -70,14 +70,20 @@ export function LaptopCheckIn({ params }: ScreenProps<'CheckIn'>) {
 
   const inputsOf = () => [...(form.current?.querySelectorAll<HTMLInputElement>('input:not([type=file]), select') ?? [])];
 
-  /** Enter in the barcode field or a scan: warn about chips already past Check-In, else go to the first field. */
+  /**
+   * Enter in the barcode field or a scan: the cursor moves to the first field at once, so a reading typed
+   * straight after the scan never lands in the chip ID. A chip already past Check-In then takes it back.
+   */
   const confirmCode = async (raw: string) => {
     const c = raw.trim();
     if (!c || !v) return;
+    const first = inputsOf()[0];
+    first?.focus();
     try {
       const found = await adapter.scanLookup(c);
       if (found.found && found.badge.label !== 'EXPECTED') {
         toast(`${found.chipCode} is already checked in · ${found.badge.label}`);
+        barcode.current?.focus();
         barcode.current?.select();
         return;
       }
@@ -86,9 +92,8 @@ export function LaptopCheckIn({ params }: ScreenProps<'CheckIn'>) {
       toast(e instanceof Error ? e.message : String(e));
       return;
     }
-    const first = inputsOf()[0];
-    if (first) first.focus();
-    else if (result === 'reject') reasonBox.current?.focus();
+    if (first) return;
+    if (result === 'reject') reasonBox.current?.focus();
     else pressSave();
   };
   useScannerKeys(
@@ -105,7 +110,7 @@ export function LaptopCheckIn({ params }: ScreenProps<'CheckIn'>) {
   const pressSave = () => saveWrap.current?.querySelector<HTMLButtonElement>('button')?.click();
   const pick = (r: Result) => {
     setResult(r);
-    if (r === 'reject') requestAnimationFrame(() => reasonBox.current?.focus());
+    if (r === 'reject') reasonBox.current?.focus(); // already shown; a new box takes focus as it mounts
   };
 
   /** Enter walks the fields; Enter on the last one saves an accept, or moves to the reason of a reject. A and R pick the result. */
@@ -224,7 +229,7 @@ export function LaptopCheckIn({ params }: ScreenProps<'CheckIn'>) {
                       Reject <kbd>R</kbd>
                     </button>
                   </div>
-                  {result === 'reject' && <ReasonBox label="Reject reason" value={reason} onChange={setReason} options={v.rejectReasons} inputRef={reasonBox} onEnter={pressSave} />}
+                  {result === 'reject' && <ReasonBox label="Reject reason" value={reason} onChange={setReason} options={v.rejectReasons} inputRef={reasonBox} onEnter={pressSave} autoFocus />}
                 </div>
               </Panel>
               <div data-save ref={saveWrap}>

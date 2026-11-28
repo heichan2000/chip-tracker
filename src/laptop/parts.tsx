@@ -34,13 +34,15 @@ export function LaptopBar({ crumb, title, sub, back, actions }: { crumb?: string
  * The reason box (Jin, 2026-11-28): type to filter the reasons used before, or keep new words as typed.
  * Saving turns the text into an item of the list with addChoiceItem, so the same words count together.
  */
-export function ReasonBox({ label, value, onChange, options, inputRef, onEnter, placeholder = 'Type or pick a reason' }: {
+export function ReasonBox({ label, value, onChange, options, inputRef, onEnter, autoFocus, placeholder = 'Type or pick a reason' }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
   options: readonly ChoiceOption[];
   inputRef?: RefObject<HTMLInputElement | null>;
   onEnter?: () => void;
+  /** Takes the cursor as it appears, so a key typed right after picking Reject or Fail is not lost. */
+  autoFocus?: boolean;
   placeholder?: string;
 }) {
   const id = useId();
@@ -52,6 +54,7 @@ export function ReasonBox({ label, value, onChange, options, inputRef, onEnter, 
       <input
         id={id}
         ref={inputRef}
+        autoFocus={autoFocus}
         className="in"
         list={`${id}-used`}
         autoComplete="off"

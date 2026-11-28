@@ -126,7 +126,7 @@ function Inspect({ view, onSaved }: { view: FinalInspectionView; onSaved: (messa
 
   const choose = (r: Result) => {
     setResult(r);
-    if (r !== 'pass') requestAnimationFrame(() => reasonBox.current?.focus());
+    if (r !== 'pass') reasonBox.current?.focus(); // already shown; a new box takes focus as it mounts
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -182,7 +182,7 @@ function Inspect({ view, onSaved }: { view: FinalInspectionView; onSaved: (messa
           </ToggleRow>
         </div>
         {result != null && result !== 'pass' && (
-          <ReasonBox label={result === 'rework' ? 'Rework reason' : 'Fail reason'} value={reason} onChange={setReason} options={view.failReasons} inputRef={reasonBox} />
+          <ReasonBox label={result === 'rework' ? 'Rework reason' : 'Fail reason'} value={reason} onChange={setReason} options={view.failReasons} inputRef={reasonBox} autoFocus />
         )}
       </Panel>
       <div data-save>

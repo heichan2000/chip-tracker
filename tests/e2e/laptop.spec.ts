@@ -71,13 +71,15 @@ test('Check-In: scan, type, Enter saves as Accept; R rejects with a typed reason
   await expect(barcode).toHaveValue('LPDN2-0048');
   await barcode.focus();
   await scan(page, 'LPDN2-0048');
-  await expect(page.getByLabel(/Above square/)).toBeFocused();
-  await typeSlow(page, '151.5');
+  // The reading is typed straight after the scan: the cursor is already in the field, so no digit lands in the chip ID.
+  await page.keyboard.type('151.5', { delay: 20 });
+  await expect(barcode).toHaveValue('LPDN2-0048');
   await page.keyboard.press('Enter'); // next field
   await page.keyboard.press('Enter'); // last field: saves as Accept, no confirm
   const session = page.locator('.lt-checkin .lt-tbl tbody tr');
   await expect(session.first()).toContainText('LPDN2-0048');
   await expect(session.first()).toContainText('accepted');
+  await expect(session.first()).toContainText('151.5');
   await expect(barcode).toHaveValue('LPDN2-0049');
   await expect(page.locator('[data-step="check_in"] .c')).toHaveText('4');
 

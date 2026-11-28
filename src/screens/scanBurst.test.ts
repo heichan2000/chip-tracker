@@ -36,6 +36,28 @@ describe('scan burst in a reading field', () => {
     expect(t.end(endAt)).toEqual({ code: 'ICE-0136', restore: '52' });
   });
 
+  it('keeps one code when the scanner stalls once mid-code', () => {
+    const t = burstTracker();
+    const mid = typeAt(t, 'LPDN2-', 1000, 5, '41');
+    const endAt = typeAt(t, '0044', mid + 110, 5, '41LPDN2-');
+    expect(t.end(endAt)).toEqual({ code: 'LPDN2-0044', restore: '41' });
+  });
+
+  it('does not take the digits a person typed just before the scan', () => {
+    const t = burstTracker();
+    const mid = typeAt(t, '41', 1000, 70);
+    const endAt = typeAt(t, 'LPDN2-0044', mid, 5, '41');
+    expect(t.end(endAt)).toEqual({ code: 'LPDN2-0044', restore: '41' });
+  });
+
+  it('keeps a letter the scanner sent before a stall: nobody types letters into a reading', () => {
+    const t = burstTracker();
+    const mid = typeAt(t, '41', 1000, 70);
+    t.key('L', mid + 30, '41');
+    const endAt = typeAt(t, 'PDN2-0044', mid + 110, 5, '41L');
+    expect(t.end(endAt)).toEqual({ code: 'LPDN2-0044', restore: '41' });
+  });
+
   it('ignores a short fast flick of two or three keys', () => {
     const t = burstTracker();
     const endAt = typeAt(t, '12', 1000, 5);
