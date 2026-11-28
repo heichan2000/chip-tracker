@@ -11,5 +11,4 @@
 .lt-out .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lt-final .lt-list > button .tag { margin-left: auto; }
 .lt-final .checkrow { min-height: var(--touch-min); }
-.lt-final .checkrow .chip { height: calc(var(--touch-min) - var(--space-1)); }
 .lt .tag.cy { background: var(--cyan); color: var(--ink-on-accent); }

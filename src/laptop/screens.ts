@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { ScreenId, ScreenProps } from '../app/screens';
 import { LaptopCheckIn } from './LaptopCheckIn';
+import { LaptopChips } from './LaptopChips';
 import { LaptopFinal } from './LaptopFinal';
 import { LaptopRun } from './LaptopRun';
 
@@ -9,6 +10,8 @@ type LaptopScreens = { [S in ScreenId]?: ComponentType<ScreenProps<S>> };
 /** Laptop boards that replace a phone screen. A screen not listed shows its phone layout in the content area. */
 export const LAPTOP_SCREENS: LaptopScreens = {
   CheckIn: LaptopCheckIn,
+  Chips: LaptopChips,
+  ChipDetail: LaptopChips,
   FinalInspection: LaptopFinal,
   FixtureRun: LaptopRun,
   PassEntry: LaptopRun,

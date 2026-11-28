@@ -125,6 +125,9 @@ function Value({ n, unit }: { n: number | null; unit: string | null }) {
   );
 }
 
+/** When and who: "Today 07:48 · Mina". Rows from before operators existed show no name (rule 8). */
+const when = (t: TimelineItem) => (t.by ? `${formatWhen(t.at)} · ${t.by}` : formatWhen(t.at));
+
 function Event({ t, open: initiallyOpen }: { t: TimelineItem; open: boolean }) {
   const [open, setOpen] = useState(initiallyOpen);
   const cls = ['ev', t.tone !== 'normal' ? t.tone : ''].join(' ').trim();
@@ -132,7 +135,7 @@ function Event({ t, open: initiallyOpen }: { t: TimelineItem; open: boolean }) {
   if (!passes) {
     return (
       <div className={cls}>
-        <div className="w1">{formatWhen(t.at)}</div>
+        <div className="w1">{when(t)}</div>
         <div className="w2">
           <MuText>{t.text}</MuText>
         </div>
@@ -142,7 +145,7 @@ function Event({ t, open: initiallyOpen }: { t: TimelineItem; open: boolean }) {
   const phases = [...new Set(passes.map((p) => p.phaseLabel))].join(' · ');
   return (
     <div className={cls}>
-      <div className="w1">{formatWhen(t.at)}</div>
+      <div className="w1">{when(t)}</div>
       <button type="button" className="xp" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>
           <MuText>{t.text}</MuText>
@@ -165,6 +168,7 @@ function Event({ t, open: initiallyOpen }: { t: TimelineItem; open: boolean }) {
               <span>
                 {p.passNo} · <MuText>{p.phaseLabel}</MuText>
                 {p.edited ? ' · edited' : ''}
+                {p.by ? ` · ${p.by}` : ''}
               </span>
               <span>
                 {formatUm(p.value)} · <span className="ok">{formatUm(p.removal)}</span>
