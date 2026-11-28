@@ -39,6 +39,8 @@ export interface FieldOptions {
   onCapture?: (def: FieldDefLike) => void;
   /** 'row': pass/fail as a check row, label left and OK / NG right (inspection checklists). */
   layout?: 'row';
+  /** Laptop: a choice is always a select, so a row of batch inputs keeps one height. */
+  selects?: boolean;
 }
 
 type Renderer<T extends FieldType> = (def: Extract<FieldDefLike, { type: T }>, value: FieldValue, onChange: (v: FieldValue) => void, opts: FieldOptions) => ReactNode;
@@ -59,10 +61,10 @@ const RENDERERS: { [T in FieldType]: Renderer<T> } = {
       {(id) => <TextInput id={id} value={str(value) ?? ''} onChange={(v) => onChange(v === '' ? null : v)} />}
     </Field>
   ),
-  choice: (def, value, onChange) => (
+  choice: (def, value, onChange, opts) => (
     <Field label={def.label}>
       {(id) =>
-        def.choices.length <= SEGMENT_MAX ? (
+        def.choices.length <= SEGMENT_MAX && !opts.selects ? (
           <Segmented label={def.label} options={def.choices} value={str(value)} onChange={onChange} />
         ) : (
           <Select id={id} options={def.choices} value={str(value)} onChange={onChange} />

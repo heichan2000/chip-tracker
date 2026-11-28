@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useApp } from '../app/AppContext';
-import { useNav, type Nav } from '../app/nav';
+import { useNav } from '../app/nav';
 import { topEntry, type Entry, type EntryInit } from '../app/navState';
 import { initials, useOperator } from '../app/operator';
 import { SCREENS, SHEETS, type ScreenId, type TabId } from '../app/screens';
@@ -11,6 +11,7 @@ import { deviceNoun } from '../platform/native';
 import { BackLayerProvider, Button, Icon, ScreenChromeProvider, Toast, type IconName } from '../ui';
 import { ChipBadge } from '../screens/lookupParts';
 import { screenTakesScans } from '../screens/useScannerKeys';
+import { openScanned } from './openScanned';
 import { DRAWER_SCREENS, LAPTOP_SCREENS } from './screens';
 import './laptop.css';
 
@@ -30,26 +31,6 @@ const NOT_TEXT = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio
 export const isTextEntry = (el: EventTarget | null): boolean =>
   el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !NOT_TEXT.has(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 const dialogOpen = () => !!document.querySelector('[role="dialog"]');
-
-/** Opens a looked-up chip where it waits; the laptop rail makes every step one stack deep under Home. */
-export function openScanned(nav: Nav, r: ScanResult): void {
-  if (!r.found) return nav.goto('home', [{ screen: 'Home' }, { screen: 'CheckIn', params: { code: r.code } }]);
-  const a = r.nextAction;
-  const home = (e: EntryInit[]) => nav.goto('home', [{ screen: 'Home' }, ...e]);
-  switch (a?.kind) {
-    case 'check_in':
-      return home([{ screen: 'CheckIn', params: { code: r.chipCode } }]);
-    case 'mount':
-      return home([{ screen: 'Mount', params: { chipId: r.chipId } }]);
-    case 'open_run':
-      return home([{ screen: 'GrindPolish' }, { screen: 'FixtureRun', params: { runId: a.runId, slot: a.slot } }]);
-    case 'final':
-    case 'check_out':
-      return home([{ screen: 'FinalInspection', params: { chipId: r.chipId } }]);
-    default:
-      return nav.goto('chips', [{ screen: 'Chips' }, { screen: 'ChipDetail', params: { chipId: r.chipId } }]);
-  }
-}
 
 /** The laptop frame: brand, top bar (scan box, status, operator), left rail, content, side panels. design: laptop-v1 board 01. */
 export function LaptopShell() {
