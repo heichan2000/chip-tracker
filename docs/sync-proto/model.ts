@@ -69,7 +69,7 @@ export type Fact =
   | ({ t: 'visit'; id: string; chip: string; version: string; values: Record<string, number | string | null> } & S)
   | ({ t: 'run'; id: string; fixture: string; chipType: string } & S)
   | ({ t: 'edit'; id: string; record: string; field: string; value: number | string | null; base: string[] } & S)
-  | ({ t: 'set'; id: string; tbl: string; row: string; col: string; value: unknown; base: string[] } & S)
+  | ({ t: 'set'; id: string; tbl: string; row: string; col: string; value: unknown; base: string[]; head?: string | null } & S)
   | { t: 'expected_list'; id: string; chipType: string }
   | { t: 'expected_chip'; id: string; list: string; chip: string; position: number };
 
@@ -553,6 +553,10 @@ export class Device {
       const f = this.foldOf(c.id);
       for (const col of ['code', 'name', 'deleted']) regCard('chips', c.id, col);
       for (const k of f.forks) cards.push(`fork ${c.id.slice(0, 8)}: ${k.groups.map((g) => g.join('+')).join(' | ')} -> ${k.chosen} (${k.how})`);
+      // deleted on one device while another logged on it: the delete names the head it saw
+      const del = this.reg('chips', c.id, 'deleted');
+      const delSet = del?.value ? (this.facts.get(del.heads.at(-1)!) as Of<'set'>) : null;
+      if (delSet && delSet.head !== f.head) cards.push(`deleted while logged ${c.id.slice(0, 8)}: deleted at ${delSet.head?.slice(0, 8)}, logged up to ${f.head?.slice(0, 8)}`);
       chips[c.id] = {
         code: this.value('chips', c.id, 'code', '—'),
         name: this.value('chips', c.id, 'name', null),
@@ -705,7 +709,8 @@ export class Device {
     return ev.id;
   }
   deleteChip(code: string) {
-    this.setRegister('chips', ids.chip(code), 'deleted', 1);
+    const chip = ids.chip(code);
+    this.commit([{ ...(this.set('chips', chip, 'deleted', 1) as Of<'set'>), head: this.foldOf(chip).head }]);
   }
   correct(visit: string, field: string, value: number | string | null) {
     const base = register(this.all('edit').filter((e) => e.record === visit && e.field === field))?.heads ?? [];
