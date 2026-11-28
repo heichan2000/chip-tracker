@@ -1,8 +1,8 @@
 import { formatDuration, type FieldValueView, type PhaseView, type RecipeRef, type SlotState } from '../data';
-import { BLANK, formatNum } from '../ui';
+import { BLANK, formatNum, slotCode } from '../ui';
 
-/** "#0041" from "LPDN2-0041": the slot map shows the part after the last dash. */
-export const shortCode = (code: string | null): string => (code ? `#${code.split('-').pop()}` : '');
+/** A chip ID for a reading row: whole when it fits 14 characters, else its end ("…W24A-118-0047-R" style). */
+export const shortCode = (code: string | null): string => (code ? slotCode(code, 14) : '');
 
 export const recipeName = (r: RecipeRef | null): string => (r ? `Recipe ${r.label}` : 'the recipe');
 

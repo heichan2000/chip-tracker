@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useApp } from '../app/AppContext';
 import { renderDataField, fromUiValue, toUiValue } from '../app/fieldDef';
-import { useNav } from '../app/nav';
+import { useLeaveGuard, useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipId, ChipTypeId, CheckInResult, CheckInSessionRow, FieldDef, FieldDefId, FieldValue } from '../data';
-import { Badge, Body, Button, Caption, Chip, ChipGroup, Field, IconButton, Panel, PassFail, Photo, Row, SaveButton, Screen, Segmented, Track, formatUm, useToast, type PassFailValue } from '../ui';
+import { Badge, Body, Button, Caption, Chip, Field, Panel, PassFail, Photo, Row, SaveButton, Screen, Segmented, Track, formatUm, useToast, type PassFailValue } from '../ui';
+import { ChipCodeField } from './lookupParts';
 import { useScannerKeys } from './useScannerKeys';
 
 type Result = 'accept' | 'reject';
@@ -34,7 +35,7 @@ const statusLine: CSSProperties = { display: 'flex', justifyContent: 'space-betw
 const linkButton: CSSProperties = { border: 'none', background: 'none', color: 'var(--ink-muted)', font: 'inherit', letterSpacing: 'inherit', textDecoration: 'underline', cursor: 'pointer', padding: 'var(--space-3) 0', margin: 'calc(-1 * var(--space-3)) 0' };
 
 /** Check-In: walk the expected list, check and pre-measure each chip, accept or reject (handoff §7.2). */
-export function CheckIn(_props: ScreenProps<'CheckIn'>) {
+export function CheckIn({ params }: ScreenProps<'CheckIn'>) {
   const nav = useNav();
   const toast = useToast();
   const { adapter, native } = useApp();
@@ -48,7 +49,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
   const [values, setValues] = useState<Record<string, FieldValue>>({});
   const [photos, setPhotos] = useState<Record<string, Uint8Array[]>>({});
   const [result, setResult] = useState<Result>('accept');
-  const [reason, setReason] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
   const [typing, setTyping] = useState(false); // another text field has focus: scanner keys go there
   const [newest, setNewest] = useState<ChipId | null>(null);
   const [justSaved, setJustSaved] = useState(false);
@@ -59,17 +60,32 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
   const saved = useRef<CheckInResult | null>(null);
   const savedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(savedTimer.current), []);
+  /** A code that arrived before the view loaded: from Scan (params) or a scan right after opening. */
+  const arrived = useRef(params?.code?.trim() ?? '');
+  const [filled, setFilled] = useState({ n: 0, scanned: '' });
+  // A half-filled chip: Back asks before throwing the entries away (a scanned code alone is not worth asking).
+  useLeaveGuard(Object.values(values).some((x) => x != null && x !== '') || Object.values(photos).some((p) => p.length > 0) || reason.trim() !== '', 'Discard this check-in?');
 
-  // A (re)loaded view puts the next expected chip in the barcode field and resets the form.
+  // A (re)loaded view resets the form and puts the next expected chip in the barcode field,
+  // unless a scanned code is waiting: that one goes in and moves on, as if just scanned.
   useEffect(() => {
     if (!v) return;
-    setCode(v.current?.chipCode ?? '');
+    const scanned = arrived.current;
+    arrived.current = '';
+    setCode(scanned || (v.current?.chipCode ?? ''));
     setValues(freshValues(v.fields));
     setPhotos({});
     setResult('accept');
-    setReason(null);
-    requestAnimationFrame(() => barcode.current?.select());
+    setReason('');
+    setFilled((f) => ({ n: f.n + 1, scanned }));
   }, [v]);
+  // After the filled code is on screen: select it, so the next scan replaces it instead of appending.
+  useEffect(() => {
+    if (!filled.n) return;
+    barcode.current?.select();
+    if (filled.scanned) void confirmCode(filled.scanned);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per fill
+  }, [filled]);
 
   /** Enter in the barcode field (or a scan): warn about chips already past Check-In, else go to the first measurement. */
   const confirmCode = async (raw: string) => {
@@ -92,20 +108,14 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
   };
 
   const takeCode = (c: string) => {
+    if (!v) {
+      arrived.current = c; // the loaded view picks it up
+      return;
+    }
     setCode(c);
     void confirmCode(c);
   };
-  useScannerKeys(takeCode);
-
-  const scanWithCamera = async () => {
-    if (!native.cameraScanAvailable) return toast('Camera scan works on the phone');
-    try {
-      const c = await native.scanBarcode();
-      if (c) takeCode(c);
-    } catch (e) {
-      toast(message(e));
-    }
-  };
+  useScannerKeys(takeCode, setCode);
 
   const importList = async () => {
     if (!v?.chipType) return;
@@ -134,12 +144,18 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
     if (!v?.chipType) throw new Error('Set up a chip type first.');
     const chipCode = code.trim();
     if (!chipCode) throw new Error('Scan or type the chip ID first.');
-    if (result === 'reject' && !reason) throw new Error('Pick a reject reason.');
+    // A typed reason becomes an item of the reject list; the same words reuse the same item, so they count together.
+    let rejectReasonKey: string | null = null;
+    if (result === 'reject') {
+      if (!reason.trim()) throw new Error('Type the reject reason.');
+      if (!v.rejectReasonListId) throw new Error('This setup has no reject reason list.');
+      rejectReasonKey = await adapter.addChoiceItem(v.rejectReasonListId, reason);
+    }
     const r = await adapter.checkIn({
       chipTypeId: v.chipType.id,
       chipCode,
       result,
-      rejectReasonKey: result === 'reject' ? reason : null,
+      rejectReasonKey,
       values: fields.filter((f) => f.type !== 'photo' && values[f.id] != null).map((f) => ({ fieldDefId: f.id as FieldDefId, value: values[f.id] ?? null })),
     });
     saved.current = r;
@@ -175,7 +191,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
   const title = v?.chipType ? `${v.chipType.name} · ${p ? `${p.done} of ${p.total} expected` : 'no expected list'}` : ' ';
 
   return (
-    <Screen title="Check-In" sub={title} back actions={<IconButton icon="scan" label="Scan with camera" onClick={() => void scanWithCamera()} />}>
+    <Screen title="Check-In" sub={title} back>
       <Body>
         {view.status === 'error' && <Caption>{view.error.message}</Caption>}
         {v && !v.chipType && (
@@ -190,30 +206,7 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
                 <Segmented label="Chip type" options={types.data!.map((t) => ({ value: t.id, label: t.name }))} value={v.chipType.id} onChange={(id) => setChipTypeId(id as ChipTypeId)} />
               </div>
             )}
-            <Field label="Chip barcode">
-              {(id) => (
-                <input
-                  id={id}
-                  ref={barcode}
-                  className="in"
-                  autoFocus
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  enterKeyHint="next"
-                  placeholder="Scan or type chip ID"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void confirmCode(code);
-                    }
-                  }}
-                />
-              )}
-            </Field>
+            <ChipCodeField ref={barcode} value={code} onChange={setCode} onEnter={(c) => void confirmCode(c)} autoFocus />
             <div style={statusLine}>
               <span style={{ color: typing ? 'var(--ink-muted)' : 'var(--cyan)' }}>{typing ? '○ SCANNER PAUSED' : '● USB SCANNER READY'}</span>
               <button type="button" style={linkButton} onClick={() => void importList()}>
@@ -289,15 +282,22 @@ export function CheckIn(_props: ScreenProps<'CheckIn'>) {
             <Panel title="Result" delay={3}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
                 <Segmented label="Result" options={RESULTS} value={result} onChange={setResult} />
-                {result === 'reject' &&
-                  (v!.rejectReasons.length ? (
-                    <div className="pop">
-                      <span className="lb">Reject reason</span>
-                      <ChipGroup label="Reject reason" options={v!.rejectReasons.map((r) => ({ value: r.key, label: r.label, tone: 'fail' as const }))} value={reason} onChange={setReason} />
-                    </div>
-                  ) : (
-                    <Caption>This setup has no reject reasons yet.</Caption>
-                  ))}
+                {result === 'reject' && (
+                  <div className="pop">
+                    <Field label="Reject reason">
+                      {(id) => (
+                        <>
+                          <input id={id} className="in" list={`${id}-used`} autoComplete="off" placeholder="What is wrong with it?" value={reason} onChange={(e) => setReason(e.target.value)} />
+                          <datalist id={`${id}-used`}>
+                            {v!.rejectReasons.map((r) => (
+                              <option key={r.key} value={r.label} />
+                            ))}
+                          </datalist>
+                        </>
+                      )}
+                    </Field>
+                  </div>
+                )}
                 <SaveButton onSave={save} onDone={afterSave}>
                   {justSaved ? 'SAVED ✓ · SCAN NEXT' : 'SAVE · NEXT CHIP'}
                 </SaveButton>

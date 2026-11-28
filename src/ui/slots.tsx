@@ -15,11 +15,26 @@ export interface SlotView {
   label: string;
 }
 
-const cols = (n: number) => (n <= 6 ? 3 : 4);
+/** Slot map columns: 3 for up to 6 slots, 4 above. */
+export const slotColumns = (slots: number) => (slots <= 6 ? 3 : 4);
+
+/** Mono characters of a chip ID that fit one slot cell on a 390px phone: about 86px wide in 3 columns, 58px in 4. */
+export const slotChars = (columns: number) => (columns <= 3 ? 10 : 6);
+
+/**
+ * A chip ID that fits `chars` characters. The chip type prefix becomes "#" ("LPDN2-0041" → "#0041"),
+ * then a longer ID keeps its end, the part that tells chips apart: "…18-0047-R".
+ * Show the full ID in the aria-label and the selected-slot line.
+ */
+export function slotCode(code: string, chars: number, typeName?: string): string {
+  const prefix = typeName ? `${typeName.toUpperCase()}-` : null;
+  const s = prefix && code.length > prefix.length && code.toUpperCase().startsWith(prefix) ? `#${code.slice(prefix.length)}` : code;
+  return s.length <= chars ? s : `…${s.slice(-(chars - 1))}`;
+}
 
 /** Fixture slot map. 3 columns for up to 6 slots, 4 above. Tapping selects (cyan). */
 export function SlotMap({ slots, selected, onSelect, columns }: { slots: readonly SlotView[]; selected?: number | null; onSelect?: (index: number) => void; columns?: number }) {
-  const c = columns ?? cols(slots.length);
+  const c = columns ?? slotColumns(slots.length);
   const style = { gridTemplateColumns: `repeat(${c}, minmax(0, 1fr))` } as CSSProperties;
   return (
     <div className={c > 3 ? 'slots dense' : 'slots'} style={style}>

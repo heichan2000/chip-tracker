@@ -180,3 +180,16 @@ test('lookup screenshots', async ({ page }) => {
   await page.locator('.body').evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await shot('22-settings-end.png');
 });
+
+test('Chip detail: a failed chip shows the steps it went through and where it failed', async ({ page }) => {
+  await openChips(page);
+  await page.getByPlaceholder('Search chip ID').pressSequentially('LPDN2-0042');
+  await page.keyboard.press('Enter');
+  await expectScreen(page, 'ChipDetail');
+  await expect(page.locator('.kv').filter({ hasText: 'Now' })).toContainText('Fail · Split');
+  await expect(page.locator('.route i.d')).toHaveCount(2);
+  await expect(page.locator('.route i.f')).toHaveCount(1);
+  await expect(page.locator('.route')).toHaveAttribute('aria-label', /Grind & Polish failed/);
+  const dir = process.env.EVIDENCE_DIR;
+  if (dir) await page.screenshot({ path: join(dir, 'B6-chip-detail-failed-390x844.png'), animations: 'disabled' });
+});

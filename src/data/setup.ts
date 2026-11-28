@@ -427,6 +427,11 @@ export function reasonLabel(setup: Setup, purpose: NonNullable<ChoiceListView['p
   return listFor(setup, purpose)?.items.find((i) => i.key === key)?.label ?? key;
 }
 
+/** The reason of a chip event: Check-In rejects use the reject list, every other event the fail list. */
+export function eventReason(setup: Setup, eventType: string | null, key: string | null): string | null {
+  return reasonLabel(setup, eventType === 'reject' ? 'reject_reason' : 'fail_reason', key);
+}
+
 /** Phases of the run step, combined with a recipe's used flags and switch points. */
 export function phaseViews(setup: Setup, recipe: Recipe | null): PhaseView[] {
   const step = setup.steps.find((s) => s.role === 'run');

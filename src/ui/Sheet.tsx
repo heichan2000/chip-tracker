@@ -1,6 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog';
 import type { ReactNode } from 'react';
-import { useUiEnv } from './context';
+import { useBackLayer, useUiEnv } from './context';
 import { MuText } from './Mu';
 
 export interface SheetFrameProps {
@@ -20,6 +20,7 @@ export interface SheetFrameProps {
  */
 export function Sheet({ title, sub, onClose, footer, children }: SheetFrameProps) {
   const { portal } = useUiEnv();
+  useBackLayer(onClose);
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal container={portal}>

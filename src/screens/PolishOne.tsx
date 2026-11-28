@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { fromUiValue, toFieldDefLike, toInputs, toolsFor, toUiValue } from '../app/fieldDef';
+import { fromUiValue, toFieldDefLike, toInputs, toUiValue } from '../app/fieldDef';
 import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
-import { formatDuration, type FieldDef, type FieldValue, type PolishView, type RunId, type ToolView } from '../data';
+import { formatDuration, type FieldDef, type FieldValue, type PolishView, type RunId, type ToolsView } from '../data';
 import { useApp } from '../app/AppContext';
-import { Body, Button, Caption, Field, IconButton, Panel, renderField, SaveButton, Screen, Select } from '../ui';
+import { Body, Button, Caption, IconButton, Panel, renderField, SaveButton, Screen } from '../ui';
+import { FilmField } from './FilmField';
 import './finish.css';
 
 const STATE_WORD = { done: 'DONE', now: 'NOW', stand_by: 'STAND BY' } as const;
@@ -16,7 +17,7 @@ export function PolishOne({ params }: ScreenProps<'PolishOne'>) {
   const runId = params.runId as RunId;
   const nav = useNav();
   const view = useView((a) => Promise.all([a.polishView(runId), a.toolsView()]), [runId]);
-  const last = useRef<[PolishView, { tools: ToolView[] }] | undefined>(undefined);
+  const last = useRef<[PolishView, ToolsView] | undefined>(undefined);
   if (view.data) last.current = view.data;
   const data = view.data ?? last.current;
   /** Chips polished when the last one finished the run (the queue is empty once they are off the fixture). */
@@ -33,7 +34,7 @@ export function PolishOne({ params }: ScreenProps<'PolishOne'>) {
 
   if (view.status === 'error') return <Message title="Polish" heading="Could not load" text={view.error.message} />;
   if (!data) return <Screen title="Polish" back />;
-  const [p, { tools }] = data;
+  const [p, tools] = data;
   const title = `Polish · ${p.phase?.label ?? '—'}`;
 
   if (!p.finished && !p.phase?.oneAtATime) {
@@ -73,6 +74,7 @@ export function PolishOne({ params }: ScreenProps<'PolishOne'>) {
             key={cur.slot}
             view={p}
             tools={tools}
+            onToolsChanged={reload}
             onDone={(r) => {
               if (r.finished) setCompleted(p.queue.length);
               reload();
@@ -137,7 +139,8 @@ function useTimer() {
 }
 
 /** The chip on the film. Keyed by slot, so the next chip starts with a blank timer and checks. */
-function Current({ view, tools, onDone }: { view: PolishView; tools: ToolView[]; onDone: (r: { finished: boolean }) => void }) {
+function Current({ view, tools: toolsView, onToolsChanged, onDone }: { view: PolishView; tools: ToolsView; onToolsChanged: () => void; onDone: (r: { finished: boolean }) => void }) {
+  const tools = toolsView.tools;
   const { adapter } = useApp();
   const nav = useNav();
   const cur = view.current!;
@@ -152,7 +155,6 @@ function Current({ view, tools, onDone }: { view: PolishView; tools: ToolView[];
   const batch = view.batchFields.filter((f) => f.id !== duration?.id && f.id !== film?.id);
   const pair = batch.filter((f) => f.type === 'number');
   const rest = batch.filter((f) => f.type !== 'number');
-  const filmOptions = film ? toolsFor(film, tools, view.phase?.key).filter((t) => !t.retired || t.id === vals[film.id]) : [];
 
   const save = async () => {
     const secs = timer.read();
@@ -177,15 +179,17 @@ function Current({ view, tools, onDone }: { view: PolishView; tools: ToolView[];
           </div>
         )}
         <div className="po-fields">
-          {(pair.length > 0 || film) && (
-            <div className="grid2">
-              {pair.map((f) => field(f))}
-              {film && (
-                <Field label={film.label}>
-                  {(id) => <Select id={id} options={filmOptions.map((t) => ({ value: t.id, label: t.label }))} value={(vals[film.id] as string | null) ?? null} onChange={set(film)} />}
-                </Field>
-              )}
-            </div>
+          {pair.length > 0 && <div className="grid2">{pair.map((f) => field(f))}</div>}
+          {film && (
+            <FilmField
+              field={film}
+              phase={view.phase}
+              tools={tools}
+              typeName={toolsView.toolTypes.find((t) => t.key === film.toolTypeKey)?.name ?? film.label}
+              value={(vals[film.id] as string | null) ?? null}
+              onChange={set(film)}
+              onAdded={onToolsChanged}
+            />
           )}
           {rest.map((f) => field(f))}
         </div>

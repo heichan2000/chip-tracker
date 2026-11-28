@@ -24,6 +24,8 @@ export function ChipDetail({ params }: ScreenProps<'ChipDetail'>) {
   );
 }
 
+const ROUTE_CLASS: Record<ChipDetailView['route'][number]['state'], string | undefined> = { done: 'd', current: 'c', failed: 'f', todo: undefined };
+
 function Detail({ d, reload }: { d: ChipDetailView; reload: () => void }) {
   const { adapter } = useApp();
   const nav = useNav();
@@ -48,12 +50,12 @@ function Detail({ d, reload }: { d: ChipDetailView; reload: () => void }) {
         <div className="route-wrap">
           <div className="route" role="img" aria-label={`Route: ${d.route.map((r) => `${r.label} ${r.state}`).join(', ')}`}>
             {d.route.map((r) => (
-              <i key={r.role} className={r.state === 'done' ? 'd' : r.state === 'current' ? 'c' : undefined} />
+              <i key={r.role} className={ROUTE_CLASS[r.state]} />
             ))}
           </div>
           <div className="route-labels" aria-hidden="true">
             {d.route.map((r) => (
-              <span key={r.role} className={r.state === 'current' ? 'c up' : 'up'}>
+              <span key={r.role} className={r.state === 'current' || r.state === 'failed' ? `${ROUTE_CLASS[r.state]} up` : 'up'}>
                 <MuText>{r.label}</MuText>
               </span>
             ))}

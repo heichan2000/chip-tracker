@@ -30,11 +30,10 @@ test('from an empty app: first run, LPDN2 from its template, check in two chips,
   await barcode.press('Enter');
   await expect(page.getByLabel(/Above square/)).toBeFocused();
   await page.keyboard.type('152.5');
-  // Checks start blank (never log a check nobody made); ALL OK sets every one in a tap.
-  const oks = page.getByRole('radio', { name: 'OK' });
-  await expect(oks.first()).toHaveAttribute('aria-checked', 'false');
-  await page.getByRole('button', { name: 'Set every check to OK' }).click();
-  for (const ok of await oks.all()) await expect(ok).toHaveAttribute('aria-checked', 'true');
+  // The inspection team checks chips before they arrive: no checks panel, no ALL OK, no thickness.
+  await expect(page.getByRole('radio', { name: 'OK' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Set every check to OK' })).toHaveCount(0);
+  await expect(page.getByLabel(/Thickness/)).toHaveCount(0);
   await button(page, 'SAVE · NEXT CHIP').click();
   await expect(page.getByRole('heading', { name: 'This session · 1' })).toBeVisible();
   const first = page.locator('.row').filter({ hasText: 'E2E-0001' });
@@ -47,14 +46,23 @@ test('from an empty app: first run, LPDN2 from its template, check in two chips,
   await barcode.press('Enter');
   await page.getByRole('radio', { name: 'REJECT' }).click();
   await button(page, 'SAVE · NEXT CHIP').click();
-  await expect(toast(page)).toHaveText('Pick a reject reason.');
-  await page.getByRole('radio', { name: 'Crack' }).click();
+  await expect(toast(page)).toHaveText('Type the reject reason.');
+  // Free text, not preset buttons; reasons used before come back as suggestions.
+  const reason = page.getByRole('combobox', { name: 'Reject reason' });
+  await reason.fill('   ');
+  await button(page, 'SAVE · NEXT CHIP').click();
+  await expect(toast(page)).toHaveText('Type the reject reason.');
+  await reason.fill('Edge chip near pad');
   await button(page, 'SAVE · NEXT CHIP').click();
   await expect(page.getByRole('heading', { name: 'This session · 2' })).toBeVisible();
   const rows = page.locator('.panel').filter({ hasText: 'This session' }).locator('.row');
   await expect(rows.first()).toContainText('E2E-0002');
-  await expect(rows.first()).toContainText('Crack');
+  await expect(rows.first()).toContainText('Edge chip near pad');
   await expect(rows.first()).toContainText('REJECTED');
+  await page.getByRole('radio', { name: 'REJECT' }).click();
+  await expect(page.locator('datalist option')).toHaveCount(1);
+  await expect(page.locator('datalist option')).toHaveAttribute('value', 'Edge chip near pad');
+  await page.getByRole('radio', { name: /^ACCEPT/ }).click();
   await expectNoUppercaseMu(page);
 
   // ---- Home counts follow the data
@@ -78,6 +86,13 @@ test('from an empty app: first run, LPDN2 from its template, check in two chips,
   await expectScreen(page, 'Home');
   await expect(button(page, 'Grind & Polish: 1 chip on the machine')).toBeVisible();
   await expect(page.getByText('1 fixture running')).toBeVisible();
+
+  // ---- The typed reject reason reads back on the chip
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'CHIPS' }).click();
+  await page.getByPlaceholder('Search chip ID').pressSequentially('E2E-0002');
+  await page.keyboard.press('Enter');
+  await expectScreen(page, 'ChipDetail');
+  await expect(page.locator('.kv').filter({ hasText: 'Now' })).toContainText('Rejected at Check-In · Edge chip near pad');
 });
 
 test('Check-In walks the expected list and warns about chips already checked in', async ({ page }) => {
@@ -136,13 +151,13 @@ test('Mount never loses a chip: busy fixtures, swap, back to waiting, scanner', 
   await expectNoUppercaseMu(page);
 });
 
-test('Setup lists chip types with a read-only summary and the library', async ({ page }) => {
+test('Setup lists chip types with a summary and the library', async ({ page }) => {
   await openApp(page, '?demo=1');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'SETUP' }).click();
   await expectScreen(page, 'Setup');
   await button(page, /^LPDN2/).click();
   const sheet = page.getByRole('dialog');
-  await expect(sheet).toContainText('read only');
+  await expect(sheet).toContainText('Setup v1');
   await expect(sheet).toContainText('Grind & Polish');
   await expect(sheet).toContainText('FX-LP-01');
   await expect(sheet).toContainText('Above square');
@@ -152,6 +167,35 @@ test('Setup lists chip types with a read-only summary and the library', async ({
   await expect(toast(page)).toHaveText('Coming in v1.1');
   await button(page, '+ NEW CHIP TYPE').click();
   await expect(page.getByRole('dialog')).toContainText('Already set up');
+});
+
+test('hiding a field in Setup takes it off Check-In; showing it brings it back', async ({ page }) => {
+  await openApp(page, '?demo=1');
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'SETUP' }).click();
+  await button(page, /^LPDN2/).click();
+  const sheet = page.getByRole('dialog');
+  const notes = sheet.getByRole('switch', { name: /^Notes/ });
+  await expect(notes).toHaveAttribute('aria-checked', 'true');
+  // Fields the app computes with have no switch.
+  await expect(sheet.getByRole('switch', { name: /^Above square/ })).toHaveCount(0);
+  await notes.click();
+  await expect(notes).toHaveAttribute('aria-checked', 'false');
+  await expect(sheet).toContainText('Setup v2');
+  await expect(toast(page)).toContainText('Notes hidden · setup v2');
+  await page.keyboard.press('Escape');
+  await expect(button(page, /^LPDN2/)).toContainText('Setup v2');
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'HOME' }).click();
+  await button(page, '+ CHECK-IN').click();
+  await expectScreen(page, 'CheckIn');
+  await expect(page.getByLabel(/Above square/)).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Notes' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Set every check to OK' })).toHaveCount(0);
+
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'SETUP' }).click();
+  await button(page, /^LPDN2/).click();
+  await page.getByRole('dialog').getByRole('switch', { name: /^Notes/ }).click();
+  await expect(toast(page)).toContainText('Notes shown · setup v3');
 });
 
 // Visual evidence: EVIDENCE_DIR=... npx playwright test start -g screenshots

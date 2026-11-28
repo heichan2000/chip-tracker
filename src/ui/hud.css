@@ -46,6 +46,8 @@ button { font: inherit; color: inherit; }
 /* ---------- scroll body ---------- */
 .body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--space-3h) var(--space-4) var(--body-pad-tabs); display: flex; flex-direction: column; gap: var(--space-3); }
 .body.nt { padding-bottom: var(--body-pad-end); }
+/* The FAB sits fab-bottom above the frame's bottom edge; 104px alone leaves its lower 42px over the last control. */
+.body.fab-room { padding-bottom: calc(var(--fab-bottom) + var(--fab-size) + var(--space-3)); }
 .body > * { flex-shrink: 0; }
 
 /* ---------- panel ---------- */
@@ -69,6 +71,8 @@ button { font: inherit; color: inherit; }
 .in[aria-invalid='true'] { border-color: var(--amber); }
 .in[readonly] { color: var(--cyan); border-style: dashed; }
 select.in { appearance: auto; }
+.withbtn { display: flex; gap: var(--space-2); }
+.withbtn > .in { flex: 1; min-width: 0; }
 .field { display: flex; flex-direction: column; }
 .field .err { font: var(--font-sub); color: var(--amber); margin-top: var(--space-1); }
 .unitwrap { position: relative; }
@@ -142,12 +146,12 @@ button.row { cursor: pointer; }
 
 /* ---------- slot map ---------- */
 .slots { display: grid; gap: var(--space-2); }
-.slot { min-height: var(--slot-h); background: var(--surface-1); border: 1px solid var(--line); padding: var(--space-2); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; font: var(--font-sub); color: var(--ink-2); text-align: left; transition: border-color var(--dur-hover), background var(--dur-hover); }
+.slot { min-width: 0; overflow: hidden; min-height: var(--slot-h); background: var(--surface-1); border: 1px solid var(--line); padding: var(--space-2); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; font: var(--font-sub); color: var(--ink-2); text-align: left; transition: border-color var(--dur-hover), background var(--dur-hover); }
 button.slot { cursor: pointer; }
-.slot .top { display: flex; justify-content: space-between; gap: var(--space-1); }
+.slot .top { display: flex; justify-content: space-between; gap: var(--space-1); min-width: 0; }
 .slot .n { font: var(--font-slot-number); letter-spacing: var(--tracking-slot-number); color: var(--amber); }
-.slot .c { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slot .v { font: var(--font-slot-value); color: var(--ink); font-variant-numeric: tabular-nums; }
+.slot .c { min-width: 0; overflow: hidden; white-space: nowrap; }
+.slot .v { white-space: nowrap; overflow: hidden; font: var(--font-slot-value); color: var(--ink); font-variant-numeric: tabular-nums; }
 .slots.dense .slot { min-height: calc(var(--slot-h) - var(--space-4)); }
 .slots.dense .slot .v { font: var(--font-body-sm); }
 .slot.cur { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); background: var(--cyan-tint); }
@@ -165,6 +169,7 @@ button.slot { cursor: pointer; }
 .route i.d { background: var(--cyan); } .route i.c { background: var(--amber); }
 .route-labels { display: flex; justify-content: space-between; margin-top: var(--space-1h); font: var(--font-micro-display); letter-spacing: var(--tracking-micro-display); color: var(--ink-muted); }
 .route-labels .c { color: var(--amber); }
+.route i.f { background: var(--fail); } .route-labels .f { color: var(--fail); }
 .track { height: var(--track-h); background: var(--surface-3); }
 .bar-f { height: var(--track-h); background: var(--cyan); animation: grow var(--dur-bar) var(--ease-snap) both; transform-origin: left; }
 .bar-f.amber { background: var(--amber); } .bar-f.fail { background: var(--fail); }

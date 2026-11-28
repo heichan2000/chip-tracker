@@ -6,10 +6,9 @@ import { useView } from '../app/useView';
 import type { ChipTypeId } from '../data';
 import type { SnapshotInfo } from '../platform/native';
 import { Body, Button, Caption, Field, Hint, KV, Panel, Row, SaveButton, Screen, Segmented, ToggleRow, useHaptic, useToast } from '../ui';
-import { BarcodeInput, formatWhen } from './lookupParts';
+import { BarcodeInput, formatWhen, localDay } from './lookupParts';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const today = () => new Date().toISOString().slice(0, 10);
 
 export function Settings(_props: ScreenProps<'Settings'>) {
   const { settings, setSettings } = useApp();
@@ -172,7 +171,7 @@ function Excel() {
 
   const exportAll = async () => {
     try {
-      const name = `chip-tracker-${today()}.xlsx`;
+      const name = `chip-tracker-${localDay()}.xlsx`;
       toast((await native.exportXlsx(name, await adapter.buildExportSheets())) ? `Saved ${name}` : 'Export cancelled');
     } catch (e) {
       toast(message(e));
@@ -184,7 +183,7 @@ function Excel() {
     try {
       const cells = await native.importXlsxFirstSheet();
       if (!cells) return toast('Import cancelled');
-      const r = await adapter.importExpectedList(chosen, cells, `Expected list ${today()}`);
+      const r = await adapter.importExpectedList(chosen, cells, `Expected list ${localDay()}`);
       const skipped = r.skippedBlank + r.skippedDuplicate;
       toast(`${r.imported} expected chips imported${skipped ? ` · ${skipped} skipped` : ''}. They wait at Check-In.`);
     } catch (e) {

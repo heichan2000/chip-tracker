@@ -4,17 +4,17 @@ import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { FixtureRunView, PhaseView, RunId, RunSlotView } from '../data';
-import { Body, Button, Caption, Chip, Hint, IconButton, KV, MuText, Panel, Row, Screen, SlotMap, formatUm, useToast, type SlotView } from '../ui';
+import { Body, Button, Caption, Chip, Hint, IconButton, KV, MuText, Panel, Row, Screen, SlotMap, formatUm, slotChars, slotCode, slotColumns, useToast, type SlotView } from '../ui';
 import { useReloadAfterSheet } from './RemoveChip';
-import { batchSummary, offWord, phaseNote, shortCode, switchHint } from './runText';
+import { batchSummary, offWord, phaseNote, switchHint } from './runText';
 import './run.css';
 
-function slotView(s: RunSlotView): SlotView {
+function slotView(s: RunSlotView, chars: number, typeName: string): SlotView {
   const running = s.state === 'running';
   const value = running ? formatUm(s.last) : offWord(s.state);
   return {
     n: s.slot,
-    chip: shortCode(s.chipCode),
+    chip: s.chipCode ? slotCode(s.chipCode, chars, typeName) : '',
     value,
     state: s.state === 'empty' ? 'empty' : !running ? 'out' : s.near ? 'near' : 'done',
     label: `Slot ${s.slot}${s.chipCode ? `, ${s.chipCode}` : ''}, ${running ? `${value} left${s.near ? ', near switch' : ''}` : value.toLowerCase()}`,
@@ -55,6 +55,10 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
   const polish = d.polish;
   const polishing = !!polish && d.currentPhase?.key === polish.key;
   const polishLogged = !!polish && d.passes.some((p) => p.phaseKey === polish.key);
+  // Before the last used phase ahead of polish, the polish action skips a phase: say so.
+  const prePolish = polish ? d.phases.filter((p) => p.used && p.position < polish.position).at(-1) : undefined;
+  const skips = !!prePolish && !polishLogged && (d.currentPhase?.position ?? -1) < prePolish.position;
+  const polishVerb = polishLogged ? 'CONTINUE' : skips ? 'SKIP TO' : 'START';
 
   const pickPhase = async (p: PhaseView) => {
     if (!open || p.key === d.currentPhase?.key) return;
@@ -97,7 +101,7 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
   return (
     <Screen
       title={d.fixtureLabel}
-      sub={`${d.chipType.name} · Grind & Polish · ${d.recipe ? `recipe ${d.recipe.label}` : `setup v${d.setupVersion}`}`}
+      sub={`${d.chipType.name} · Grind & Polish · ${d.recipe ? d.recipe.label : `setup v${d.setupVersion}`}`}
       back
       actions={<IconButton icon="camera" label="Take a photo" onClick={() => nav.push('Photo', s.chipId ? { chipId: s.chipId } : undefined)} />}
     >
@@ -118,7 +122,7 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
         </Panel>
 
         <Panel title={d.readingField?.label ?? 'µm left to square'} tag="LAST READING" delay={1}>
-          <SlotMap slots={d.slots.map(slotView)} selected={s.slot - 1} onSelect={(i) => setSel(i + 1)} />
+          <SlotMap slots={d.slots.map((x) => slotView(x, slotChars(slotColumns(d.slots.length)), d.chipType.name))} selected={s.slot - 1} onSelect={(i) => setSel(i + 1)} />
           <div className="selkv">
             <KV k={`Slot ${s.slot}${s.chipCode ? ` · ${s.chipCode}` : ''}`} v={slotStateText(s)} />
             <KV k="Removed per pass (avg)" v={s.removedPerPass != null ? `${formatUm(s.removedPerPass)} ${d.readingField?.unit ?? ''}`.trim() : '—'} />
@@ -159,7 +163,7 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
         )}
         {open && polish && (
           <Button variant="secondary" onClick={() => void toPolish()}>
-            <MuText>{polish.oneAtATime ? `${polishLogged ? 'CONTINUE' : 'START'} ${polish.label} POLISH · ONE AT A TIME` : `LOG A BATCH POLISH PASS · ${polish.label}`}</MuText>
+            <MuText>{polish.oneAtATime ? `${polishVerb} ${polish.label} POLISH · ONE AT A TIME` : `LOG A BATCH POLISH PASS · ${polish.label}`}</MuText>
           </Button>
         )}
         {open && polish && !polish.oneAtATime && polishLogged && (
