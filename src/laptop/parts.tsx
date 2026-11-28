@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { useNav } from '../app/nav';
-import type { ChoiceOption } from '../data';
+import type { ChoiceListId, ChoiceOption, DataAdapter } from '../data';
 import { IconButton, MuText } from '../ui';
 
 const text = (n: ReactNode) => (typeof n === 'string' ? <MuText>{n}</MuText> : n);
@@ -96,9 +96,9 @@ export function useCtrlEnterSaves(scope: RefObject<HTMLElement | null>): void {
 }
 
 /** Resolves a typed reason to a list item key, adding it to the list when it is new. */
-export async function reasonKeyFor(addChoiceItem: (listId: string, label: string) => Promise<string>, listId: string | null, typed: string, what: string): Promise<string> {
+export async function reasonKeyFor(adapter: Pick<DataAdapter, 'addChoiceItem'>, listId: ChoiceListId | null, typed: string, what: string): Promise<string> {
   const words = typed.trim();
   if (!words) throw new Error(`Type the ${what} reason.`);
   if (!listId) throw new Error(`This setup has no ${what} reason list. Add one in Setup.`);
-  return addChoiceItem(listId, words);
+  return adapter.addChoiceItem(listId, words);
 }

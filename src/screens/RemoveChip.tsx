@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
+import { useIsLaptop } from '../app/layout';
+import { ReasonBox, reasonKeyFor, useCtrlEnterSaves } from '../laptop/parts';
 import { useNav } from '../app/nav';
 import type { SheetProps } from '../app/screens';
 import { useView } from '../app/useView';
@@ -44,6 +46,24 @@ export function RemoveChip({ params }: SheetProps<'RemoveChip'>) {
   const [note, setNote] = useState('');
   const [newReason, setNewReason] = useState<string | null>(null);
   const result = useRef<RemoveChipResult | null>(null);
+  // Laptop (board 08): the reason is typed or picked in one box, 1 2 3 pick the status, Ctrl+Enter removes.
+  const laptop = useIsLaptop();
+  const [typed, setTyped] = useState('');
+  const saveScope = useRef<HTMLDivElement>(null);
+  useCtrlEnterSaves(saveScope);
+  useEffect(() => {
+    if (!laptop) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.ctrlKey || e.altKey || e.metaKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA'))) return;
+      const o = OUTCOMES[Number(e.key) - 1];
+      if (!o) return;
+      e.preventDefault();
+      setOutcome(o.value);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [laptop]);
 
   const run = v.data?.run;
   const slot = run?.slots.find((s) => s.slot === params.slot);
@@ -51,7 +71,7 @@ export function RemoveChip({ params }: SheetProps<'RemoveChip'>) {
   const needsReason = outcome === 'rework' || outcome === 'fail';
   const unit = run?.readingField?.unit ?? '';
   const sub = run && slot?.chipCode ? [slot.chipCode, run.passCount ? `after pass ${run.passCount}` : 'no passes yet', ...(slot.last != null ? [`${formatUm(slot.last)} ${unit} left`] : [])].join(' · ') : undefined;
-  const missing = !slot || slot.state !== 'running' ? `Slot ${params.slot} is not running.` : outcome == null ? 'Pick Stand By, Rework or Fail.' : needsReason && reason == null ? `Pick a reason for ${outcome === 'fail' ? 'Fail' : 'Rework'}.` : null;
+  const missing = !slot || slot.state !== 'running' ? `Slot ${params.slot} is not running.` : outcome == null ? 'Pick Stand By, Rework or Fail.' : needsReason && (laptop ? !typed.trim() : reason == null) ? `${laptop ? 'Type or pick' : 'Pick'} a reason for ${outcome === 'fail' ? 'Fail' : 'Rework'}.` : null;
   const label = outcome ? `REMOVE · ${OUTCOMES.find((o) => o.value === outcome)!.label}` : 'REMOVE';
 
   const addReason = async () => {
@@ -77,6 +97,7 @@ export function RemoveChip({ params }: SheetProps<'RemoveChip'>) {
           <Button variant="secondary" onClick={nav.closeSheet}>
             CANCEL
           </Button>
+          <div data-save ref={saveScope} className="sf-save">
           {missing ? (
             <Button dim onClick={() => toast(missing)}>
               {label}
@@ -85,7 +106,8 @@ export function RemoveChip({ params }: SheetProps<'RemoveChip'>) {
             <SaveButton
               full={false}
               onSave={async () => {
-                result.current = await adapter.removeChip({ runId, slot: params.slot, outcome: outcome!, reasonKey: needsReason ? reason : null, note: note.trim() || null });
+                const reasonKey = !needsReason ? null : laptop ? await reasonKeyFor(adapter, list?.id ?? null, typed, outcome === 'fail' ? 'fail' : 'rework') : reason;
+                result.current = await adapter.removeChip({ runId, slot: params.slot, outcome: outcome!, reasonKey, note: note.trim() || null });
               }}
               onDone={() => {
                 const r = result.current!;
@@ -97,6 +119,7 @@ export function RemoveChip({ params }: SheetProps<'RemoveChip'>) {
               {label}
             </SaveButton>
           )}
+          </div>
         </>
       }
     >
@@ -106,14 +129,18 @@ export function RemoveChip({ params }: SheetProps<'RemoveChip'>) {
         <div className="grid3 outs" role="radiogroup" aria-label="Status off the fixture">
           {OUTCOMES.map((o) => (
             <button key={o.value} type="button" role="radio" aria-checked={outcome === o.value} className={outcome === o.value ? 'slot cur' : 'slot'} onClick={() => setOutcome(o.value)}>
-              <span className="n">{o.label}</span>
+              <span className="n">
+                {o.label}
+                {laptop && <kbd className="okey">{OUTCOMES.indexOf(o) + 1}</kbd>}
+              </span>
               <span className="d">{o.desc}</span>
             </button>
           ))}
         </div>
       </div>
       {outcome === 'stand_by' && <Hint tone="cyan">Reached the square early. It waits on stand by for Final inspection; the rest keep running.</Hint>}
-      {needsReason && list && (
+      {needsReason && list && laptop && <ReasonBox label="Reason" value={typed} onChange={setTyped} options={list.items.filter((i) => !i.hidden)} />}
+      {needsReason && list && !laptop && (
         <div className="pop">
           <span className="lb">Reason · your list</span>
           <div className="chips">

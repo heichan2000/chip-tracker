@@ -1,0 +1,12 @@
+/* Boards 04, 05: Check-In. Form left, this session in the middle, the expected list right. */
+.lt-checkin { grid-template-columns: calc(var(--drawer-w) - var(--space-7) * 3) minmax(0, 1.3fr) minmax(0, 0.9fr); }
+.lt-checkin #lt-barcode { font: var(--font-id-lg); letter-spacing: var(--tracking-id-lg); height: var(--action-h); }
+.lt-ci-status { display: flex; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); font: var(--font-label); letter-spacing: var(--tracking-sub); }
+.lt .cy { color: var(--cyan); }
+.lt .am { color: var(--amber); }
+.lt .m { color: var(--ink-muted); }
+.lt-ci-form { display: flex; flex-direction: column; gap: var(--space-2h); }
+.lt-ci-result .chip { height: var(--action-h); font: var(--font-button); letter-spacing: var(--tracking-button); gap: var(--space-2); display: inline-flex; align-items: center; justify-content: center; }
+.lt-ci-track { margin: var(--space-1h) 0 var(--space-2h); }
+.lt-checkin .panel.grow > .lt-list { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: var(--space-2h); }
+.lt-types .chip { padding: 0 var(--space-5); }

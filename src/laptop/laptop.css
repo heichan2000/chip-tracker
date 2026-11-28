@@ -116,3 +116,4 @@ kbd, .kbd { display: inline-flex; align-items: center; justify-content: center; 
 .lt .scr.lt-drawer > .bar { padding: var(--space-3) var(--space-4); }
 .lt .scr.lt-drawer > .body { padding-bottom: var(--space-5); }
 .nomotion.lt .sheet, .nomotion .lt-drawer-scrim { animation: none; }
+.lt .outs .slot .n { display: flex; justify-content: space-between; align-items: center; width: 100%; }
