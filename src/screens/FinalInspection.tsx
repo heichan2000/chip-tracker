@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { fromUiValue, toFieldDefLike, toInputs, toUiValue } from '../app/fieldDef';
 import { usePhotoCapture } from '../app/photo';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipId, FieldDef, FieldValue, FinalInspectionView } from '../data';
-import { Body, Caption, Chip, ChipGroup, Field, IconButton, Panel, renderField, RouteProgress, Row, SaveButton, Screen, Segmented, ToggleRow, useMotion, useToast, tokenMs, type Option } from '../ui';
+import { Body, Caption, Chip, ChipGroup, Field, Panel, renderField, RouteProgress, Row, SaveButton, Screen, Segmented, ToggleRow, useMotion, useToast, tokenMs, type Option } from '../ui';
+import { ChipCodeField } from './lookupParts';
+import { useScannerKeys } from './useScannerKeys';
 import './finish.css';
 
 type Result = 'pass' | 'rework' | 'fail';
@@ -20,7 +22,7 @@ const FINAL_STEP = 3;
 
 /** Final inspection of the chip in hand (handoff §7.10), then the Check-Out list of passed chips. */
 export function FinalInspection({ params }: ScreenProps<'FinalInspection'>) {
-  const { adapter, native } = useApp();
+  const { adapter } = useApp();
   const toast = useToast();
   const [picked, setPicked] = useState<string | undefined>(params?.chipId);
   const view = useView((a) => a.finalInspectionView(picked as ChipId | undefined), [picked]);
@@ -39,6 +41,8 @@ export function FinalInspection({ params }: ScreenProps<'FinalInspection'>) {
       input.current?.select();
     });
   }, [currentCode]);
+  const onScan = useRef<(code: string) => void>(() => {});
+  useScannerKeys((c) => onScan.current(c), setCode);
 
   if (view.status === 'error') return <Failed message={view.error.message} />;
   if (!v) return <Screen title="Final inspection" back />;
@@ -60,15 +64,9 @@ export function FinalInspection({ params }: ScreenProps<'FinalInspection'>) {
     }
     input.current?.select();
   };
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') void pick(code);
-  };
-  const camera = async () => {
-    const scanned = await native.scanBarcode();
-    if (scanned) {
-      setCode(scanned);
-      void pick(scanned);
-    }
+  onScan.current = (c) => {
+    setCode(c);
+    void pick(c);
   };
 
   return (
@@ -76,29 +74,12 @@ export function FinalInspection({ params }: ScreenProps<'FinalInspection'>) {
       title="Final inspection"
       sub={`${v.waiting} waiting · ${v.checkOut.length} to check out`}
       back
-      actions={native.cameraScanAvailable ? <IconButton icon="scan" label="Scan with camera" onClick={camera} /> : undefined}
     >
       <Body>
         {v.current ? (
           <>
             <Panel>
-              <Field label="Chip barcode">
-                {(id) => (
-                  <input
-                    id={id}
-                    ref={input}
-                    className="in"
-                    value={code}
-                    placeholder="Scan or type chip ID"
-                    autoComplete="off"
-                    autoCapitalize="characters"
-                    enterKeyHint="go"
-                    onChange={(e) => setCode(e.target.value)}
-                    onKeyDown={onKey}
-                    onFocus={(e) => e.target.select()}
-                  />
-                )}
-              </Field>
+              <ChipCodeField ref={input} value={code} onChange={setCode} onEnter={(c) => void pick(c)} />
               <div className="fi-route">
                 <RouteProgress current={FINAL_STEP} labels />
               </div>

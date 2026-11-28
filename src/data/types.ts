@@ -775,7 +775,8 @@ export interface ChipDetailView {
   recipe: RecipeRef | null;
   start: { value: number | null; unit: string | null; label: string } | null;
   latest: { value: number; unit: string | null } | null;
-  route: { role: StepRole; label: string; state: 'done' | 'current' | 'todo' }[];
+  /** failed: the step a failed or rejected chip stopped at. */
+  route: { role: StepRole; label: string; state: 'done' | 'current' | 'todo' | 'failed' }[];
   nextAction: NextAction | null;
   /** Oldest first. */
   timeline: TimelineItem[];
@@ -954,6 +955,6 @@ export interface DataAdapter {
   // Settings and Excel
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
-  /** One sheet per chip type (chips × fields), one passes sheet per chip type, raw values, field definitions. */
+  /** One sheet per chip type (chips × fields, reason, final result), one passes sheet per chip type, Events, Edits, raw values, field definitions. */
   buildExportSheets(): Promise<XlsxSheet[]>;
 }

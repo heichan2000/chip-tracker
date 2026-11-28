@@ -44,10 +44,13 @@ export function Screen({ title, sub, back, onBack, actions, flat, sweep = true, 
   );
 }
 
-/** The scroll area. Leaves 104px at the bottom when the tab bar shows, 24px when it doesn't. */
+/**
+ * The scroll area. Leaves 104px at the bottom when the tab bar shows, 24px when it doesn't, and
+ * room to scroll the last control above the scan FAB when the FAB shows.
+ */
 export function Body({ children, className }: { children?: ReactNode; className?: string }) {
-  const { tabsVisible } = useScreenChrome();
-  return <main className={['body', tabsVisible ? '' : 'nt', className ?? ''].join(' ').trim()}>{children}</main>;
+  const { tabsVisible, fabVisible } = useScreenChrome();
+  return <main className={['body', tabsVisible ? '' : 'nt', fabVisible ? 'fab-room' : '', className ?? ''].join(' ').trim()}>{children}</main>;
 }
 
 /** 44px square outlined icon button (title bar). `large` makes it 48px to sit beside an input. */

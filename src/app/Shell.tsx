@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
-import { Fab, ScreenChromeProvider, TabBar, Toast, UiEnvProvider, type TabItem, type UiEnv } from '../ui';
+import { BackLayerProvider, Fab, ScreenChromeProvider, TabBar, Toast, UiEnvProvider, type TabItem, type UiEnv } from '../ui';
 import { useApp } from './AppContext';
 import { useNav } from './nav';
 import { topEntry, type Direction } from './navState';
 import { SCREENS, SHEETS, type TabId } from './screens';
+import { useSnapshotOnClose } from './snapshotOnClose';
 
 const TAB_ITEMS: readonly TabItem<TabId>[] = [
   { id: 'home', label: 'HOME', icon: 'home' },
@@ -52,6 +53,26 @@ export function AppFrame({ motion, haptic, children, overlay }: { motion: boolea
   );
 }
 
+const NOT_TEXT = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
+const isTextEntry = (el: Element | null) =>
+  el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !NOT_TEXT.has(el.type));
+
+/** A text or number field has focus (the keyboard is up): the scan FAB would sit on the fields. */
+function useTextEntryFocus(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const check = () => setOn(isTextEntry(document.activeElement));
+    document.addEventListener('focusin', check);
+    document.addEventListener('focusout', check);
+    check();
+    return () => {
+      document.removeEventListener('focusin', check);
+      document.removeEventListener('focusout', check);
+    };
+  }, []);
+  return on;
+}
+
 /** Motion is on only when the app setting says so and the OS doesn't ask for reduced motion. */
 export function useMotionSetting(): boolean {
   const { settings } = useApp();
@@ -72,16 +93,21 @@ export function Shell() {
   const Screen = def.component as ComponentType<{ params: unknown }>;
   const sheet = nav.state.sheet;
   const SheetView = sheet ? (SHEETS[sheet.sheet] as ComponentType<{ params: unknown }>) : null;
-  const chrome = useMemo(() => ({ back: nav.back, tabsVisible: !def.fullScreen }), [nav.back, def.fullScreen]);
+  const fab = def.fab && !def.fullScreen;
+  const chrome = useMemo(() => ({ back: nav.back, tabsVisible: !def.fullScreen, fabVisible: fab }), [nav.back, def.fullScreen, fab]);
+  const typing = useTextEntryFocus();
+  useSnapshotOnClose();
 
   return (
     <AppFrame motion={motion} haptic={haptic} overlay={(t) => t && <Toast message={t} low={def.fullScreen} />}>
       <div key={`${nav.state.tab}:${top.key}`} className={`scr ${ENTER[nav.state.dir]}`} data-screen={top.screen}>
         <ScreenChromeProvider value={chrome}>
-          <Screen params={top.params} />
+          <BackLayerProvider value={nav.registerLayer}>
+            <Screen params={top.params} />
+          </BackLayerProvider>
         </ScreenChromeProvider>
       </div>
-      {def.fab && !def.fullScreen && !sheet && <Fab onClick={() => nav.push('Scan')} />}
+      {fab && !sheet && !typing && <Fab onClick={() => nav.push('Scan')} />}
       {!def.fullScreen && <TabBar tabs={TAB_ITEMS} active={def.tab} onSelect={nav.switchTab} />}
       {sheet && SheetView && <SheetView key={sheet.key} params={sheet.params} />}
     </AppFrame>

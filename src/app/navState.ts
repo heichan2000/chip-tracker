@@ -1,8 +1,9 @@
 import type { ScreenId, ScreenParams, SheetId, SheetParams, TabId } from './screens';
 
 /**
- * Navigation model: one stack of screens per tab, plus at most one sheet over the top.
- * Pure reducer so it is testable and the shell only renders what it says.
+ * Navigation model: one stack of screens per tab, at most one sheet over the top, the screen's own
+ * sheets (layers) that Back closes first, and the screens with unsaved input (guards) that Back asks
+ * about before leaving. Pure reducer so it is testable and the shell only renders what it says.
  */
 export type Entry = { [S in ScreenId]: { screen: S; params: ScreenParams[S]; key: number } }[ScreenId];
 export type SheetEntry = { [S in SheetId]: { sheet: S; params: SheetParams[S]; key: number } }[SheetId];
@@ -19,6 +20,10 @@ export interface NavState {
   tab: TabId;
   stacks: Record<TabId, readonly Entry[]>; // never empty; [0] is the tab's root
   sheet: SheetEntry | null;
+  /** Sheets a screen opened itself (e.g. Setup's chip-type summary), newest last. Back closes the last. */
+  layers: readonly string[];
+  /** Entry key → question to ask before leaving it ("Discard this pass?"), while it has unsaved input. */
+  guards: Readonly<Record<number, string>>;
   dir: Direction;
   seq: number; // source of unique entry keys
 }
@@ -30,7 +35,13 @@ export type NavAction =
   | { type: 'back' }
   | { type: 'switchTab'; tab: TabId }
   | { type: 'openSheet'; sheet: { [S in SheetId]: { sheet: S; params: SheetParams[S] } }[SheetId] }
-  | { type: 'closeSheet' };
+  | { type: 'closeSheet' }
+  | { type: 'openLayer'; id: string }
+  | { type: 'closeLayer'; id: string }
+  /** message = null: the screen has nothing unsaved any more. */
+  | { type: 'guard'; key: number; message: string | null }
+  /** Do `then` without asking (Discard, or after a save). */
+  | { type: 'leave'; then: NavAction };
 
 const make = (init: EntryInit, key: number): Entry => ({ screen: init.screen, params: init.params, key }) as Entry;
 
@@ -39,16 +50,24 @@ export function initialNav(): NavState {
   TABS.forEach((t, i) => {
     stacks[t] = [make({ screen: TAB_ROOT[t] } as EntryInit, i + 1)]; // tab roots take no params
   });
-  return { tab: 'home', stacks, sheet: null, dir: 'fade', seq: TABS.length + 1 };
+  return { tab: 'home', stacks, sheet: null, layers: [], guards: {}, dir: 'fade', seq: TABS.length + 1 };
 }
 
 const withStack = (s: NavState, stack: readonly Entry[], dir: Direction, seq = s.seq): NavState => ({
   ...s,
   stacks: { ...s.stacks, [s.tab]: stack },
   sheet: null,
+  layers: [],
   dir,
   seq,
 });
+
+/** Asks before an action that would take the top screen away while it has unsaved input. */
+function ask(s: NavState, then: NavAction): NavState | null {
+  const message = s.guards[topEntry(s).key];
+  if (message == null) return null;
+  return { ...s, sheet: { sheet: 'LeaveConfirm', params: { message, then }, key: s.seq }, seq: s.seq + 1 };
+}
 
 export function navReducer(s: NavState, a: NavAction): NavState {
   const stack = s.stacks[s.tab];
@@ -63,17 +82,39 @@ export function navReducer(s: NavState, a: NavAction): NavState {
       return withStack(s, entries, 'push', s.seq + entries.length);
     }
     case 'back':
+      if (s.layers.length) return { ...s, layers: s.layers.slice(0, -1) };
       if (s.sheet) return { ...s, sheet: null };
+      if (stack.length > 1 || s.tab !== 'home') {
+        const asked = ask(s, a);
+        if (asked) return asked;
+      }
       if (stack.length > 1) return withStack(s, stack.slice(0, -1), 'back');
-      if (s.tab !== 'home') return { ...s, tab: 'home', sheet: null, dir: 'fade' };
+      if (s.tab !== 'home') return { ...s, tab: 'home', sheet: null, layers: [], dir: 'fade' };
       return s; // nothing left: the platform handles it (Android leaves the app)
-    case 'switchTab':
-      if (a.tab === s.tab) return stack.length > 1 ? withStack(s, stack.slice(0, 1), 'back') : s.sheet ? { ...s, sheet: null } : s;
-      return { ...s, tab: a.tab, sheet: null, dir: 'fade' };
+    case 'switchTab': {
+      const leaves = a.tab !== s.tab || stack.length > 1;
+      const asked = leaves ? ask(s, a) : null;
+      if (asked) return asked;
+      if (a.tab === s.tab) return stack.length > 1 ? withStack(s, stack.slice(0, 1), 'back') : s.sheet || s.layers.length ? { ...s, sheet: null, layers: [] } : s;
+      return { ...s, tab: a.tab, sheet: null, layers: [], dir: 'fade' };
+    }
     case 'openSheet':
       return { ...s, sheet: { ...a.sheet, key: s.seq } as SheetEntry, seq: s.seq + 1 };
     case 'closeSheet':
       return s.sheet ? { ...s, sheet: null } : s;
+    case 'openLayer':
+      return s.layers.includes(a.id) ? s : { ...s, layers: [...s.layers, a.id] };
+    case 'closeLayer':
+      return s.layers.includes(a.id) ? { ...s, layers: s.layers.filter((x) => x !== a.id) } : s;
+    case 'guard': {
+      if ((s.guards[a.key] ?? null) === a.message) return s;
+      const { [a.key]: _old, ...rest } = s.guards;
+      return { ...s, guards: a.message == null ? rest : { ...rest, [a.key]: a.message } };
+    }
+    case 'leave': {
+      const { [topEntry(s).key]: _dropped, ...guards } = s.guards;
+      return navReducer({ ...s, sheet: null, guards }, a.then);
+    }
   }
 }
 
@@ -84,4 +125,4 @@ export const topEntry = (s: NavState): Entry => {
 
 /** How many times Back does something before the app would exit. Kept equal to the browser history depth. */
 export const backDepth = (s: NavState): number =>
-  s.stacks[s.tab].length - 1 + (s.sheet ? 1 : 0) + (s.tab === 'home' ? 0 : 1);
+  s.stacks[s.tab].length - 1 + (s.sheet ? 1 : 0) + s.layers.length + (s.tab === 'home' ? 0 : 1);

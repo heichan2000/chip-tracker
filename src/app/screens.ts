@@ -1,4 +1,6 @@
 import type { ComponentType } from 'react';
+import { LeaveConfirm } from './LeaveConfirm';
+import type { NavAction } from './navState';
 import { Analyze } from '../screens/Analyze';
 import { CheckIn } from '../screens/CheckIn';
 import { ChipDetail } from '../screens/ChipDetail';
@@ -49,6 +51,8 @@ export type ScreenId = keyof ScreenParams;
 
 export interface SheetParams {
   RemoveChip: { runId: string; slot: number };
+  /** Back on a screen with unsaved input: Keep editing / Discard. `then` is what Discard does. */
+  LeaveConfirm: { message: string; then: NavAction };
 }
 export type SheetId = keyof SheetParams;
 
@@ -99,4 +103,5 @@ export const SCREENS: { [S in ScreenId]: ScreenDef<S> } = {
 
 export const SHEETS: { [S in SheetId]: ComponentType<SheetProps<S>> } = {
   RemoveChip,
+  LeaveConfirm,
 };

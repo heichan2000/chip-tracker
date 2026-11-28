@@ -84,6 +84,77 @@ describe('nav reducer', () => {
     expect(s.sheet).toBeNull();
   });
 
+  it('Back with a screen-local sheet open on a tab root closes only that sheet', () => {
+    const s = run({ type: 'switchTab', tab: 'setup' }, { type: 'openLayer', id: 'summary' });
+    expect(backDepth(s)).toBe(2);
+    const after = navReducer(s, { type: 'back' });
+    expect(after.tab).toBe('setup');
+    expect(after.layers).toEqual([]);
+    expect(top(after)).toBe('Setup');
+    expect(backDepth(after)).toBe(1);
+  });
+
+  it('a local sheet that closes itself leaves the screen where it was', () => {
+    const s = run({ type: 'switchTab', tab: 'setup' }, { type: 'openLayer', id: 'a' }, { type: 'closeLayer', id: 'a' });
+    expect(s.layers).toEqual([]);
+    expect(top(s)).toBe('Setup');
+  });
+
+  describe('unsaved changes', () => {
+    const passEntry = () => run({ type: 'push', entry: { screen: 'FixtureRun', params: { runId: 'r' } } }, { type: 'push', entry: { screen: 'PassEntry', params: { runId: 'r' } } });
+    const guarded = () => {
+      const s = passEntry();
+      return navReducer(s, { type: 'guard', key: topEntry(s).key, message: 'Discard this pass?' });
+    };
+
+    it('Back on a screen with unsaved input asks first and keeps the screen', () => {
+      const s = navReducer(guarded(), { type: 'back' });
+      expect(top(s)).toBe('PassEntry');
+      expect(s.sheet).toMatchObject({ sheet: 'LeaveConfirm', params: { message: 'Discard this pass?' } });
+      expect(backDepth(s)).toBe(backDepth(guarded()) + 1);
+    });
+
+    it('Keep editing (or Back again) closes the question and keeps the input', () => {
+      const asked = navReducer(guarded(), { type: 'back' });
+      for (const a of [{ type: 'closeSheet' }, { type: 'back' }] as NavAction[]) {
+        const s = navReducer(asked, a);
+        expect(top(s)).toBe('PassEntry');
+        expect(s.sheet).toBeNull();
+        expect(s.guards[topEntry(s).key]).toBe('Discard this pass?');
+      }
+    });
+
+    it('Discard leaves the screen', () => {
+      const asked = navReducer(guarded(), { type: 'back' });
+      const s = navReducer(asked, { type: 'leave', then: (asked.sheet as unknown as { params: { then: NavAction } }).params.then });
+      expect(top(s)).toBe('FixtureRun');
+      expect(s.sheet).toBeNull();
+      expect(Object.keys(s.guards)).toEqual([]);
+    });
+
+    it('leaving a tab with a guarded screen asks too', () => {
+      const s = navReducer(guarded(), { type: 'switchTab', tab: 'chips' });
+      expect(s.tab).toBe('home');
+      expect(s.sheet?.sheet).toBe('LeaveConfirm');
+      expect(navReducer(s, { type: 'leave', then: { type: 'switchTab', tab: 'chips' } }).tab).toBe('chips');
+    });
+
+    it('a clean screen (guard cleared) goes back at once; a guard on a lower screen does not block', () => {
+      const g = guarded();
+      const clean = navReducer(g, { type: 'guard', key: topEntry(g).key, message: null });
+      expect(top(navReducer(clean, { type: 'back' }))).toBe('FixtureRun');
+      const lower = navReducer(passEntry(), { type: 'guard', key: passEntry().stacks.home[1]!.key, message: 'x' });
+      expect(top(navReducer(lower, { type: 'back' }))).toBe('FixtureRun');
+    });
+
+    it('a sheet over the guarded screen closes first', () => {
+      const s = navReducer(guarded(), { type: 'openSheet', sheet: { sheet: 'RemoveChip', params: { runId: 'r', slot: 1 } } });
+      const after = navReducer(s, { type: 'back' });
+      expect(after.sheet).toBeNull();
+      expect(top(after)).toBe('PassEntry');
+    });
+  });
+
   it('backDepth counts every Back step before the app would exit', () => {
     let s = run({ type: 'switchTab', tab: 'chips' }, { type: 'push', entry: { screen: 'ChipDetail', params: { chipId: 'x' } } }, { type: 'openSheet', sheet: { sheet: 'RemoveChip', params: { runId: 'r', slot: 1 } } });
     let steps = 0;

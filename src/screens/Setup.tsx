@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../app/AppContext';
 import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipTypeId, ChipTypeSummary, FieldDef, SetupView, StepMode, StepRole } from '../data';
-import { Body, Button, Caption, Hint, KV, Panel, Row, Screen, Sheet, Tag, useToast } from '../ui';
+import { Body, Button, Caption, Hint, KV, MuText, Panel, Row, Screen, Sheet, Tag, ToggleRow, useToast } from '../ui';
 import { TemplatePicker } from './FirstRun';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -23,14 +23,44 @@ function snapshotLabel(iso: string | undefined): string {
   return `Last snapshot ${day} ${time}`;
 }
 
-/** Read-only summary of a chip type's current setup. The editor comes in v1.1. */
-function SetupSummary({ chipType, onClose }: { chipType: ChipTypeSummary; onClose: () => void }) {
+/**
+ * A field with its Hide/Show switch. Hiding saves a new setup version: logging screens stop asking
+ * for it, and every value already logged stays. Fields the app computes with (a binding) stay on.
+ */
+function FieldLine({ f, onToggle }: { f: FieldDef; onToggle: (f: FieldDef, hidden: boolean) => void }) {
+  if (f.binding) return <KV k={f.label} v={`${fieldSub(f)} · always on`} />;
+  return (
+    <ToggleRow on={!f.hidden} onChange={(on) => onToggle(f, !on)} sub={fieldSub(f)}>
+      <MuText>{f.label}</MuText>
+    </ToggleRow>
+  );
+}
+
+/** Summary of a chip type's current setup, with Hide/Show per field. The full editor comes in v1.1. */
+function SetupSummary({ chipType, onClose, onChanged }: { chipType: ChipTypeSummary; onClose: () => void; onChanged: () => void }) {
+  const { adapter } = useApp();
+  const toast = useToast();
   const setup = useView((a) => a.getSetup(chipType.id), [chipType.id]);
   const s: SetupView | undefined = setup.data;
+  const busy = useRef(false);
   const fieldsOf = (role: StepRole | null) => (s?.fields ?? []).filter((f) => f.stepRole === role);
+  const toggle = async (f: FieldDef, hidden: boolean) => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const r = await adapter.saveSetup(chipType.id, [{ kind: 'update_field', stableKey: f.stableKey, patch: { hidden } }], `${hidden ? 'Hid' : 'Showed'} ${f.label}`);
+      toast(`${f.label} ${hidden ? 'hidden' : 'shown'} · setup v${r.version}. Logged values stay.`);
+      setup.reload();
+      onChanged();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e));
+    } finally {
+      busy.current = false;
+    }
+  };
   return (
-    <Sheet title={chipType.name} sub={`Setup v${chipType.setupVersion} · read only`} onClose={onClose}>
-      <Hint tone="cyan">Editing the route, fixtures and fields comes in v1.1. Chips keep the setup version they were logged with.</Hint>
+    <Sheet title={chipType.name} sub={`Setup v${s?.version ?? chipType.setupVersion}`} onClose={onClose}>
+      <Hint tone="cyan">Switch off a field you no longer log: it leaves the logging screens and its data stays. Editing the route, fixtures and new fields comes in v1.1.</Hint>
       {setup.status === 'error' && <Caption>{setup.error.message}</Caption>}
       {s && (
         <>
@@ -56,7 +86,7 @@ function SetupSummary({ chipType, onClose }: { chipType: ChipTypeSummary; onClos
               <>
                 <Caption>Per chip</Caption>
                 {fieldsOf(null).map((f) => (
-                  <KV key={f.id} k={f.label} v={fieldSub(f)} />
+                  <FieldLine key={f.id} f={f} onToggle={(x, h) => void toggle(x, h)} />
                 ))}
               </>
             )}
@@ -67,7 +97,7 @@ function SetupSummary({ chipType, onClose }: { chipType: ChipTypeSummary; onClos
                     {st.name}
                   </div>
                   {fieldsOf(st.role).map((f) => (
-                    <KV key={f.id} k={f.label} v={fieldSub(f)} />
+                    <FieldLine key={f.id} f={f} onToggle={(x, h) => void toggle(x, h)} />
                   ))}
                 </div>
               ) : null,
@@ -127,7 +157,7 @@ export function Setup(_props: ScreenProps<'Setup'>) {
           <Row title="Settings" sub="Scanner, motion, cloud features (off)" onClick={() => nav.push('Settings')} />
         </Panel>
       </Body>
-      {open && <SetupSummary chipType={open} onClose={() => setOpen(null)} />}
+      {open && <SetupSummary chipType={open} onClose={() => setOpen(null)} onChanged={types.reload} />}
       {picking && (
         <TemplatePicker
           onClose={() => setPicking(false)}

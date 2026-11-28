@@ -1,6 +1,6 @@
 import type { XlsxSheet } from '../platform/native';
 import { deriveRun, loadChips, loadHeights, loadRun, loadValues, type Db } from './queries';
-import { fieldByBinding, type Setup } from './setup';
+import { eventReason, fieldByBinding, type Setup } from './setup';
 import { num, numOrNull, str, strOrNull } from './sql';
 import type { ChipTypeId, FieldDef, FieldValue, RunId } from './types';
 import { decodeValue, displayValue } from './values';
@@ -31,7 +31,8 @@ function sheetName(name: string, taken: Set<string>): string {
 
 /**
  * One sheet per chip type (chips × chip/step fields, latest visit), one passes sheet per chip type
- * (one row per slot reading), raw values and field definitions, so an export doubles as a backup.
+ * (one row per slot reading), every status change (Events), every correction (Edits), raw values and
+ * field definitions, so an export doubles as a backup.
  */
 export async function buildExportSheets(db: Db): Promise<XlsxSheet[]> {
   const sheets: XlsxSheet[] = [];
@@ -42,11 +43,23 @@ export async function buildExportSheets(db: Db): Promise<XlsxSheet[]> {
   const photoRows = await db.q('SELECT id, rel_path FROM photos');
   const photos = new Map(photoRows.map((r) => [str(r, 'id'), str(r, 'rel_path')]));
 
+  const editRows = await db.q('SELECT e.record_id, fd.label FROM value_edits e JOIN field_defs fd ON fd.id = e.field_def_id ORDER BY e.edited_at, e.rowid');
+  const editedFields = new Map<string, string[]>(); // record id → labels of its corrected fields
+  for (const r of editRows) {
+    const list = editedFields.get(str(r, 'record_id')) ?? [];
+    if (!list.includes(str(r, 'label'))) list.push(str(r, 'label'));
+    editedFields.set(str(r, 'record_id'), list);
+  }
+
+  const setups = new Map<string, Setup>();
   for (const t of types) {
     const setup = await db.setup(str(t, 'id') as ChipTypeId);
+    setups.set(setup.chipType.id, setup);
     sheets.push(await chipSheet(db, setup, sheetName(setup.chipType.name, names), tools, photos));
-    sheets.push(await passSheet(db, setup, sheetName(`${setup.chipType.name} passes`, names), tools, photos));
+    sheets.push(await passSheet(db, setup, sheetName(`${setup.chipType.name} passes`, names), tools, photos, editedFields));
   }
+  sheets.push(await eventsSheet(db, setups, sheetName('Events', names)));
+  sheets.push(await editsSheet(db, setups, sheetName('Edits', names), tools, photos));
   sheets.push(await rawSheet(db, sheetName('Raw values', names)));
   sheets.push(await defsSheet(db, sheetName('Field definitions', names)));
   return sheets;
@@ -66,12 +79,18 @@ async function chipSheet(db: Db, setup: Setup, name: string, tools: Map<string, 
   for (const s of steps) latestStep.set(`${str(s, 'chip_id')}:${str(s, 'def_key')}`, str(s, 'id'));
   const stepKey = new Map(setup.steps.map((s) => [s.role, s.stableKey]));
 
-  const head: Cell[] = ['Chip ID', 'Chip name', 'Status', 'Rework count', 'Recipe', 'Setup version', 'Created at', 'Updated at'];
+  const finals = new Map<string, string>(); // chip id → its latest Final inspection result
+  for (const e of await db.q("SELECT e.chip_id, e.type FROM chip_events e JOIN records r ON r.id = e.chip_id WHERE r.chip_type_id = ? AND e.type LIKE 'final_%' AND e.deleted = 0 ORDER BY e.at, e.rowid", [setup.chipType.id])) {
+    const result = FINAL_RESULT[str(e, 'type')];
+    if (result) finals.set(str(e, 'chip_id'), result);
+  }
+
+  const head: Cell[] = ['Chip ID', 'Chip name', 'Status', 'Reason', 'Final result', 'Rework count', 'Recipe', 'Setup version', 'Created at', 'Updated at'];
   for (const f of cols) head.push(header(f, f.scope === 'step' && f.stepRole ? stepName.get(f.stepRole) : undefined));
   if (readingDef) head.push(`${header(readingDef)} · latest`);
   const rows: Cell[][] = [head];
   for (const c of chips) {
-    const row: Cell[] = [c.code, c.name, c.status, c.reworkCount, c.recipeId ? (recipes.get(c.recipeId) ?? null) : null, versions.get(c.setupVersionId) ?? null, c.createdAt, c.updatedAt];
+    const row: Cell[] = [c.code, c.name, c.status, eventReason(setup, c.lastEvent, c.lastReasonKey), finals.get(c.id) ?? null, c.reworkCount, c.recipeId ? (recipes.get(c.recipeId) ?? null) : null, versions.get(c.setupVersionId) ?? null, c.createdAt, c.updatedAt];
     for (const f of cols) {
       const rid = f.scope === 'chip' ? c.id : latestStep.get(`${c.id}:${stepKey.get(f.stepRole!)}`);
       const stored = rid ? vals.get(rid)?.get(f.stableKey) : undefined;
@@ -86,7 +105,7 @@ async function chipSheet(db: Db, setup: Setup, name: string, tools: Map<string, 
   return { name, rows };
 }
 
-async function passSheet(db: Db, setup: Setup, name: string, tools: Map<string, string>, photos: Map<string, string>): Promise<XlsxSheet> {
+async function passSheet(db: Db, setup: Setup, name: string, tools: Map<string, string>, photos: Map<string, string>, editedFields: Map<string, string[]>): Promise<XlsxSheet> {
   const batch = setup.fields.filter((f) => f.scope === 'pass_batch');
   const slot = setup.fields.filter((f) => (f.scope === 'pass_slot' || f.scope === 'polish') && f.type !== 'calc');
   const removal = setup.fields.find((f) => f.type === 'calc' && f.formula === 'removal');
@@ -113,12 +132,84 @@ async function passSheet(db: Db, setup: Setup, name: string, tools: Map<string, 
           row.push(s ? cell(f, decodeValue(f, s.row), tools, photos) : null);
         }
         if (removal) row.push(derived.byRecord.get(r.recordId)?.removal ?? null);
-        row.push(p.at, run.edited.has(p.id) ? 'edited' : null);
+        // Edited: this reading's corrected fields, plus corrected batch values (they show on every row of the pass).
+        const edited = [...new Set([...(editedFields.get(r.recordId) ?? []), ...(editedFields.get(p.id) ?? [])])];
+        row.push(p.at, edited.length ? edited.join(', ') : null);
         rows.push(row);
       }
     }
   }
   return { name, rows };
+}
+
+const FINAL_RESULT: Record<string, string> = { final_pass: 'Pass', final_pass_check_out: 'Pass', final_rework: 'Rework', final_fail: 'Fail' };
+
+/** Every chip_events row: the status history behind counts, rework and fail reasons. */
+async function eventsSheet(db: Db, setups: Map<string, Setup>, name: string): Promise<XlsxSheet> {
+  const rows = await db.q(
+    `SELECT e.type, e.from_status, e.to_status, e.reason_key, e.note, e.slot, e.pass_no, e.at, e.deleted,
+       c.chip_code, r.chip_type_id, f.label AS fixture_label, ru.started_at AS run_started
+     FROM chip_events e JOIN records r ON r.id = e.chip_id JOIN chips c ON c.record_id = e.chip_id
+     LEFT JOIN runs ru ON ru.id = e.run_id LEFT JOIN fixtures f ON f.id = ru.fixture_id
+     ORDER BY e.at, e.rowid`,
+  );
+  const out: Cell[][] = [['Chip ID', 'Chip type', 'When', 'Event', 'From', 'To', 'Reason', 'Note', 'Fixture', 'Run started', 'Slot', 'Pass', 'Deleted']];
+  for (const r of rows) {
+    const setup = setups.get(str(r, 'chip_type_id'));
+    const key = strOrNull(r, 'reason_key');
+    out.push([
+      str(r, 'chip_code'),
+      setup?.chipType.name ?? null,
+      str(r, 'at'),
+      str(r, 'type'),
+      strOrNull(r, 'from_status'),
+      str(r, 'to_status'),
+      setup ? eventReason(setup, str(r, 'type'), key) : key,
+      strOrNull(r, 'note'),
+      strOrNull(r, 'fixture_label'),
+      strOrNull(r, 'run_started'),
+      numOrNull(r, 'slot'),
+      numOrNull(r, 'pass_no'),
+      r['deleted'] === 1 ? 'deleted' : null,
+    ]);
+  }
+  return { name, rows: out };
+}
+
+/** Every value_edits row: what was corrected, from what, to what, and when. */
+async function editsSheet(db: Db, setups: Map<string, Setup>, name: string, tools: Map<string, string>, photos: Map<string, string>): Promise<XlsxSheet> {
+  const rows = await db.q(
+    `SELECT e.old_num, e.old_text, e.old_ref, e.new_num, e.new_text, e.new_ref, e.edited_at,
+       fd.stable_key, fd.label, fd.type, x.kind, x.seq, x.def_key, x.chip_type_id, p.seq AS pass_seq, c.chip_code, f.label AS fixture_label
+     FROM value_edits e JOIN field_defs fd ON fd.id = e.field_def_id JOIN records x ON x.id = e.record_id
+     LEFT JOIN records p ON p.id = x.parent_id AND x.kind = 'slot_reading'
+     LEFT JOIN runs ru ON ru.id = CASE WHEN x.kind = 'pass' THEN x.parent_id WHEN x.kind = 'slot_reading' THEN p.parent_id END
+     LEFT JOIN fixtures f ON f.id = ru.fixture_id
+     LEFT JOIN chips c ON c.record_id = COALESCE(x.chip_id, CASE WHEN x.kind = 'chip' THEN x.id END)
+     ORDER BY e.edited_at, e.rowid`,
+  );
+  const out: Cell[][] = [['Chip ID', 'Record', 'Field', 'Old', 'New', 'Edited at']];
+  for (const r of rows) {
+    const setup = setups.get(str(r, 'chip_type_id'));
+    const def = setup?.fields.find((f) => f.stableKey === str(r, 'stable_key'));
+    const value = (side: 'old' | 'new'): Cell => {
+      const raw = { value_num: r[`${side}_num`] ?? null, value_text: r[`${side}_text`] ?? null, value_ref: r[`${side}_ref`] ?? null };
+      const v = decodeValue({ type: str(r, 'type') as FieldDef['type'] }, raw);
+      return def ? cell(def, v, tools, photos) : v;
+    };
+    const kind = str(r, 'kind');
+    const fixture = strOrNull(r, 'fixture_label') ?? 'run';
+    const record =
+      kind === 'slot_reading'
+        ? `${fixture} · pass ${numOrNull(r, 'pass_seq') ?? '—'} · slot ${numOrNull(r, 'seq') ?? '—'}`
+        : kind === 'pass'
+          ? `${fixture} · pass ${numOrNull(r, 'seq') ?? '—'}`
+          : kind === 'step'
+            ? (setup?.steps.find((st) => st.stableKey === strOrNull(r, 'def_key'))?.name ?? strOrNull(r, 'def_key') ?? 'step')
+            : kind;
+    out.push([strOrNull(r, 'chip_code'), record, str(r, 'label'), value('old'), value('new'), str(r, 'edited_at')]);
+  }
+  return { name, rows: out };
 }
 
 async function rawSheet(db: Db, name: string): Promise<XlsxSheet> {
