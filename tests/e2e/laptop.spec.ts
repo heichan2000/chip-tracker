@@ -46,7 +46,7 @@ test("Who's logging? at first start, then Switch: every row carries who saved it
   await page.getByRole('button', { name: 'Create LPDN2 from its template' }).click();
   await expect(page.locator('.scr[data-screen="Home"] .lt-bar')).toBeVisible();
 
-  await page.getByRole('button', { name: 'SWITCH' }).click();
+  await page.getByRole('button', { name: 'SWITCH', exact: true }).click();
   await pickOperator(page, 'Arjun');
   await expect(page.locator('[data-operator]')).toHaveText('Arjun');
 
@@ -60,7 +60,7 @@ test("Who's logging? at first start, then Switch: every row carries who saved it
   await page.locator('.lt-checkin .lt-tbl tbody tr').first().click();
   await expect(page.locator('.lt-detail')).toContainText('· Arjun');
   // The picker remembers names: Switch shows both, and 1 picks the first.
-  await page.getByRole('button', { name: 'SWITCH' }).click();
+  await page.getByRole('button', { name: 'SWITCH', exact: true }).click();
   await expect(page.locator('.who-card')).toHaveCount(2);
 });
 
