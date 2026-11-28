@@ -53,8 +53,14 @@ export async function seedSampleData(adapter: DataAdapter): Promise<void> {
   }
 }
 
+/** Made-up operator names, as in the laptop mockups. The demo logs as Mina. */
+const OPERATOR_NAMES = ['Mina', 'Arjun', 'Sofia', 'Tomas'];
+
 async function seed(a: DataAdapter, set: (iso: string) => void): Promise<void> {
   set(at('Nov 11', '07:00'));
+  const operators = [];
+  for (const name of OPERATOR_NAMES) operators.push(await a.addOperator(name));
+  await a.setOperator(operators[0]!);
   const lp = await a.createChipTypeFromTemplate('lpdn2');
   const ice = await a.createChipTypeFromTemplate('iceman');
   const lps = await a.getSetup(lp);

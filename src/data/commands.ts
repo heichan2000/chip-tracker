@@ -183,7 +183,7 @@ export function planCheckIn(ctx: Ctx, setup: Setup, existing: ChipData | null, e
   out.push(...planNewValues(ctx, step.id as RecordId, defMap(stepFields(setup, 'step', 'check_in')), input.values));
   const t = planTransition(ctx, { id: chipId, status: from }, name, { reasonKey, stepRecordId: step.id as RecordId });
   out.push(...t.statements);
-  if (expectedRowId) out.push(update('expected_chips', { checked_in_at: ctx.now, updated_at: ctx.now, device_id: ctx.deviceId }, { id: expectedRowId }));
+  if (expectedRowId) out.push(update('expected_chips', { checked_in_at: ctx.now, ...touched(ctx) }, { id: expectedRowId }));
   return { chipId, stepRecordId: step.id as RecordId, status: t.to, statements: out };
 }
 
@@ -382,6 +382,7 @@ export function planCorrections(ctx: Ctx, targets: (CorrectionTarget & { recordK
         new_ref: next.value_ref,
         edited_at: ctx.now,
         device_id: ctx.deviceId,
+        operator_id: ctx.operatorId,
       }),
     );
     if (!touchedRecords.has(t.recordId)) {

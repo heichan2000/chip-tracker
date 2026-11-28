@@ -1,6 +1,7 @@
 import type { Native, SnapshotInfo } from '../../platform/native';
 import type { SqlTransport } from '../transport';
 import { migration001 } from './001-init';
+import { migration002 } from './002-operators';
 
 export interface Migration {
   version: number;
@@ -9,7 +10,10 @@ export interface Migration {
 }
 
 /** Append only. A migration never drops or rewrites logged values. */
-export const MIGRATIONS: Migration[] = [{ version: 1, name: 'init', statements: migration001 }];
+export const MIGRATIONS: Migration[] = [
+  { version: 1, name: 'init', statements: migration001 },
+  { version: 2, name: 'operators', statements: migration002 },
+];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;
 

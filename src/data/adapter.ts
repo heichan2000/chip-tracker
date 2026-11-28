@@ -15,15 +15,16 @@ import {
 } from './commands';
 import { sync, touched, type Ctx } from './ctx';
 import { fail } from './errors';
+import { nameKey, operatorIdOf } from './identity';
 import { buildExportSheets } from './excel';
 import { migrate } from './migrations';
 import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, runningSlots, toolLabels, type ChipData } from './queries';
 import { applySetupChanges, parseTemplate, phaseViews, planCreateChipType, planSetupVersion, slugKey, stepOf, type ChipTypeTemplate } from './setup';
-import { insert, str, update, uuid } from './sql';
+import { insert, str, strOrNull, update, uuid } from './sql';
 import iceman from './templates/iceman.json';
 import lpdn2 from './templates/lpdn2.json';
 import type { SqlTransport, Statement } from './transport';
-import type { ChipId, ChipTypeId, DataAdapter, FieldValue, FixtureId, MaterialId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
+import type { ChipId, ChipTypeId, DataAdapter, FieldValue, FixtureId, MaterialId, Operator, OperatorId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
 import { displayValue } from './values';
 import * as views from './views';
 
@@ -61,7 +62,14 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
   let clock = opts.now ?? (() => new Date());
   const deviceId = opts.deviceId ?? (await ensureDeviceId(t));
   const db = createDb((sql, params) => t.query(sql, params));
-  const ctx = (): Ctx => ({ now: clock().toISOString(), deviceId, id: uuid });
+  let operatorId = await pickedOperator(t);
+  /** Every write starts here, so no row is ever logged without who logged it. */
+  const ctx = (): Ctx => ({
+    now: clock().toISOString(),
+    deviceId,
+    operatorId: operatorId ?? fail('operator_required', "Pick who's logging first."),
+    id: uuid,
+  });
 
   async function run(statements: Statement[]): Promise<void> {
     if (statements.length) await t.tx(statements);
@@ -246,6 +254,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const targets = await correctionTargets(edits);
       const plan = planCorrections(ctx(), targets);
       await run(plan.statements);
+      const operatorName = (await adapter.operators()).current?.name ?? null;
       const changed = plan.changed.map((x) => x.recordId as string);
       const rec = changed.length ? await t.query(`SELECT id, seq, kind FROM records WHERE id IN (${changed.map(() => '?').join(', ')})`, changed) : [];
       const slotOf = new Map(rec.filter((r) => r['kind'] === 'slot_reading').map((r) => [str(r, 'id'), Number(r['seq'])]));
@@ -262,6 +271,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
           new: x.new,
           oldDisplay: displayValue(x.def, x.old, (id) => tools.get(id)),
           newDisplay: displayValue(x.def, x.new, (id) => tools.get(id)),
+          by: operatorName,
         })),
       };
     },
@@ -402,6 +412,39 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       return { id, version, label: 'v' + version } as RecipeRef;
     },
 
+    // ---------- Operators ----------
+    async operators() {
+      const rows = await t.query(
+        `SELECT o.id, o.name, o.hidden, (SELECT MAX(e.at) FROM chip_events e WHERE e.operator_id = o.id) AS last_at
+         FROM operators o WHERE o.deleted = 0 ORDER BY last_at IS NULL, last_at DESC, o.name COLLATE NOCASE`,
+      );
+      const all: Operator[] = rows.map((r) => ({ id: str(r, 'id') as OperatorId, name: str(r, 'name'), hidden: r['hidden'] === 1, lastAt: strOrNull(r, 'last_at') }));
+      return { current: all.find((o) => o.id === operatorId) ?? null, list: all.filter((o) => !o.hidden) };
+    },
+
+    async addOperator(name) {
+      const n = name.normalize('NFC').trim().replace(/\s+/g, ' ');
+      if (!nameKey(n)) fail('invalid_input', 'Type a name.');
+      const id = operatorIdOf(n) as OperatorId;
+      const now = clock().toISOString();
+      // The same name again (any case or spacing) is the same operator; a hidden one comes back.
+      await run([
+        { sql: 'INSERT INTO operators (id, name, hidden, created_at, updated_at, device_id, operator_id, deleted) VALUES (?, ?, 0, ?, ?, ?, ?, 0) ON CONFLICT(id) DO NOTHING', params: [id, n, now, now, deviceId, operatorId] },
+        { sql: 'UPDATE operators SET hidden = 0, deleted = 0 WHERE id = ? AND (hidden = 1 OR deleted = 1)', params: [id] },
+      ]);
+      return id;
+    },
+
+    async setOperator(id) {
+      if (!(await t.query('SELECT id FROM operators WHERE id = ? AND deleted = 0', [id])).length) fail('not_found', 'operator not found');
+      await run([{ sql: "INSERT INTO app_meta (key, value) VALUES ('operator_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [id] }]);
+      operatorId = id;
+    },
+
+    async setOperatorHidden(id, hidden) {
+      await run([update('operators', { hidden: hidden ? 1 : 0, ...touched(ctx()) }, { id })]);
+    },
+
     // ---------- Settings, Excel ----------
     getSettings: settings,
 
@@ -424,6 +467,11 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     },
   });
   return adapter;
+}
+
+async function pickedOperator(t: SqlTransport): Promise<string | null> {
+  const rows = await t.query("SELECT m.value FROM app_meta m JOIN operators o ON o.id = m.value WHERE m.key = 'operator_id' AND o.deleted = 0");
+  return rows[0]?.['value'] ? String(rows[0]['value']) : null;
 }
 
 async function ensureDeviceId(t: SqlTransport): Promise<string> {

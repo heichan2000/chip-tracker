@@ -67,12 +67,15 @@ export function sabotage(t: SqlTransport): SqlTransport & { failNext(): void } {
   };
 }
 
-export async function freshAdapter(start = '2026-11-23T07:00:00Z') {
+/** An empty app with `operator` picked (null: nobody picked yet, so commands fail with operator_required). */
+export async function freshAdapter(start = '2026-11-23T07:00:00Z', opts: { operator?: string | null } = {}) {
   const raw = await createSqlJsTransport();
   const transport = sabotage(raw);
   const native = testNative();
   let now = new Date(start);
   const adapter = await createDataAdapter({ transport, native, deviceId: 'test-device', now: () => now });
+  const operator = opts.operator === undefined ? 'Test operator' : opts.operator;
+  if (operator) await adapter.setOperator(await adapter.addOperator(operator));
   return {
     adapter,
     transport,

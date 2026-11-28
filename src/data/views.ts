@@ -569,7 +569,8 @@ export async function passEntryView(db: Db, runId: RunId): Promise<PassEntryView
 async function editLog(db: Db, setup: Setup, recordIds: string[], slotOf: Map<string, number>): Promise<EditLogEntry[]> {
   const rows = await queryIn(
     db.q,
-    `SELECT e.*, fd.stable_key FROM value_edits e JOIN field_defs fd ON fd.id = e.field_def_id WHERE e.record_id IN (%) ORDER BY e.edited_at DESC, e.rowid DESC`,
+    `SELECT e.*, fd.stable_key, op.name AS operator_name FROM value_edits e JOIN field_defs fd ON fd.id = e.field_def_id LEFT JOIN operators op ON op.id = e.operator_id
+     WHERE e.record_id IN (%) ORDER BY e.edited_at DESC, e.rowid DESC`,
     recordIds,
   );
   const tools = await toolLabels(db.q);
@@ -590,6 +591,7 @@ async function editLog(db: Db, setup: Setup, recordIds: string[], slotOf: Map<st
       new: n,
       oldDisplay: displayValue(def, o, (id) => tools.get(id)),
       newDisplay: displayValue(def, n, (id) => tools.get(id)),
+      by: strOrNull(r, 'operator_name'),
     });
   }
   return out;
@@ -761,8 +763,8 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
   const chipSetup = await db.setup(chip.chipTypeId, chip.setupVersionId);
   const heights = (await loadHeights(db.q, [chipId])).get(chipId);
   const events = await db.q(
-    `SELECT e.*, f.label AS fixture_label, ru.recipe_id, ru.started_at AS run_started_at FROM chip_events e
-     LEFT JOIN runs ru ON ru.id = e.run_id LEFT JOIN fixtures f ON f.id = ru.fixture_id
+    `SELECT e.*, f.label AS fixture_label, ru.recipe_id, ru.started_at AS run_started_at, op.name AS operator_name FROM chip_events e
+     LEFT JOIN runs ru ON ru.id = e.run_id LEFT JOIN fixtures f ON f.id = ru.fixture_id LEFT JOIN operators op ON op.id = e.operator_id
      WHERE e.chip_id = ? AND e.deleted = 0 ORDER BY e.at, e.rowid`,
     [chipId],
   );
@@ -770,6 +772,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
   const phases = phaseViews(setup, null);
   const readings = await db.q(
     `SELECT sr.id, sr.seq AS slot, p.id AS pass_id, p.seq AS pass_no, p.def_key, p.created_at, p.parent_id AS run_id,
+       (SELECT name FROM operators op WHERE op.id = p.operator_id) AS operator_name,
        (SELECT COUNT(*) FROM records o WHERE o.parent_id = p.id AND o.kind = 'slot_reading' AND o.deleted = 0) AS n_readings,
        (SELECT COUNT(*) FROM value_edits ve WHERE ve.record_id = sr.id) AS n_edits
      FROM records sr JOIN records p ON p.id = sr.parent_id
@@ -793,7 +796,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
     const after = passNo ? ` after pass ${passNo}` : '';
     const failReason = reasonLabel(setup, 'fail_reason', strOrNull(e, 'reason_key'));
     let text = '';
-    const item: TimelineItem = { at: str(e, 'at'), kind, text: '', tone: kind === 'rework' ? 'rework' : kind === 'fail' || kind === 'rejected' ? 'fail' : 'normal' };
+    const item: TimelineItem = { at: str(e, 'at'), kind, text: '', tone: kind === 'rework' ? 'rework' : kind === 'fail' || kind === 'rejected' ? 'fail' : 'normal', by: strOrNull(e, 'operator_name') };
     switch (type) {
       case 'expect':
         text = 'On the expected list';
@@ -837,6 +840,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
               removal,
               oneAtATime: !!ph?.oneAtATime && num(r, 'n_readings') === 1,
               edited: num(r, 'n_edits') > 0,
+              by: strOrNull(r, 'operator_name'),
             };
           });
         break;
@@ -877,7 +881,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
   const slotPass = new Map(readings.map((r) => [str(r, 'id'), num(r, 'pass_no')]));
   for (const e of await editLog(db, setup, [...stepRecs.map((r) => str(r, 'id')), ...readings.map((r) => str(r, 'id'))], new Map())) {
     const p = slotPass.get(e.recordId);
-    timeline.push({ at: e.at, kind: 'corrected', tone: 'normal', text: `${p ? `Pass ${p} reading` : e.fieldLabel} corrected · ${e.oldDisplay} → ${e.newDisplay}` });
+    timeline.push({ at: e.at, kind: 'corrected', tone: 'normal', by: e.by, text: `${p ? `Pass ${p} reading` : e.fieldLabel} corrected · ${e.oldDisplay} → ${e.newDisplay}` });
   }
   timeline.sort((a, b) => a.at.localeCompare(b.at));
 

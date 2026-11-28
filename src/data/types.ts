@@ -30,6 +30,7 @@ export type PassId = Brand<string, 'PassId'>;
 export type RecordId = Brand<string, 'RecordId'>;
 export type FieldDefId = Brand<string, 'FieldDefId'>;
 export type ToolId = Brand<string, 'ToolId'>;
+export type OperatorId = Brand<string, 'OperatorId'>;
 export type RecipeId = Brand<string, 'RecipeId'>;
 export type PhotoId = Brand<string, 'PhotoId'>;
 export type ChoiceListId = Brand<string, 'ChoiceListId'>;
@@ -544,6 +545,8 @@ export interface EditLogEntry {
   new: FieldValue;
   oldDisplay: string;
   newDisplay: string;
+  /** Operator who saved the fix; null before operators existed. */
+  by: string | null;
 }
 
 export interface PassReadingRow {
@@ -740,6 +743,8 @@ export interface TimelinePass {
   removal: number | null;
   oneAtATime: boolean;
   edited: boolean;
+  /** Operator who logged the pass; null for rows logged before operators existed. */
+  by: string | null;
 }
 
 export interface TimelineItem {
@@ -747,6 +752,8 @@ export interface TimelineItem {
   kind: 'expected' | 'checked_in' | 'rejected' | 'mounted' | 'stand_by' | 'rework' | 'fail' | 'unmounted' | 'final' | 'checked_out' | 'corrected';
   text: string;
   tone: TimelineTone;
+  /** Operator who logged it; null for rows logged before operators existed (never guessed). */
+  by: string | null;
   /** mounted: the run and this chip's passes on it. */
   runId?: RunId;
   passes?: TimelinePass[];
@@ -861,6 +868,24 @@ export interface RecipeView extends RecipeRef {
   reasons: { reason: string; count: number }[];
 }
 
+// ---------- Operators ----------
+
+/** A name, not a login: who saved a record on this device. */
+export interface Operator {
+  id: OperatorId;
+  name: string;
+  hidden: boolean;
+  /** The last time this operator logged a chip event on this device, null if never. */
+  lastAt: string | null;
+}
+
+export interface OperatorsView {
+  /** The device's pick; null until someone picks (then every command fails with operator_required). */
+  current: Operator | null;
+  /** Shown operators: the most recent loggers first, then by name. */
+  list: Operator[];
+}
+
 // ---------- Settings ----------
 
 export interface Settings {
@@ -951,6 +976,15 @@ export interface DataAdapter {
   setToolRetired(toolId: ToolId, retired: boolean): Promise<void>;
   recipes(chipTypeId: ChipTypeId): Promise<RecipeView[]>;
   createRecipeVersion(chipTypeId: ChipTypeId, values: RecipeValues, changeNote: string): Promise<RecipeRef>;
+
+  // Operators
+  operators(): Promise<OperatorsView>;
+  /** Adds a name (or finds the same name, any case or spacing); returns its id. Does not pick it. */
+  addOperator(name: string): Promise<OperatorId>;
+  /** The device's pick, remembered until someone switches. */
+  setOperator(id: OperatorId): Promise<void>;
+  /** Hidden operators leave the picker; their names stay on their records. */
+  setOperatorHidden(id: OperatorId, hidden: boolean): Promise<void>;
 
   // Settings and Excel
   getSettings(): Promise<Settings>;
