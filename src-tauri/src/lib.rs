@@ -148,7 +148,13 @@ async fn sync_write_atomic(request: Request<'_>) -> Res<()> {
 /// Setup › Sync › Change…: the team's Box folder. None when cancelled.
 #[tauri::command]
 async fn pick_folder(app: AppHandle) -> Res<Option<String>> {
-    Ok(app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
+    #[cfg(desktop)]
+    return Ok(app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()));
+    #[cfg(mobile)]
+    {
+        let _ = app;
+        Err("picking a folder works on the laptop".into())
+    }
 }
 
 /// Setup › Sync › Open folder: shows the Box folder in Explorer.
