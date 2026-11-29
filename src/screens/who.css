@@ -40,3 +40,6 @@
 .who-add + .who-go { margin-left: auto; }
 .who-hint + .who-go { margin-left: 0; }
 .who .kbd { font: var(--font-micro); border-bottom: 2px solid currentColor; padding: 0 var(--space-1); margin-left: var(--space-2); position: relative; }
+/* Still <name>? : the same frame, one question wide. */
+.who.still { width: min(calc(100vw - 2 * var(--space-4)), var(--drawer-w)); }
+.who.still .who-go { margin-left: auto; }

@@ -476,7 +476,8 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
          FROM operators o WHERE o.deleted = 0 ORDER BY last_at IS NULL, last_at DESC, o.name COLLATE NOCASE`,
       );
       const all: Operator[] = rows.map((r) => ({ id: str(r, 'id') as OperatorId, name: str(r, 'name'), hidden: r['hidden'] === 1, lastAt: strOrNull(r, 'last_at') }));
-      return { current: all.find((o) => o.id === operatorId) ?? null, list: all.filter((o) => !o.hidden) };
+      const confirmed = (await t.query("SELECT value FROM app_meta WHERE key = 'operator_confirmed_at'"))[0]?.['value'];
+      return { current: all.find((o) => o.id === operatorId) ?? null, confirmedAt: confirmed ? String(confirmed) : null, list: all.filter((o) => !o.hidden) };
     },
 
     async addOperator(name) {
@@ -493,7 +494,8 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
 
     async setOperator(id) {
       if (!(await t.query('SELECT id FROM operators WHERE id = ? AND deleted = 0', [id])).length) fail('not_found', 'operator not found');
-      await run([{ sql: "INSERT INTO app_meta (key, value) VALUES ('operator_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [id] }]);
+      const meta = (key: string, value: string) => ({ sql: 'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', params: [key, value] });
+      await run([meta('operator_id', id), meta('operator_confirmed_at', clock().toISOString())]);
       operatorId = id;
     },
 

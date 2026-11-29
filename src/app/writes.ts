@@ -41,3 +41,19 @@ export function watchWrites(adapter: DataAdapter, onWrite: () => void): DataAdap
   }
   return out;
 }
+
+/** The writes that carry the operator: every write but the pick itself, plus resolving a sync card. */
+const STAMPED = [...WRITES.filter((n) => n !== 'addOperator' && n !== 'setOperator'), 'resolveCard'] as const satisfies readonly (keyof DataAdapter)[];
+
+/** The same adapter, awaiting `before` ahead of each stamped write. A write never starts until it resolves. */
+export function gateWrites(adapter: DataAdapter, before: () => Promise<void>): DataAdapter {
+  const out: DataAdapter = { ...adapter };
+  for (const name of STAMPED) {
+    const command = adapter[name] as (...args: unknown[]) => Promise<unknown>;
+    (out as unknown as Record<string, unknown>)[name] = async (...args: unknown[]) => {
+      await before();
+      return command.apply(adapter, args);
+    };
+  }
+  return out;
+}

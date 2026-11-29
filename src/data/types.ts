@@ -888,6 +888,8 @@ export interface Operator {
 export interface OperatorsView {
   /** The device's pick; null until someone picks (then every command fails with operator_required). */
   current: Operator | null;
+  /** When this device last picked `current` (first pick, Switch, or "Yes, it's me"); null if never. Device-local, never synced. */
+  confirmedAt: string | null;
   /** Shown operators: the most recent loggers first, then by name. */
   list: Operator[];
 }
@@ -1030,7 +1032,7 @@ export interface DataAdapter {
   operators(): Promise<OperatorsView>;
   /** Adds a name (or finds the same name, any case or spacing); returns its id. Does not pick it. */
   addOperator(name: string): Promise<OperatorId>;
-  /** The device's pick, remembered until someone switches. */
+  /** The device's pick, remembered until someone switches. Picking the same name again confirms it (confirmedAt). */
   setOperator(id: OperatorId): Promise<void>;
   /** Hidden operators leave the picker; their names stay on their records. */
   setOperatorHidden(id: OperatorId, hidden: boolean): Promise<void>;
