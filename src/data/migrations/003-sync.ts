@@ -83,7 +83,7 @@ export const migration003: string[] = [
   'CREATE TABLE sync_seen (path TEXT PRIMARY KEY, body_sha TEXT NOT NULL)',
   // Files this device wrote. content: the local copy of a relay or dump file (own files rebuild from the outbox).
   `CREATE TABLE sync_files (
-    path TEXT PRIMARY KEY, file_sha TEXT NOT NULL, body_sha TEXT NOT NULL, kind TEXT NOT NULL,
+    path TEXT PRIMARY KEY, file_sha TEXT NOT NULL, body_sha TEXT NOT NULL, kind TEXT NOT NULL, schema INTEGER NOT NULL,
     device TEXT NOT NULL, epoch TEXT NOT NULL, from_seq INTEGER NOT NULL, to_seq INTEGER NOT NULL, content TEXT)`,
   'CREATE TABLE sync_cards (key TEXT PRIMARY KEY, kind TEXT NOT NULL, tbl TEXT NOT NULL, row_id TEXT NOT NULL, col TEXT, detail TEXT NOT NULL)',
 

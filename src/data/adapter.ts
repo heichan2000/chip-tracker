@@ -17,7 +17,10 @@ import { sync, type Ctx } from './ctx';
 import { fail } from './errors';
 import { ids, nameKey, operatorIdOf } from './identity';
 import { buildExportSheets } from './excel';
-import { migrate } from './migrations';
+import { migrate, SCHEMA_VERSION } from './migrations';
+import { createEngine, type Engine } from './sync/engine';
+import type { SyncFolder } from './sync/folder';
+import { headerOf } from './sync/format';
 import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, runningSlots, toolLabels, type ChipData } from './queries';
 import { applySetupChanges, parseTemplate, phaseViews, planChoiceItem, planCreateChipType, planFixture, planRecipe, planSetupVersion, stepOf, type ChipTypeTemplate } from './setup';
 import { insert, set, str, strOrNull, uuid } from './sql';
@@ -41,6 +44,8 @@ export interface AdapterOptions {
   deviceId?: string;
   /** Clock, injectable for tests and the sample seed. */
   now?: () => Date;
+  /** The shared folder (Box Drive on the laptops). None: this device only exports and imports files. */
+  syncFolder?: SyncFolder | null;
 }
 
 /** Hooks for the sample seed and tests (not part of the screens' contract). */
@@ -54,6 +59,8 @@ export interface AdapterInternals {
   merge(lines: Line[], src: string): Promise<MergePlan>;
   /** This device's outbox rows with from < seq <= to. */
   outbox(from?: number, to?: number): Promise<{ seq: number; line: string; hlc: number }[]>;
+  /** The file layer, for tests that crash it at each step. */
+  engine: Engine;
 }
 
 const internalsOf = new WeakMap<DataAdapter, AdapterInternals>();
@@ -69,7 +76,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
   const native = opts.native;
   await migrate(t, native);
   let clock = opts.now ?? (() => new Date());
-  const deviceId = opts.deviceId ?? (await ensureDeviceId(t));
+  let deviceId = opts.deviceId ?? (await ensureDeviceId(t));
   const db = createDb((sql, params) => t.query(sql, params));
   let operatorId = await pickedOperator(t);
   let hlc = Number((await t.query("SELECT value FROM app_meta WHERE key = 'hlc'"))[0]?.['value'] ?? 0);
@@ -92,13 +99,28 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     return p;
   };
 
-  async function merge(lines: Line[], src: string): Promise<MergePlan> {
+  async function merge(lines: Line[], src: string, extra: Statement[] = []): Promise<MergePlan> {
     const plan = await planMerge(t.query, lines, src, clock().toISOString());
     hlc = mergeHlc(hlc, plan.hlcMax);
-    await t.tx([...plan.statements, { sql: "INSERT INTO app_meta (key, value) VALUES ('hlc', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [String(hlc)] }]);
+    await t.tx([...plan.statements, ...extra, { sql: "INSERT INTO app_meta (key, value) VALUES ('hlc', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [String(hlc)] }]);
     db.invalidate();
     return plan;
   }
+
+  const engine = createEngine({
+    q: (sql, params) => t.query(sql, params),
+    tx: (s) => (s.length ? t.tx(s) : Promise.resolve()),
+    folder: opts.syncFolder ?? null,
+    schema: SCHEMA_VERSION,
+    device: () => deviceId,
+    async setDevice(id) {
+      await t.tx([{ sql: "INSERT INTO app_meta (key, value) VALUES ('device_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [id] }]);
+      deviceId = id;
+    },
+    merge,
+    snapshot: (reason) => native.snapshot(reason),
+    now: () => clock().getTime(),
+  });
 
   /** One command, one transaction: its rows, their outbox copies, the caches and cards they change, and the clock. */
   async function run(statements: Statement[]): Promise<void> {
@@ -528,6 +550,19 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       }
       db.invalidate();
     },
+
+    syncStatus: () => engine.status(),
+    syncNow: () => serial(() => engine.syncNow()),
+    importSyncFile: (bytes) => serial(() => engine.importFile(bytes)),
+    publishEverything: () => serial(() => engine.dumpAll()),
+    exportSyncFile: (o) =>
+      serial(async () => {
+        const f = await engine.exportFile(o.everything);
+        const h = headerOf(f.bytes);
+        const saved = await o.save(`chip-tracker-${deviceId.slice(0, 8)}-${h.from}-${h.to}.ctsync`, f.bytes);
+        if (saved) await engine.exported(f.to, f.epoch);
+        return { saved, rows: h.rows };
+      }),
   };
 
   // Every command that writes waits for the one before it, and for any merge.
@@ -547,8 +582,11 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     setNow(now) {
       clock = now;
     },
-    deviceId,
+    get deviceId() {
+      return deviceId;
+    },
     merge: (lines, src) => serial(() => merge(lines, src)),
+    engine,
     async outbox(from = 0, to = Number.MAX_SAFE_INTEGER) {
       return (await t.query('SELECT seq, line, hlc FROM sync_outbox WHERE seq > ? AND seq <= ? ORDER BY seq', [from, to])).map((r) => ({ seq: Number(r['seq']), line: str(r, 'line'), hlc: Number(r['hlc']) }));
     },

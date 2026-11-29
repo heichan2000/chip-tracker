@@ -5,7 +5,8 @@
 import { adapterInternals, createDataAdapter, type AdapterInternals } from '../adapter';
 import { ids } from '../identity';
 import { createSqlJsTransport, type SqlJsTransport } from '../sqljs-transport';
-import { testNative } from '../test-helpers';
+import { testNative, type TestNative } from '../test-helpers';
+import { FakeFolder } from './folder';
 import type { Row } from '../transport';
 import type { ChipId, ChipTypeId, DataAdapter, FixtureId, RunId } from '../types';
 import type { Line } from './merge';
@@ -14,6 +15,8 @@ import { pick } from './capture';
 
 export interface Dev {
   name: string;
+  folder: FakeFolder | null;
+  native: TestNative;
   id: string;
   a: DataAdapter;
   t: SqlJsTransport;
@@ -23,30 +26,38 @@ export interface Dev {
 export function world(start = '2026-12-01T08:00:00Z') {
   let T = Date.parse(start);
   let n = 0;
+  const folder = new FakeFolder();
+  folder.now = () => T;
   const clock = {
     now: () => T,
     tick(min = 1) {
       T += min * 60_000;
     },
   };
-  async function device(name: string, opts: { offsetMin?: number; operator?: string; id?: string } = {}): Promise<Dev> {
+  /** noFolder: the phone, which only exports and imports files. */
+  async function device(name: string, opts: { offsetMin?: number; operator?: string; id?: string; noFolder?: boolean } = {}): Promise<Dev> {
     const t = await createSqlJsTransport();
-    const id = opts.id ?? `0000000${++n}-0000-4000-8000-${name.replace(/[^0-9a-z]/gi, '').toLowerCase().padEnd(12, '0').slice(0, 12)}`;
+    const id = opts.id ?? `${String(++n).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const offset = (opts.offsetMin ?? 0) * 60_000;
-    const a = await createDataAdapter({ transport: t, native: testNative(), deviceId: id, now: () => new Date(T + offset) });
+    const native = testNative();
+    const f = opts.noFolder ? null : folder;
+    const a = await createDataAdapter({ transport: t, native, deviceId: id, now: () => new Date(T + offset), syncFolder: f });
     await a.setOperator(await a.addOperator(opts.operator ?? name));
-    return { name, id, a, t, i: adapterInternals(a) };
+    return { name, id, a, t, i: adapterInternals(a), folder: f, native };
   }
-  return { clock, device };
+  return { clock, device, folder };
 }
 
 export async function linesOf(d: Dev): Promise<Line[]> {
   return (await d.i.outbox()).map((o) => JSON.parse(o.line) as Line);
 }
 
-/** Every device merges every other device's outbox. A full mesh, so one round brings every row. */
-export async function exchange(ds: Dev[]): Promise<void> {
-  for (const d of ds) for (const o of ds) if (o !== d) await d.i.merge(await linesOf(o), o.id);
+/** Through the shared folder: every device publishes, then every device reads every file it has not read. */
+export async function exchange(ds: Dev[], rounds = 2): Promise<void> {
+  for (let i = 0; i < rounds; i++) {
+    for (const d of ds) await d.i.engine.publish();
+    for (const d of ds) await d.i.engine.read();
+  }
 }
 
 /**

@@ -905,6 +905,38 @@ export interface SyncCard {
   choices: string[];
 }
 
+/** A file Sync status names: waiting for Box, damaged, held for a newer schema, or failed to merge. */
+export interface SyncFileView {
+  path: string;
+  error: string | null;
+}
+
+/** Sync status (design sections 4 and 11). Information only: nothing waits on a gap or a damaged file. */
+export interface SyncStatus {
+  /** 'none': no shared folder on this device (the phone, the browser). */
+  folder: 'ok' | 'none';
+  deviceId: string;
+  epoch: string;
+  /** The last outbox row, and how far files and exports have taken them. */
+  outbox: number;
+  publishedTo: number;
+  exportedTo: number;
+  /** Rows that wait for their parents, e.g. "4 rows wait for rows from Jin's phone". */
+  parked: number;
+  cards: number;
+  waiting: SyncFileView[];
+  damaged: SyncFileView[];
+  held: SyncFileView[];
+  errors: SyncFileView[];
+  /** Box conflict copies, partial files and anything else that is not a sync file. */
+  ignored: number;
+  /** "Waiting for Jin's phone rows 301 to 412". */
+  gaps: { device: string; epoch: string; from: number; to: number }[];
+  /** How far the newest stamps from other devices are ahead of this clock (a warning over 5 min). */
+  filesAheadMs: number;
+  log: string[];
+}
+
 export interface Settings {
   motion: boolean;
   vibrate: boolean;
@@ -1014,4 +1046,13 @@ export interface DataAdapter {
   syncCards(): Promise<SyncCard[]>;
   /** Resolves a card with one of its choices. The choice is a fact, so every device closes the card when it merges it. */
   resolveCard(key: string, choice: string): Promise<void>;
+  syncStatus(): Promise<SyncStatus>;
+  /** Publish this device's new rows to the shared folder and merge every file not read yet. */
+  syncNow(): Promise<SyncStatus>;
+  /** Phone: the rows since the last export (or everything). `save` hands the file to the share sheet; the export only counts when it returns true. */
+  exportSyncFile(opts: { everything?: boolean; save: (fileName: string, bytes: Uint8Array) => Promise<boolean> }): Promise<{ saved: boolean; rows: number }>;
+  /** Laptop: import a phone file, relay it to the shared folder and merge it. Importing again is safe. */
+  importSyncFile(bytes: Uint8Array): Promise<'applied' | 'already imported' | 'held' | 'error'>;
+  /** Settings › Sync › Publish everything I hold: one file any device can rebuild a lost folder from. */
+  publishEverything(): Promise<string | null>;
 }

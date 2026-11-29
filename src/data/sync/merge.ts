@@ -55,7 +55,8 @@ async function rowsIn(q: Query, sql: string, ids: string[]): Promise<Row[]> {
 export async function planMerge(q: Query, fileLines: Line[], src: string, now: string): Promise<MergePlan> {
   for (const l of fileLines) checkLine(l);
   const parkedRows = await q('SELECT tbl, pk, line FROM sync_parked');
-  const parkedKeys = new Set(parkedRows.map((r) => `${String(r['tbl'])}${SEP}${String(r['pk'])}`));
+  const parkedLine = new Map(parkedRows.map((r) => [`${String(r['tbl'])}${SEP}${String(r['pk'])}`, String(r['line'])]));
+  const parkedKeys = new Set(parkedLine.keys());
   const all = [...fileLines, ...parkedRows.map((r) => JSON.parse(String(r['line'])) as Line)];
 
   // One candidate per key; the same key twice must carry the same payload, and keeps the earliest stamps.
@@ -73,6 +74,8 @@ export async function planMerge(q: Query, fileLines: Line[], src: string, now: s
   const byTable = new Map<string, Line[]>();
   for (const l of cand.values()) byTable.set(l.t, [...(byTable.get(l.t) ?? []), l]);
   const present = new Set<string>();
+  /** Present rows whose copy here carries earlier stamps: written once the operator they name is here. */
+  const earlierStamps: Line[] = [];
   for (const [tbl, ls] of byTable) {
     const spec = SYNCED[tbl]!;
     const found = await rowsIn(q, `SELECT * FROM ${tbl} WHERE ${spec.pk[0]} IN (%)`, [...new Set(ls.map((l) => String(l.r[spec.pk[0]!])))]);
@@ -85,7 +88,7 @@ export async function planMerge(q: Query, fileLines: Line[], src: string, now: s
       if (JSON.stringify(pick(r, s.file)) !== JSON.stringify(l.r)) throw new MergeError(`identity payload differs: ${tbl} ${pk}\n  have ${JSON.stringify(pick(r, s.file))}\n  file ${JSON.stringify(l.r)}`);
       present.add(`${tbl}${SEP}${pk}`);
       const mine = pick(r, s.stamps);
-      if (s.stamps.length && earlier(l.s, mine) < 0) statements.push(updateRow(tbl, spec, pk, l.s));
+      if (s.stamps.length && earlier(l.s, mine) < 0) earlierStamps.push(l);
     }
   }
   const pending = new Map([...cand].filter(([k]) => !present.has(k)));
@@ -97,6 +100,8 @@ export async function planMerge(q: Query, fileLines: Line[], src: string, now: s
     need.set(tbl, (need.get(tbl) ?? new Set()).add(String(id)));
   };
   const regTarget = (l: Line) => ({ tbl: String(l.r['tbl']), id: String(l.r['row_id']), reg: registerOf(String(l.r['tbl']), String(l.r['col'])) });
+  const stampParents = (l: Line) => Object.entries(specOf(l.t, l.r).parents).filter(([col]) => col in l.s);
+  for (const l of earlierStamps) for (const [col, parent] of stampParents(l)) want(parent, l.s[col] ?? null);
   for (const l of pending.values()) {
     const spec = specOf(l.t, l.r);
     for (const [col, parent] of Object.entries(spec.parents)) want(parent, l.r[col] ?? l.s[col] ?? null);
@@ -147,6 +152,14 @@ export async function planMerge(q: Query, fileLines: Line[], src: string, now: s
     }
   }
 
+  // Earlier stamps of present rows, when what they name is here or going in; else they wait, parked.
+  const stampsWait = new Map<string, Line>();
+  for (const l of earlierStamps) {
+    const spec = specOf(l.t, l.r);
+    if (stampParents(l).every(([col, parent]) => isThere(parent, l.s[col] ?? null))) statements.push(updateRow(l.t, SYNCED[l.t]!, pkOf(spec, l.r), l.s));
+    else stampsWait.set(keyOf(l), l);
+  }
+
   // Caches of the rows going in, folded with what is here.
   const incoming: Incoming = new Map();
   for (const l of going.values()) incoming.set(l.t, [...(incoming.get(l.t) ?? []), { ...l.r, ...l.s }]);
@@ -168,15 +181,19 @@ export async function planMerge(q: Query, fileLines: Line[], src: string, now: s
   statements.push(...cacheUpdates(r.caches, (tbl, pk) => goingKeys.has(`${tbl}${SEP}${pk}`)), ...cardAndValueStatements(r));
 
   for (const k of [...goingKeys, ...present]) {
-    if (!parkedKeys.has(k)) continue;
+    if (!parkedKeys.has(k) || stampsWait.has(k)) continue;
     const [tbl, ...pk] = k.split(SEP);
     statements.push({ sql: 'DELETE FROM sync_parked WHERE tbl = ? AND pk = ?', params: [tbl!, pk.join(SEP)] });
   }
   let parked = 0;
-  for (const [k, l] of pending) {
+  for (const [k, l] of [...pending, ...stampsWait]) {
     if (going.has(k)) continue;
     parked++;
-    if (parkedKeys.has(k)) continue;
+    // A row parked twice (made on two devices) waits with the earliest stamps either copy carries.
+    if (parkedKeys.has(k)) {
+      if (parkedLine.get(k) !== JSON.stringify(l)) statements.push({ sql: 'UPDATE sync_parked SET line = ?, src = ? WHERE tbl = ? AND pk = ?', params: [JSON.stringify(l), src, l.t, k.split(SEP).slice(1).join(SEP)] });
+      continue;
+    }
     statements.push({ sql: 'INSERT INTO sync_parked (tbl, pk, line, src) VALUES (?, ?, ?, ?)', params: [l.t, k.split(SEP).slice(1).join(SEP), JSON.stringify(l), src] });
   }
   const hlcMax = fileLines.reduce((m, l) => Math.max(m, Number(l.s['hlc'] ?? 0)), 0);
