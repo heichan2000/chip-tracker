@@ -12,6 +12,8 @@ type SidePanel = { kind: 'status' } | { kind: 'import'; name: string; result: Sy
 
 interface SyncServices {
   status: SyncStatus | null;
+  /** Manual syncs finished (Sync now, F5): the e2e waits on it. */
+  runs: number;
   syncNow(): Promise<void>;
   importFile(): Promise<void>;
   panel: SidePanel | null;
@@ -38,6 +40,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [panel, setPanel] = useState<SidePanel | null>(null);
+  const [runs, setRuns] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -58,6 +61,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setStatus(await adapter.syncNow());
     } catch (e) {
       toast(message(e));
+    } finally {
+      setRuns((n) => n + 1);
     }
   }, [adapter, toast]);
 
@@ -85,8 +90,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [syncNow]);
 
   const value = useMemo(
-    () => ({ status, syncNow, importFile, panel, openStatus: () => setPanel({ kind: 'status' }), close: () => setPanel(null) }),
-    [status, syncNow, importFile, panel],
+    () => ({ status, runs, syncNow, importFile, panel, openStatus: () => setPanel({ kind: 'status' }), close: () => setPanel(null) }),
+    [status, runs, syncNow, importFile, panel],
   );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }
@@ -94,10 +99,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 /** The top bar's sync line; it opens Sync status over the current screen (Jin's answer 1). */
 export function SyncLine() {
   const { native } = useApp();
-  const { status, openStatus } = useSync();
+  const { status, runs, openStatus } = useSync();
   const line = syncLine(status, native.device === 'browser');
   return (
-    <button type="button" className={`lt-status ${line.tone}`} onClick={openStatus} aria-label={`Sync status: ${line.text}`} data-sync-line>
+    <button type="button" className={`lt-status ${line.tone}`} onClick={openStatus} aria-label={`Sync status: ${line.text}`} data-sync-line data-runs={runs}>
       <i aria-hidden="true" />
       {line.text}
     </button>
