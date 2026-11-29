@@ -1,6 +1,6 @@
 # Multi-device sync and operators
 
-2026-11-24, revised 2026-11-28 · Design for review. Nothing here is built yet. This replaces "Later sync" (Backups, item 4) in `docs/2026-11-23-data-model.md`. A runnable model of every mechanism is in `docs/sync-proto/`. It is throwaway code, not product code.
+2026-11-24, revised 2026-11-28 · Build steps 1 to 5 are built, except the Box spike: see [Build notes](#build-notes-2026-11-28). This replaces "Later sync" (Backups, item 4) in `docs/2026-11-23-data-model.md`. A runnable model of every mechanism is in `docs/sync-proto/`. It is throwaway code, not product code.
 
 ## Goal
 
@@ -482,6 +482,26 @@ Each step ends green on `npm test` and `cargo test` before the next one starts. 
 5. Rust `SyncFolder` commands and the Windows data path. Then a Box spike on two real laptops: does a renamed file arrive whole, how does an online-only read fail offline, how long does Box take to sync, what do conflict copies look like, and how long does listing 10,000 files take.
 6. Sync status and Sync cards screens, after their designs exist. The operator picker ships with migration 002.
 7. Phone export and laptop import.
+
+## Build notes (2026-11-28)
+
+Steps 1 to 5 are built on `wip/sync-build`, except the Box spike, which is `docs/2026-11-28-box-spike-checklist.md`. The data layer is in `src/data/sync/`, migration 003 in `src/data/migrations/003-*.ts`, the Rust folder commands in `src-tauri/src/sync_folder.rs`. The DataAdapter methods of section 5 exist (`syncCards`, `resolveCard`, `syncStatus`, `syncNow`, `exportSyncFile`, `importSyncFile`, `publishEverything`), so screens can be built on them later. Building it changed the design in these places:
+
+| Section | The design said | Built | Why |
+|---|---|---|---|
+| 1, 3 | Choice aliases have the id v5 of list and old key | v5 of list, device and old key; each legacy typed item's `key` becomes its id | Two devices can give two different labels the same legacy slug. One alias id would then carry two items, and the item rows' payloads would differ by device |
+| 1 | An identity row's stamps come from its first register writes or first event | Every row in a file carries its maker's stamps next to its payload, as `s`. A device keeps the earliest (`hlc`, `device_id`) stamps it has seen | One rule for every table. The design's table also listed "every column" for template versions, which would put device stamps in an identity payload |
+| 5 | A row waits until its parents arrive | The earlier stamps of a row already present wait too, until the operator they name arrives. A row parked twice keeps the earliest stamps | Both found by the property test: the first broke a foreign key at commit, the second left two devices with different stamps |
+| 3 | A template v1 has the id of a hash of its definitions | One hash function, used by the re-key and by a fresh install | Otherwise a laptop installed after sync makes a second v1. The prototype only compared migrated laptops |
+| 8 | Migration 003 runs in one transaction | The schema, re-key and backfills run in one. The outbox copy (step 8) runs next as a second transaction, marked in `app_meta` | It reads the migrated rows. It writes only outbox rows, so a crash between the two copies again at the next open |
+| 8 | Two table rebuilds | Three: `run_slots` too, so a slot whose mount lost a fork can be `void` | The `off_status` CHECK had no such value |
+| 1 | `field_values` holds the first value | New columns `first_num`, `first_text`, `first_ref` hold it; `value_*` caches the current value. Cache updates no longer rewrite `device_id` or `operator_id` | A correction overwrote the file columns, so a dump could not rebuild the fact |
+| 1 | `runs.fixture_id` is a register | A fact column. `runs.phase_key` is a register | **Move to fixture…** needs its screen first. A register needs a write at creation, so it is added with that screen |
+| 1 | The stamps are caches | `updated_at` is local, except on `chips`, where it caches the latest applied event's time. Views order by stamps and ids, never by rowid | Rowid order differs by device, so converged devices showed different timelines |
+| 4 | The restore command starts a new epoch | At start, a device that finds a file in its own stream that its outbox can't rebuild takes a new device id and epoch. That covers a restore that had published past its snapshot | Restoring is native code. The host fingerprint check (a copied database) is not built: it needs a native call |
+| 6 | A pick names the picks it saw | It names only the picks of its own fork | A chip can fork twice; naming every pick would cancel the other fork's |
+
+Measured on 2026-11-28: migration 003 on the 83-chip sample took 155 to 207 ms in memory (sql.js, without disk writes), re-keying 190 rows in 15 tables with about 1,830 statements. The property test converged on 200 seeds in 170 s: 6,138 commands applied and 2,862 refused, 281 publish crashes, 360 import crashes, 206 lost phone files, 892 Box conflict copies, up to 103 rows parked at once, 40 fork cards. Two deliberate breaks show the suite can fail: writing earlier stamps without waiting fails with a foreign key error, and merging without parked rows fails 6 tests.
 
 ## Assumptions
 
