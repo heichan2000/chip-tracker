@@ -43,7 +43,7 @@ export function createEngine(d: EngineDeps) {
   let ignored = 0;
   let lastSnapshot: number | null = null;
   let checked = false;
-  let log: string[] = [];
+  const log: string[] = [];
 
   const meta = async (key: string) => (await q('SELECT value FROM app_meta WHERE key = ?', [key]))[0]?.['value'] ?? null;
   const setMeta = (key: string, value: string | number): Statement => ({ sql: 'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', params: [key, String(value)] });
@@ -337,7 +337,7 @@ export function createEngine(d: EngineDeps) {
     return status();
   }
 
-  return { publish, adoptOrClone, newEpoch, newDeviceId, applyFile, read, selfCheck, importFile, exportFile, exported, dumpAll, gaps, status, syncNow, clearLog: () => (log = []) };
+  return { publish, adoptOrClone, newEpoch, newDeviceId, applyFile, read, selfCheck, importFile, exportFile, exported, dumpAll, gaps, status, syncNow };
 }
 
 export type Engine = ReturnType<typeof createEngine>;

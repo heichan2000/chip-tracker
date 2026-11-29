@@ -3,12 +3,10 @@
 // adapter's commands, so every base link comes from what each device had merged. Plus the rows of the
 // design's conflict table that the findings touch. Every scenario ends with the devices converged.
 import { describe, expect, it } from 'vitest';
-import { createDataAdapter } from '../adapter';
 import { ids } from '../identity';
 import { migrate } from '../migrations';
 import { slugKey } from '../setup';
 import { testNative } from '../test-helpers';
-import type { ChipId } from '../types';
 import { loadFixture } from './fixtures/load';
 import { chip, checkIn, dump, exchange, failReason, firstDiff, fixture, lastEvent, leave, linesOf, lp, mount, placement, rework, verdict, views, world, type Dev } from './world';
 
@@ -269,8 +267,6 @@ describe('adversary B F2: choice item identity never merges different labels', (
   it("a phone item's old slug key still resolves on a laptop through its alias", async () => {
     const phoneDb = await loadFixture('v2-typed-reasons');
     await migrate(phoneDb, testNative());
-    const phone = await createDataAdapter({ transport: phoneDb, native: testNative(), deviceId: 'phone-1' });
-    void phone;
     const w = world();
     const L = await w.device('LAPTOP-1');
     await L.i.merge((await phoneDb.query('SELECT line FROM sync_outbox ORDER BY seq')).map((r) => JSON.parse(String(r['line']))), 'phone-1');
@@ -337,6 +333,5 @@ describe('adversary B F5 and question 2: version labels never change once shown 
     expect(await cards(L)).toEqual([]);
     expect((await L.a.getSetup(lp)).version).toBe(3);
     expect(await label()).toBe(before);
-    void (null as unknown as ChipId);
   });
 });
