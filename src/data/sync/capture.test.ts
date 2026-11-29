@@ -69,13 +69,17 @@ describe('outbox capture', () => {
     expect(JSON.parse(String(hidden[1]['value']))).toBe(0);
   }, 120_000);
 
-  it("each chip event names the chip's previous event, and the chip caches its head", async () => {
+  it("each chip event names the chip's head when it was logged (expect events never are one), and the chip caches its head", async () => {
     const h = await freshAdapter('2026-11-23T10:30:00Z');
     await seedSampleData(h.adapter);
     for (const c of await h.transport.query('SELECT record_id, head_event_id FROM chips')) {
-      const evs = await h.transport.query('SELECT id, base_event_id FROM chip_events WHERE chip_id = ? ORDER BY rowid', [c['record_id']!]);
-      evs.forEach((e, i) => expect(e['base_event_id']).toBe(i === 0 ? null : evs[i - 1]!['id']));
-      expect(c['head_event_id']).toBe(evs.at(-1)!['id']);
+      const evs = await h.transport.query('SELECT id, type, base_event_id FROM chip_events WHERE chip_id = ? ORDER BY rowid', [c['record_id']!]);
+      let head: unknown = null;
+      for (const e of evs) {
+        expect(e['base_event_id']).toBe(head);
+        if (e['type'] !== 'expect') head = e['id'];
+      }
+      expect(c['head_event_id']).toBe(head);
     }
   }, 120_000);
 

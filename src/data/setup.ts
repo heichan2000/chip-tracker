@@ -1,6 +1,7 @@
 import { sync, type Ctx } from './ctx';
 import { fail } from './errors';
 import { ids, nameKey, sha256Hex } from './identity';
+import { register } from './sync/fold';
 import { insert, num, numOrNull, set, str, strOrNull } from './sql';
 import type { Row, SqlTransport, Statement } from './transport';
 import type {
@@ -355,12 +356,12 @@ export async function loadChipTypeRef(q: Query, chipTypeId: ChipTypeId): Promise
 export async function loadLists(q: Query, chipTypeId: ChipTypeId): Promise<ChoiceListView[]> {
   const lists = await q('SELECT id, stable_key, name, purpose FROM choice_lists WHERE chip_type_id = ? AND deleted = 0 ORDER BY created_at, stable_key', [chipTypeId]);
   const items = await q(
-    'SELECT i.list_id, i.key, i.label, i.hidden FROM choice_items i JOIN choice_lists l ON l.id = i.list_id WHERE l.chip_type_id = ? AND i.deleted = 0 ORDER BY i.sort, i.created_at',
+    'SELECT i.list_id, i.key, i.label, i.hidden FROM choice_items i JOIN choice_lists l ON l.id = i.list_id WHERE l.chip_type_id = ? AND i.deleted = 0 ORDER BY i.sort, i.created_at, i.id',
     [chipTypeId],
   );
   // A key logged before migration 003 resolves through its alias: a hidden entry that names the item it stands for.
   const aliases = await q(
-    'SELECT a.list_id, a.key, i.key AS item_key, i.label FROM choice_aliases a JOIN choice_items i ON i.id = a.item_id JOIN choice_lists l ON l.id = a.list_id WHERE l.chip_type_id = ? ORDER BY a.rowid',
+    'SELECT a.list_id, a.key, i.key AS item_key, i.label FROM choice_aliases a JOIN choice_items i ON i.id = a.item_id JOIN choice_lists l ON l.id = a.list_id WHERE l.chip_type_id = ? ORDER BY a.id',
     [chipTypeId],
   );
   return lists.map((l) => {
@@ -384,8 +385,15 @@ export function parseRecipe(r: Row): Recipe {
 }
 
 export async function loadRecipes(q: Query, chipTypeId: ChipTypeId): Promise<Recipe[]> {
-  const rows = await q('SELECT * FROM recipes WHERE chip_type_id = ? AND deleted = 0 ORDER BY version DESC', [chipTypeId]);
+  const rows = await q('SELECT * FROM recipes WHERE chip_type_id = ? AND deleted = 0 ORDER BY version DESC, hlc DESC', [chipTypeId]);
   return rows.map(parseRecipe);
+}
+
+/** The current recipe of a chip type is a register (design section 3): two saves from one base are a card, not a renumbering. */
+export async function currentRecipeId(q: Query, chipTypeId: ChipTypeId): Promise<string | null> {
+  const writes = await q("SELECT id, value, base_ids, hlc, device_id FROM sync_sets WHERE tbl = 'chip_types' AND row_id = ? AND col = 'current_recipe'", [chipTypeId]);
+  const r = register(writes.map((w) => ({ id: str(w, 'id'), hlc: num(w, 'hlc'), device: str(w, 'device_id'), value: JSON.parse(str(w, 'value')) as unknown, base: JSON.parse(str(w, 'base_ids')) as string[] })));
+  return (r?.value as string | null | undefined) ?? null;
 }
 
 export async function loadSetup(q: Query, chipTypeId: ChipTypeId, versionId?: SetupVersionId): Promise<Setup> {
@@ -408,6 +416,7 @@ export async function loadSetup(q: Query, chipTypeId: ChipTypeId, versionId?: Se
   );
   const lists = await loadLists(q, chipTypeId);
   const recipes = await loadRecipes(q, chipTypeId);
+  const current = await currentRecipeId(q, chipTypeId);
 
   const steps: StepSpec[] = stepRows.map((s) => ({
     stableKey: str(s, 'stable_key'),
@@ -451,7 +460,7 @@ export async function loadSetup(q: Query, chipTypeId: ChipTypeId, versionId?: Se
       materialName: strOrNull(l, 'material_name'),
     })),
     lists,
-    recipe: recipes[0] ?? null,
+    recipe: recipes.find((r) => r.id === current) ?? recipes[0] ?? null,
   };
 }
 

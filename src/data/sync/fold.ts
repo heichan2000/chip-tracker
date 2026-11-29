@@ -50,6 +50,8 @@ export interface Ev extends Stamped {
 export type Verdict = 'applied' | 'duplicate' | 'conflict' | 'waiting' | 'invalid';
 
 export interface Fork {
+  /** The applied event the groups fork from (null: the chip's first events). Names the card on every device. */
+  from: string | null;
   /** Competing duplicate groups, each a list of event ids, earliest group first. */
   groups: string[][];
   chosen: string;
@@ -134,7 +136,7 @@ export function foldChip(events: Ev[], picks: Write[] = []): ChipFold {
         const named = new Set(r.heads.map((h) => members.get(relevant.find((p) => p.id === h)!.value as string)));
         how = named.size > 1 ? 'picks disagree' : 'picked';
       }
-      forks.push({ groups: groups.map((g) => g.map((e) => e.id)), chosen: chosen[0]!.id, how });
+      forks.push({ from: head, groups: groups.map((g) => g.map((e) => e.id)), chosen: chosen[0]!.id, how });
       for (const g of groups) if (g !== chosen) for (const e of g) markTree(e, 'conflict');
     }
     const [canon, ...dups] = chosen;

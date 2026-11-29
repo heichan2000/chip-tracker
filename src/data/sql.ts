@@ -24,6 +24,8 @@ export interface RegisterWrite {
   hlc: number;
   /** A chip delete stores the chip's head event, so a later event on another device shows a card. */
   headOfChip?: string;
+  /** The writes this one replaces, when not every head of its register (a pick names only its fork's picks). */
+  base?: string[];
 }
 
 /** A planned statement. The tags tell the adapter what to copy to the outbox; the transport ignores them. */
@@ -45,7 +47,7 @@ export function insert(table: string, row: Record<string, SqlValue>, opts: { cac
  * A register write (design section 1): a sync_sets row, plus the update of the column that caches it.
  * The writes it replaces (base_ids) are filled in when the command runs.
  */
-export function set(ctx: Ctx, tbl: string, rowId: string, col: string, value: SqlValue, opts: { headOfChip?: string } = {}): Planned {
+export function set(ctx: Ctx, tbl: string, rowId: string, col: string, value: SqlValue, opts: { headOfChip?: string; base?: string[] } = {}): Planned {
   return { sql: '', write: { id: ctx.id(), tbl, rowId, col, value, at: ctx.now, deviceId: ctx.deviceId, operatorId: ctx.operatorId, hlc: ctx.hlc(), ...opts } };
 }
 

@@ -41,7 +41,13 @@ async function rowsIn(q: Query, sql: string, ids: string[]): Promise<Row[]> {
   return out;
 }
 
-export async function capture(q: Query, planned: Statement[]): Promise<Statement[]> {
+/** The statements of the transaction, and every row it inserts by table (what recompute folds in). */
+export interface Captured {
+  statements: Statement[];
+  rows: Map<string, Row[]>;
+}
+
+export async function capture(q: Query, planned: Statement[]): Promise<Captured> {
   const items = planned as Planned[];
   for (const s of items) {
     const m = INSERT_INTO.exec(s.sql);
@@ -98,8 +104,10 @@ export async function capture(q: Query, planned: Statement[]): Promise<Statement
 
   const out: Statement[] = [];
   const outbox: Statement[] = [];
-  const headUpdates = new Map<string, string>();
+  const rows = new Map<string, Row[]>();
+  const note = (r: NonNullable<Planned['row']>) => rows.set(r.table, [...(rows.get(r.table) ?? []), r.values]);
   const keep = (s: Planned) => {
+    if (s.row) note(s.row);
     if (s.row && !s.row.cache && SYNCED[s.row.table]) {
       outbox.push({ sql: 'INSERT INTO sync_outbox (tbl, line, hlc) VALUES (?, ?, ?)', params: [s.row.table, lineOf(s.row.table, s.row.values), Number(s.row.values['hlc'] ?? 0)] });
     }
@@ -112,6 +120,7 @@ export async function capture(q: Query, planned: Statement[]): Promise<Statement
     }
     const row = s.row;
     if (!row || row.cache) {
+      if (row) note(row);
       out.push({ sql: s.sql, params: s.params ?? [] });
       continue;
     }
@@ -133,7 +142,6 @@ export async function capture(q: Query, planned: Statement[]): Promise<Statement
       const chip = String(row.values['chip_id']);
       const values: Record<string, SqlValue> = { ...row.values, base_event_id: chipHead.get(chip) ?? null };
       chipHead.set(chip, String(values['id']));
-      headUpdates.set(chip, String(values['id']));
       keep(insert('chip_events', values));
       continue;
     }
@@ -147,8 +155,7 @@ export async function capture(q: Query, planned: Statement[]): Promise<Statement
     }
     keep(s);
   }
-  for (const [chip, head] of headUpdates) out.push({ sql: 'UPDATE chips SET head_event_id = ? WHERE record_id = ?', params: [head, chip] });
-  return [...out, ...outbox];
+  return { statements: [...out, ...outbox], rows };
 }
 
 /** A register write: its sync_sets row and, unless the register is virtual, the update of its cache column. */
@@ -156,7 +163,7 @@ function expandWrite(w: RegisterWrite, sets: Map<string, { id: string; base: str
   const reg = registerOf(w.tbl, w.col);
   const k = `${w.tbl}\u001f${w.rowId}\u001f${w.col}`;
   const chain = sets.get(k) ?? [];
-  const base = heads(chain).sort();
+  const base = (w.base ?? heads(chain)).sort();
   sets.set(k, [...chain, { id: w.id, base }]);
   const row = {
     id: w.id,

@@ -894,6 +894,17 @@ export interface OperatorsView {
 
 // ---------- Settings ----------
 
+/** A sync conflict. `detail` holds both sides with device, operator and time; `choices` are what resolveCard takes. */
+export interface SyncCard {
+  key: string;
+  kind: 'register' | 'fork' | 'value' | 'deleted';
+  tbl: string;
+  rowId: string;
+  col: string | null;
+  detail: Record<string, unknown>;
+  choices: string[];
+}
+
 export interface Settings {
   motion: boolean;
   vibrate: boolean;
@@ -997,4 +1008,10 @@ export interface DataAdapter {
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   /** One sheet per chip type (chips × fields, reason, final result), one passes sheet per chip type, Events, Edits, raw values, field definitions. */
   buildExportSheets(): Promise<XlsxSheet[]>;
+
+  // Sync (docs/2026-11-24-sync-and-operators-design.md). Screens need designs first (rule 6).
+  /** Open conflicts: two heads of a register or a correction, a fork in a chip's story, a chip logged on after a delete. */
+  syncCards(): Promise<SyncCard[]>;
+  /** Resolves a card with one of its choices. The choice is a fact, so every device closes the card when it merges it. */
+  resolveCard(key: string, choice: string): Promise<void>;
 }

@@ -37,13 +37,13 @@ function sheetName(name: string, taken: Set<string>): string {
 export async function buildExportSheets(db: Db): Promise<XlsxSheet[]> {
   const sheets: XlsxSheet[] = [];
   const names = new Set<string>();
-  const types = await db.q('SELECT id, name FROM chip_types WHERE deleted = 0 ORDER BY created_at, rowid');
+  const types = await db.q('SELECT id, name FROM chip_types WHERE deleted = 0 ORDER BY created_at, id');
   const toolRows = await db.q('SELECT id, label FROM tools');
   const tools = new Map(toolRows.map((r) => [str(r, 'id'), str(r, 'label')]));
   const photoRows = await db.q('SELECT id, rel_path FROM photos');
   const photos = new Map(photoRows.map((r) => [str(r, 'id'), str(r, 'rel_path')]));
 
-  const editRows = await db.q('SELECT e.record_id, fd.label FROM value_edits e JOIN field_defs fd ON fd.id = e.field_def_id ORDER BY e.edited_at, e.rowid');
+  const editRows = await db.q('SELECT e.record_id, fd.label FROM value_edits e JOIN field_defs fd ON fd.id = e.field_def_id ORDER BY e.edited_at, e.hlc, e.id');
   const editedFields = new Map<string, string[]>(); // record id → labels of its corrected fields
   for (const r of editRows) {
     const list = editedFields.get(str(r, 'record_id')) ?? [];
@@ -80,7 +80,7 @@ async function chipSheet(db: Db, setup: Setup, name: string, tools: Map<string, 
   const stepKey = new Map(setup.steps.map((s) => [s.role, s.stableKey]));
 
   const finals = new Map<string, string>(); // chip id → its latest Final inspection result
-  for (const e of await db.q("SELECT e.chip_id, e.type FROM chip_events e JOIN records r ON r.id = e.chip_id WHERE r.chip_type_id = ? AND e.type LIKE 'final_%' AND e.deleted = 0 ORDER BY e.at, e.rowid", [setup.chipType.id])) {
+  for (const e of await db.q("SELECT e.chip_id, e.type FROM chip_events e JOIN records r ON r.id = e.chip_id WHERE r.chip_type_id = ? AND e.type LIKE 'final_%' AND e.deleted = 0 AND e.merge_state = 'applied' ORDER BY e.at, e.hlc, e.id", [setup.chipType.id])) {
     const result = FINAL_RESULT[str(e, 'type')];
     if (result) finals.set(str(e, 'chip_id'), result);
   }
@@ -151,7 +151,7 @@ async function eventsSheet(db: Db, setups: Map<string, Setup>, name: string): Pr
        c.chip_code, r.chip_type_id, f.label AS fixture_label, ru.started_at AS run_started, op.name AS operator_name
      FROM chip_events e JOIN records r ON r.id = e.chip_id JOIN chips c ON c.record_id = e.chip_id LEFT JOIN operators op ON op.id = e.operator_id
      LEFT JOIN runs ru ON ru.id = e.run_id LEFT JOIN fixtures f ON f.id = ru.fixture_id
-     ORDER BY e.at, e.rowid`,
+     ORDER BY e.at, e.hlc, e.id`,
   );
   const out: Cell[][] = [['Chip ID', 'Chip type', 'When', 'Event', 'From', 'To', 'Reason', 'Note', 'Fixture', 'Run started', 'Slot', 'Pass', 'Deleted', 'Logged by']];
   for (const r of rows) {
@@ -188,7 +188,7 @@ async function editsSheet(db: Db, setups: Map<string, Setup>, name: string, tool
      LEFT JOIN runs ru ON ru.id = CASE WHEN x.kind = 'pass' THEN x.parent_id WHEN x.kind = 'slot_reading' THEN p.parent_id END
      LEFT JOIN fixtures f ON f.id = ru.fixture_id
      LEFT JOIN chips c ON c.record_id = COALESCE(x.chip_id, CASE WHEN x.kind = 'chip' THEN x.id END)
-     ORDER BY e.edited_at, e.rowid`,
+     ORDER BY e.edited_at, e.hlc, e.id`,
   );
   const out: Cell[][] = [['Chip ID', 'Record', 'Field', 'Old', 'New', 'Edited at', 'Logged by']];
   for (const r of rows) {

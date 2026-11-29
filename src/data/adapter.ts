@@ -21,12 +21,14 @@ import { migrate } from './migrations';
 import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, runningSlots, toolLabels, type ChipData } from './queries';
 import { applySetupChanges, parseTemplate, phaseViews, planChoiceItem, planCreateChipType, planFixture, planRecipe, planSetupVersion, stepOf, type ChipTypeTemplate } from './setup';
 import { insert, set, str, strOrNull, uuid } from './sql';
-import { capture } from './sync/capture';
-import { nextHlc } from './sync/hlc';
+import { capture, heads } from './sync/capture';
+import { cacheUpdates, cardAndValueStatements, recompute, touchedBy } from './sync/recompute';
+import { mergeHlc, nextHlc } from './sync/hlc';
+import { planMerge, type Line, type MergePlan } from './sync/merge';
 import iceman from './templates/iceman.json';
 import lpdn2 from './templates/lpdn2.json';
-import type { SqlTransport, Statement } from './transport';
-import type { ChipId, ChipTypeId, DataAdapter, FieldValue, FixtureId, MaterialId, Operator, OperatorId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
+import type { SqlTransport, SqlValue, Statement } from './transport';
+import type { ChipId, ChipTypeId, DataAdapter, SyncCard, FieldValue, FixtureId, MaterialId, Operator, OperatorId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
 import { displayValue } from './values';
 import * as views from './views';
 
@@ -47,6 +49,11 @@ export interface AdapterInternals {
   /** The clock commands stamp with. */
   now(): () => Date;
   setNow(now: () => Date): void;
+  deviceId: string;
+  /** Merges rows from another device in one transaction (design section 5). src names where they came from. */
+  merge(lines: Line[], src: string): Promise<MergePlan>;
+  /** This device's outbox rows with from < seq <= to. */
+  outbox(from?: number, to?: number): Promise<{ seq: number; line: string; hlc: number }[]>;
 }
 
 const internalsOf = new WeakMap<DataAdapter, AdapterInternals>();
@@ -77,10 +84,28 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
   /** Every write starts here, so no row is ever logged without who logged it. */
   const ctx = (): Ctx => ({ ...anyCtx(), operatorId: operatorId ?? fail('operator_required', "Pick who's logging first.") });
 
-  /** One command, one transaction: its rows, their outbox copies and the clock it moved. */
+  /** One device, one writer: commands and merges run one at a time, so a merge never plans against a command in flight. */
+  let queue: Promise<unknown> = Promise.resolve();
+  const serial = <T>(f: () => Promise<T>): Promise<T> => {
+    const p = queue.then(f, f);
+    queue = p.catch(() => undefined);
+    return p;
+  };
+
+  async function merge(lines: Line[], src: string): Promise<MergePlan> {
+    const plan = await planMerge(t.query, lines, src, clock().toISOString());
+    hlc = mergeHlc(hlc, plan.hlcMax);
+    await t.tx([...plan.statements, { sql: "INSERT INTO app_meta (key, value) VALUES ('hlc', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [String(hlc)] }]);
+    db.invalidate();
+    return plan;
+  }
+
+  /** One command, one transaction: its rows, their outbox copies, the caches and cards they change, and the clock. */
   async function run(statements: Statement[]): Promise<void> {
     if (!statements.length) return;
-    const all = await capture(t.query, statements);
+    const c = await capture(t.query, statements);
+    const r = await recompute(t.query, touchedBy(c.rows), c.rows);
+    const all = [...c.statements, ...cacheUpdates(r.caches), ...cardAndValueStatements(r)];
     all.push({ sql: "INSERT INTO app_meta (key, value) VALUES ('hlc', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [String(hlc)] });
     await t.tx(all);
   }
@@ -140,10 +165,12 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const setup = await db.setup(chipTypeId);
       const c = ctx();
       const applied = applySetupChanges(c, setup, changes);
-      const v = planSetupVersion(c, chipTypeId, setup.version + 1, applied.spec, notes ?? null);
+      // The number is fixed now, the highest this device knows plus 1; the current version is a register (design section 3).
+      const version = Number((await t.query('SELECT MAX(version) AS v FROM setup_versions WHERE chip_type_id = ?', [chipTypeId]))[0]?.['v'] ?? 0) + 1;
+      const v = planSetupVersion(c, chipTypeId, version, applied.spec, notes ?? null, setup.versionId);
       await run([...applied.statements, ...v.statements]);
       db.invalidate();
-      return { version: setup.version + 1, versionId: v.versionId };
+      return { version, versionId: v.versionId };
     },
 
     async addFixture(chipTypeId, label, slots) {
@@ -412,7 +439,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     async createRecipeVersion(chipTypeId, values, changeNote) {
       const setup = await db.setup(chipTypeId);
       const step = stepOf(setup, 'run');
-      const version = (setup.recipe?.version ?? 0) + 1;
+      const version = Number((await t.query('SELECT MAX(version) AS v FROM recipes WHERE chip_type_id = ? AND step_key = ?', [chipTypeId, step.stableKey]))[0]?.['v'] ?? 0) + 1;
       const c = ctx();
       const id = c.id();
       await run(planRecipe(c, id, chipTypeId, step.stableKey, version, JSON.stringify(values), changeNote, setup.recipe?.id ?? null));
@@ -464,13 +491,66 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     },
 
     buildExportSheets: () => buildExportSheets(db),
+
+    // ---------- Sync ----------
+    async syncCards() {
+      const rows = await t.query('SELECT key, kind, tbl, row_id, col, detail FROM sync_cards ORDER BY kind, key');
+      return rows.map((r) => {
+        const detail = JSON.parse(str(r, 'detail')) as Record<string, unknown>;
+        const kind = str(r, 'kind') as SyncCard['kind'];
+        const choices =
+          kind === 'fork' ? (detail['groups'] as { id: string }[][]).map((g) => g[0]!.id) : kind === 'deleted' ? ['restore', 'keep'] : (detail['heads'] as { id: string }[]).map((h) => h.id);
+        return { key: str(r, 'key'), kind, tbl: str(r, 'tbl'), rowId: str(r, 'row_id'), col: strOrNull(r, 'col'), detail, choices };
+      });
+    },
+
+    /** A choice writes a fact that names what it saw, so every device closes the card once it merges it (design section 6). */
+    async resolveCard(key, choice) {
+      const card = (await adapter.syncCards()).find((x) => x.key === key) ?? fail('not_found', 'card not found');
+      if (!card.choices.includes(choice)) fail('invalid_input', 'not a choice of this card');
+      const c = ctx();
+      if (card.kind === 'deleted') {
+        await run([set(c, 'records', card.rowId, 'deleted', choice === 'keep' ? 1 : 0, choice === 'keep' ? { headOfChip: card.rowId } : {})]);
+      } else if (card.kind === 'register') {
+        const [tbl, col] = card.col!.split('.') as [string, string];
+        const head = (card.detail['heads'] as { id: string; value: SqlValue }[]).find((h) => h.id === choice)!;
+        await run([set(c, tbl, card.rowId, col, head.value)]);
+      } else if (card.kind === 'value') {
+        const head = (card.detail['heads'] as { id: string; value: [SqlValue, SqlValue, SqlValue] }[]).find((h) => h.id === choice)!;
+        const cur = (await t.query('SELECT value_num, value_text, value_ref FROM field_values WHERE record_id = ? AND field_def_id = ?', [card.rowId, card.col!]))[0] ?? {};
+        const [n, x, r] = head.value;
+        await run([insert('value_edits', { id: c.id(), record_id: card.rowId, field_def_id: card.col!, old_num: cur['value_num'] ?? null, old_text: cur['value_text'] ?? null, old_ref: cur['value_ref'] ?? null, new_num: n, new_text: x, new_ref: r, edited_at: c.now, device_id: c.deviceId, operator_id: c.operatorId, hlc: c.hlc() })]);
+      } else {
+        // A pick names the picks of this fork it saw; picks of the chip's other forks stay theirs.
+        const members = new Set((card.detail['groups'] as { id: string }[][]).flat().map((e) => e.id));
+        const picks = (await t.query("SELECT id, value, base_ids FROM sync_sets WHERE tbl = 'chips' AND row_id = ? AND col = 'pick'", [card.rowId])).filter((p) => members.has(JSON.parse(str(p, 'value')) as string));
+        await run([set(c, 'chips', card.rowId, 'pick', choice, { base: heads(picks.map((p) => ({ id: str(p, 'id'), base: JSON.parse(str(p, 'base_ids')) as string[] }))) })]);
+      }
+      db.invalidate();
+    },
   };
+
+  // Every command that writes waits for the one before it, and for any merge.
+  const writers = [
+    'createChipTypeFromTemplate', 'saveSetup', 'addFixture', 'addChoiceItem', 'addMaterial', 'importExpectedList', 'checkIn', 'startRun', 'setRunPhase', 'logPass', 'correctValues',
+    'removeChip', 'polishOne', 'unmountRun', 'finalInspection', 'checkOut', 'deleteChip', 'addPhoto', 'addTool', 'setToolRetired', 'createRecipeVersion', 'addOperator', 'setOperator',
+    'setOperatorHidden', 'updateSettings', 'resolveCard',
+  ] as const;
+  for (const k of writers) {
+    const f = adapter[k] as (...args: unknown[]) => Promise<unknown>;
+    (adapter as unknown as Record<string, unknown>)[k] = (...args: unknown[]) => serial(() => f(...args));
+  }
 
   internalsOf.set(adapter, {
     transport: t,
     now: () => clock,
     setNow(now) {
       clock = now;
+    },
+    deviceId,
+    merge: (lines, src) => serial(() => merge(lines, src)),
+    async outbox(from = 0, to = Number.MAX_SAFE_INTEGER) {
+      return (await t.query('SELECT seq, line, hlc FROM sync_outbox WHERE seq > ? AND seq <= ? ORDER BY seq', [from, to])).map((r) => ({ seq: Number(r['seq']), line: str(r, 'line'), hlc: Number(r['hlc']) }));
     },
   });
   return adapter;

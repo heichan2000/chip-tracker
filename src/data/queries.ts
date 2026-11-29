@@ -83,9 +83,11 @@ const REWORK_IN = REWORK_EVENTS.map((e) => `'${e}'`).join(', ');
 
 const CHIP_SELECT = `SELECT r.id, r.chip_type_id, r.setup_version_id, r.created_at, r.deleted,
   c.chip_code, c.chip_name, c.status, c.run_id, c.slot, c.recipe_id, c.updated_at, c.head_event_id,
-  (SELECT COUNT(*) FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 AND e.type IN (${REWORK_IN})) AS rework_count,
-  (SELECT e.reason_key FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 ORDER BY e.at DESC, e.rowid DESC LIMIT 1) AS last_reason,
-  (SELECT e.type FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 ORDER BY e.at DESC, e.rowid DESC LIMIT 1) AS last_event
+  (SELECT COUNT(*) FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 AND e.merge_state = 'applied' AND e.type IN (${REWORK_IN})) AS rework_count,
+  COALESCE((SELECT e.reason_key FROM chip_events e WHERE e.id = c.head_event_id),
+    (SELECT e.reason_key FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 AND e.merge_state = 'applied' ORDER BY e.at DESC, e.hlc DESC, e.id DESC LIMIT 1)) AS last_reason,
+  COALESCE((SELECT e.type FROM chip_events e WHERE e.id = c.head_event_id),
+    (SELECT e.type FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 AND e.merge_state = 'applied' ORDER BY e.at DESC, e.hlc DESC, e.id DESC LIMIT 1)) AS last_event
   FROM chips c JOIN records r ON r.id = c.record_id WHERE 1 = 1`;
 
 function toChip(r: Row): ChipData {
