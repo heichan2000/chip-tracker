@@ -129,6 +129,11 @@
   --mini-h: 14px;
   --route-h: 6px;
   --track-h: 10px;
+  --row-dense: 32px;
+  --rail-w: 232px;
+  --top-h: 56px;
+  --drawer-w: 480px;
+  --laptop-min-w: 1024px;
   --ease-out: cubic-bezier(0.2,0.8,0.2,1);
   --ease-snap: cubic-bezier(0.7,0,0.2,1);
   --ease-pop: cubic-bezier(0.2,0.9,0.3,1.3);
@@ -656,7 +661,7 @@ kbd.amb { background: var(--amber-tint); color: var(--amber); border-bottom-colo
       </div>
     </div>
     <div class="col">
-      <div class="panel fill"><div class="ph"><span class="h">Today</span><span class="r">All laptops</span></div>
+      <div class="panel fill scroll" style="overflow:hidden"><div class="ph"><span class="h">Today</span><span class="r">All laptops</span></div>
         <div class="grid2" style="gap:6px;margin-bottom:8px">
           <div style="background:var(--surface-1);padding:6px 8px"><div class="amb" style="font:var(--font-count)">23</div><div class="lb" style="margin:0;font-size:10px">Checked in</div></div><div style="background:var(--surface-1);padding:6px 8px"><div class="amb" style="font:var(--font-count)">12</div><div class="lb" style="margin:0;font-size:10px">Passes</div></div><div style="background:var(--surface-1);padding:6px 8px"><div class="amb" style="font:var(--font-count)">1</div><div class="lb" style="margin:0;font-size:10px">Rework</div></div><div style="background:var(--surface-1);padding:6px 8px"><div class="fl" style="font:var(--font-count)">1</div><div class="lb" style="margin:0;font-size:10px">Fail</div></div>
         </div>
@@ -1383,7 +1388,7 @@ kbd.amb { background: var(--amber-tint); color: var(--amber); border-bottom-colo
 (function(){
   var q = new URLSearchParams(location.search).get('board');
   if (q) { document.body.classList.add('single'); var b = document.getElementById('b' + q); if (b) b.classList.add('show'); return; }
-  function fit(){ document.querySelectorAll('.stage').forEach(function(s){ var k = s.clientWidth / 1366; var f = s.querySelector('.frame'); f.style.transform = 'scale(' + k + ')'; s.style.height = (768 * k) + 'px'; }); }
+  function fit(){ document.querySelectorAll('.stage:not(.fixed)').forEach(function(s){ var k = s.clientWidth / 1366; var f = s.querySelector('.frame'); f.style.transform = 'scale(' + k + ')'; s.style.height = (768 * k) + 'px'; }); }
   addEventListener('resize', fit); fit();
 })();</script>
 </body></html>
