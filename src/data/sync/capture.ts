@@ -4,7 +4,7 @@
  * becomes a sync_sets row naming the writes it replaces, and every chip event names the chip's head.
  * Planners stay pure; this is the only place that reads what the writer knew.
  */
-import { insert, placeholders, type Planned, type RegisterWrite } from '../sql';
+import { insert, placeholders, uuid, type Planned, type RegisterWrite } from '../sql';
 import type { Row, SqlTransport, SqlValue, Statement } from '../transport';
 import { pkOf, registerOf, SYNCED, specOf, type TableSpec } from './registry';
 
@@ -50,6 +50,7 @@ export async function capture(q: Query, planned: Statement[]): Promise<Statement
 
   // Identity rows that already exist: the same key is the same row, so the insert is dropped (its payload must match).
   const present = new Set<string>();
+  const restore = new Set<string>();
   const byTable = new Map<string, Planned[]>();
   for (const s of items) {
     if (!s.row || s.row.cache) continue;
@@ -66,6 +67,7 @@ export async function capture(q: Query, planned: Statement[]): Promise<Statement
         throw new Error(`identity row differs: ${tbl} ${String(r[col])}`);
       }
       present.add(`${tbl}\u001f${String(r[col])}`);
+      if (r['deleted'] === 1) restore.add(`${tbl}\u001f${String(r[col])}`);
     }
   }
 
@@ -116,7 +118,15 @@ export async function capture(q: Query, planned: Statement[]): Promise<Statement
     const spec = specOf(row.table, row.values);
     if (spec.identity) {
       const k = `${row.table}\u001f${pkOf(spec, row.values)}`;
-      if (present.has(k)) continue;
+      if (present.has(k)) {
+        // Making a row whose key matches a deleted row restores it (design section 3).
+        if (restore.delete(k)) {
+          const v = row.values;
+          const w: RegisterWrite = { id: uuid(), tbl: row.table, rowId: pkOf(spec, v), col: 'deleted', value: 0, at: String(v['created_at'] ?? v['updated_at']), deviceId: String(v['device_id']), operatorId: (v['operator_id'] as string | null) ?? null, hlc: Number(v['hlc']) };
+          for (const st of expandWrite(w, sets, chipHead)) keep(st);
+        }
+        continue;
+      }
       present.add(k);
     }
     if (row.table === 'chip_events') {

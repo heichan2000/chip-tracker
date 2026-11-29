@@ -4,6 +4,7 @@
  */
 import { stamped, sync, touched, type Ctx } from './ctx';
 import { fail } from './errors';
+import { ids, nameKey } from './identity';
 import { transition, type TransitionName } from './lifecycle';
 import type { ChipData, RunData } from './queries';
 import { lastPassNo, runningSlots } from './queries';
@@ -84,8 +85,8 @@ function stepFields(setup: Setup, scope: FieldScope, role: FieldDef['stepRole'])
   return setup.fields.filter((f) => f.scope === scope && f.stepRole === role && f.type !== 'calc');
 }
 
-function newRecord(ctx: Ctx, setup: Setup, r: { kind: string; parentId?: string | null; chipId?: string | null; defKey?: string | null; seq?: number | null }): { id: string; statement: Statement } {
-  const id = ctx.id();
+function newRecord(ctx: Ctx, setup: Setup, r: { id?: string; kind: string; parentId?: string | null; chipId?: string | null; defKey?: string | null; seq?: number | null }): { id: string; statement: Statement } {
+  const id = r.id ?? ctx.id();
   return {
     id,
     statement: insert('records', {
@@ -103,7 +104,8 @@ function newRecord(ctx: Ctx, setup: Setup, r: { kind: string; parentId?: string 
 }
 
 function newChip(ctx: Ctx, setup: Setup, code: string, name: string | null, status: ChipStatus): { id: ChipId; statements: Statement[] } {
-  const rec = newRecord(ctx, setup, { kind: 'chip' });
+  // A chip's id comes from its code (design section 3), so two devices that check one chip in hold one chip.
+  const rec = newRecord(ctx, setup, { id: ids.chip(code), kind: 'chip' });
   const statements = [rec.statement, insert('chips', { record_id: rec.id, chip_code: code, chip_name: name, status, run_id: null, slot: null, recipe_id: null, ...stamped(ctx) }), set(ctx, 'chips', rec.id, 'chip_code', code)];
   if (name != null) statements.push(set(ctx, 'chips', rec.id, 'chip_name', name));
   return { id: rec.id as ChipId, statements };
@@ -135,25 +137,30 @@ export function parseExpectedCells(cells: (string | number | null)[][]): { colum
   return { column, headerMatched: hit >= 0, codes, blanks };
 }
 
-export function planImport(ctx: Ctx, setup: Setup, listName: string, codes: string[], known: Set<string>): { statements: Statement[]; imported: string[]; duplicates: number } {
-  const listId = ctx.id();
+/**
+ * An expected list is the file (design section 3): its id comes from its codes in file order, and every
+ * code gets its row at its position, known to this device or not. Only an unknown code gets a new chip.
+ * known: chip ids by nameKey(code).
+ */
+export function planImport(ctx: Ctx, setup: Setup, listName: string, codes: string[], known: Map<string, ChipId>): { statements: Statement[]; imported: string[]; duplicates: number } {
+  const inFile = new Set<string>();
+  const unique = codes.filter((c) => !inFile.has(nameKey(c)) && !!inFile.add(nameKey(c)));
+  const listId = ids.expectedList(setup.chipType.id, unique);
   const name = listName.trim() || 'Expected list';
   const out: Statement[] = [insert('expected_lists', { id: listId, chip_type_id: setup.chipType.id, name, imported_at: ctx.now, ...sync(ctx) }), set(ctx, 'expected_lists', listId, 'name', name)];
-  const seen = new Set(known);
   const imported: string[] = [];
-  let duplicates = 0;
-  for (const code of codes) {
-    const k = code.toLowerCase();
-    if (seen.has(k)) {
-      duplicates++;
-      continue;
+  let duplicates = codes.length - unique.length;
+  unique.forEach((code, i) => {
+    let chipId = known.get(nameKey(code));
+    if (chipId) duplicates++;
+    else {
+      const chip = newChip(ctx, setup, code, null, 'expected');
+      chipId = chip.id;
+      out.push(...chip.statements, ...planTransition(ctx, { id: chip.id, status: null }, 'expect', setup.versionId).statements);
+      imported.push(code);
     }
-    seen.add(k);
-    const chip = newChip(ctx, setup, code, null, 'expected');
-    out.push(...chip.statements, ...planTransition(ctx, { id: chip.id, status: null }, 'expect', setup.versionId).statements);
-    out.push(insert('expected_chips', { id: ctx.id(), list_id: listId, chip_id: chip.id, position: imported.length + 1, checked_in_at: null, ...sync(ctx) }));
-    imported.push(code);
-  }
+    out.push(insert('expected_chips', { id: ids.expectedChip(listId, chipId), list_id: listId, chip_id: chipId, position: i + 1, checked_in_at: null, ...sync(ctx) }));
+  });
   return { statements: out, imported, duplicates };
 }
 
@@ -172,6 +179,7 @@ export function planCheckIn(ctx: Ctx, setup: Setup, existing: ChipData | null, e
   if (existing) {
     chipId = existing.id;
     from = existing.status;
+    if (existing.deleted) out.push(set(ctx, 'records', chipId, 'deleted', 0));
     if (input.chipName != null) out.push(set(ctx, 'chips', chipId, 'chip_name', input.chipName));
   } else {
     const to = transition(null, name, reasonKey);

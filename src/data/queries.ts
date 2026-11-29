@@ -1,4 +1,5 @@
 import { fail } from './errors';
+import { ids } from './identity';
 import { REWORK_EVENTS } from './lifecycle';
 import { loadSetup, type Setup } from './setup';
 import { num, numOrNull, placeholders, str, strOrNull } from './sql';
@@ -70,6 +71,9 @@ export interface ChipData {
   slot: number | null;
   recipeId: RecipeId | null;
   updatedAt: string;
+  /** Soft-deleted: only loaded when asked for (a check-in of a deleted chip restores it). */
+  deleted: boolean;
+  headEventId: string | null;
   reworkCount: number;
   lastReasonKey: string | null;
   lastEvent: string | null;
@@ -77,12 +81,12 @@ export interface ChipData {
 
 const REWORK_IN = REWORK_EVENTS.map((e) => `'${e}'`).join(', ');
 
-const CHIP_SELECT = `SELECT r.id, r.chip_type_id, r.setup_version_id, r.created_at,
-  c.chip_code, c.chip_name, c.status, c.run_id, c.slot, c.recipe_id, c.updated_at,
+const CHIP_SELECT = `SELECT r.id, r.chip_type_id, r.setup_version_id, r.created_at, r.deleted,
+  c.chip_code, c.chip_name, c.status, c.run_id, c.slot, c.recipe_id, c.updated_at, c.head_event_id,
   (SELECT COUNT(*) FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 AND e.type IN (${REWORK_IN})) AS rework_count,
   (SELECT e.reason_key FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 ORDER BY e.at DESC, e.rowid DESC LIMIT 1) AS last_reason,
   (SELECT e.type FROM chip_events e WHERE e.chip_id = r.id AND e.deleted = 0 ORDER BY e.at DESC, e.rowid DESC LIMIT 1) AS last_event
-  FROM chips c JOIN records r ON r.id = c.record_id WHERE r.deleted = 0`;
+  FROM chips c JOIN records r ON r.id = c.record_id WHERE 1 = 1`;
 
 function toChip(r: Row): ChipData {
   return {
@@ -97,14 +101,16 @@ function toChip(r: Row): ChipData {
     slot: numOrNull(r, 'slot'),
     recipeId: strOrNull(r, 'recipe_id') as RecipeId | null,
     updatedAt: str(r, 'updated_at'),
+    deleted: r['deleted'] === 1,
+    headEventId: strOrNull(r, 'head_event_id'),
     reworkCount: num(r, 'rework_count'),
     lastReasonKey: strOrNull(r, 'last_reason'),
     lastEvent: strOrNull(r, 'last_event'),
   };
 }
 
-export async function loadChips(q: Query, where = '', params: SqlValue[] = []): Promise<ChipData[]> {
-  const rows = await q(`${CHIP_SELECT}${where ? ' AND ' + where : ''} ORDER BY r.created_at, c.chip_code`, params);
+export async function loadChips(q: Query, where = '', params: SqlValue[] = [], opts: { withDeleted?: boolean } = {}): Promise<ChipData[]> {
+  const rows = await q(`${CHIP_SELECT}${opts.withDeleted ? '' : ' AND r.deleted = 0'}${where ? ' AND ' + where : ''} ORDER BY r.created_at, c.chip_code`, params);
   return rows.map(toChip);
 }
 
@@ -112,8 +118,9 @@ export async function loadChip(q: Query, id: ChipId): Promise<ChipData> {
   return (await loadChips(q, 'r.id = ?', [id]))[0] ?? fail('not_found', 'chip not found');
 }
 
-export async function findChipByCode(q: Query, code: string): Promise<ChipData | null> {
-  return (await loadChips(q, 'c.chip_code = ? COLLATE NOCASE', [code.trim()]))[0] ?? null;
+/** A chip by its code: the id the code computes, else (a legacy twin that kept its id) the code itself. */
+export async function findChipByCode(q: Query, code: string, opts: { withDeleted?: boolean } = {}): Promise<ChipData | null> {
+  return (await loadChips(q, '(r.id = ? OR c.chip_code = ? COLLATE NOCASE)', [ids.chip(code), code.trim()], opts)).sort((a, b) => Number(b.id === ids.chip(code)) - Number(a.id === ids.chip(code)))[0] ?? null;
 }
 
 // ---------- Heights: Check-In start and readings ----------

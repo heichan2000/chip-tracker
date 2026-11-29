@@ -15,11 +15,11 @@ import {
 } from './commands';
 import { sync, type Ctx } from './ctx';
 import { fail } from './errors';
-import { nameKey, operatorIdOf } from './identity';
+import { ids, nameKey, operatorIdOf } from './identity';
 import { buildExportSheets } from './excel';
 import { migrate } from './migrations';
 import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, runningSlots, toolLabels, type ChipData } from './queries';
-import { applySetupChanges, parseTemplate, phaseViews, planChoiceItem, planCreateChipType, planFixture, planRecipe, planSetupVersion, slugKey, stepOf, type ChipTypeTemplate } from './setup';
+import { applySetupChanges, parseTemplate, phaseViews, planChoiceItem, planCreateChipType, planFixture, planRecipe, planSetupVersion, stepOf, type ChipTypeTemplate } from './setup';
 import { insert, set, str, strOrNull, uuid } from './sql';
 import { capture } from './sync/capture';
 import { nextHlc } from './sync/hlc';
@@ -154,7 +154,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const dup = await t.query('SELECT id FROM fixtures WHERE label = ? COLLATE NOCASE AND deleted = 0', [l]);
       if (dup.length) fail('duplicate', `${l} already exists`);
       const c = ctx();
-      const id = c.id() as FixtureId;
+      const id = ids.fixture(chipTypeId, l) as FixtureId;
       await run(planFixture(c, id, chipTypeId, l, slots));
       return id;
     },
@@ -164,13 +164,13 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       if (!l) fail('invalid_input', 'name the option');
       const rows = await t.query('SELECT key, label FROM choice_items WHERE list_id = ?', [listId]);
       if (!(await t.query('SELECT id FROM choice_lists WHERE id = ?', [listId])).length) fail('not_found', 'list not found');
-      const same = rows.find((r) => str(r, 'label').toLowerCase() === l.toLowerCase());
+      const same = rows.find((r) => nameKey(str(r, 'label')) === nameKey(l));
       if (same) return str(same, 'key');
-      const key = slugKey(l, new Set(rows.map((r) => str(r, 'key'))));
-      const c = ctx();
-      await run(planChoiceItem(c, c.id(), listId, key, l, rows.length));
+      // A typed item's id comes from its label and its key is its id, so the same words on two devices are one item.
+      const id = ids.choiceItem(listId, l);
+      await run(planChoiceItem(ctx(), id, listId, id, l, rows.length));
       db.invalidate();
-      return key;
+      return id;
     },
 
     async addMaterial(name) {
@@ -179,7 +179,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const dup = await t.query('SELECT id FROM materials WHERE name = ? COLLATE NOCASE AND deleted = 0', [n]);
       if (dup.length) return str(dup[0]!, 'id') as MaterialId;
       const c = ctx();
-      const id = c.id() as MaterialId;
+      const id = ids.material(n) as MaterialId;
       await run([insert('materials', { id, name: n, ...sync(c) }), set(c, 'materials', id, 'name', n)]);
       db.invalidate();
       return id;
@@ -193,15 +193,15 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const setup = await db.setup(chipTypeId);
       const parsed = parseExpectedCells(cells);
       await native.snapshot('pre-import');
-      const known = await t.query('SELECT chip_code FROM chips');
-      const plan = planImport(ctx(), setup, listName, parsed.codes, new Set(known.map((k) => str(k, 'chip_code').toLowerCase())));
+      const known = await t.query('SELECT record_id, chip_code FROM chips');
+      const plan = planImport(ctx(), setup, listName, parsed.codes, new Map(known.map((k) => [nameKey(str(k, 'chip_code')), str(k, 'record_id') as ChipId])));
       await run(plan.statements);
       return { listName: listName.trim() || 'Expected list', column: parsed.column, headerMatched: parsed.headerMatched, imported: plan.imported.length, skippedBlank: parsed.blanks, skippedDuplicate: plan.duplicates, codes: plan.imported };
     },
 
     async checkIn(input) {
       const setup = await db.setup(input.chipTypeId);
-      const existing = await findChipByCode(db.q, input.chipCode);
+      const existing = await findChipByCode(db.q, input.chipCode, { withDeleted: true });
       const exp = existing ? await t.query('SELECT id FROM expected_chips WHERE chip_id = ? AND checked_in_at IS NULL AND deleted = 0', [existing.id]) : [];
       const plan = planCheckIn(ctx(), setup, existing, exp[0] ? str(exp[0], 'id') : null, input);
       await run(plan.statements);

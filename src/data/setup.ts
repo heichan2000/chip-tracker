@@ -1,5 +1,6 @@
 import { sync, type Ctx } from './ctx';
 import { fail } from './errors';
+import { ids, nameKey, sha256Hex } from './identity';
 import { insert, num, numOrNull, set, str, strOrNull } from './sql';
 import type { Row, SqlTransport, Statement } from './transport';
 import type {
@@ -139,22 +140,24 @@ export interface SetupSpec {
 }
 
 /** Writes one setup version (steps, phases, fields, layers) and makes it current. */
-export function planSetupVersion(ctx: Ctx, chipTypeId: string, version: number, spec: SetupSpec, notes: string | null, basedOn: string | null = null): { versionId: SetupVersionId; statements: Statement[] } {
-  const versionId = ctx.id() as SetupVersionId;
+export function planSetupVersion(ctx: Ctx, chipTypeId: string, version: number, spec: SetupSpec, notes: string | null, basedOn: string | null = null, templateVersionId?: string): { versionId: SetupVersionId; statements: Statement[] } {
+  // A template v1 is identity: its id and its definitions' ids come from the definitions, so every device holds one v1.
+  const versionId = (templateVersionId ?? ctx.id()) as SetupVersionId;
+  const defId = (make: () => string) => (templateVersionId ? make() : ctx.id());
   const out: Statement[] = [insert('setup_versions', { id: versionId, chip_type_id: chipTypeId, version, notes, based_on_id: basedOn, ...sync(ctx) })];
   const stepIds = new Map<StepRole, string>();
   for (const s of spec.steps) {
-    const id = ctx.id();
+    const id = defId(() => ids.stepDef(versionId, s.stableKey));
     stepIds.set(s.role, id);
     out.push(insert('step_defs', { id, setup_version_id: versionId, stable_key: s.stableKey, position: s.position, name: s.name, description: s.description, mode: s.mode, role: s.role, ...sync(ctx) }));
     for (const p of s.phases) {
-      out.push(insert('phase_defs', { id: ctx.id(), step_def_id: id, stable_key: p.stableKey, position: p.position, label: p.label, one_at_a_time: p.oneAtATime ? 1 : 0, ...sync(ctx) }));
+      out.push(insert('phase_defs', { id: defId(() => ids.phaseDef(versionId, s.stableKey, p.stableKey)), step_def_id: id, stable_key: p.stableKey, position: p.position, label: p.label, one_at_a_time: p.oneAtATime ? 1 : 0, ...sync(ctx) }));
     }
   }
   for (const f of spec.fields) {
     out.push(
       insert('field_defs', {
-        id: ctx.id(),
+        id: defId(() => ids.fieldDef(versionId, f.stableKey)),
         setup_version_id: versionId,
         stable_key: f.stableKey,
         scope: f.scope,
@@ -174,7 +177,7 @@ export function planSetupVersion(ctx: Ctx, chipTypeId: string, version: number, 
     );
   }
   for (const l of spec.layers) {
-    out.push(insert('layer_defs', { id: ctx.id(), setup_version_id: versionId, stable_key: l.stableKey, position: l.position, label: l.label, material_id: l.materialId, ...sync(ctx) }));
+    out.push(insert('layer_defs', { id: defId(() => ids.layerDef(versionId, l.stableKey)), setup_version_id: versionId, stable_key: l.stableKey, position: l.position, label: l.label, material_id: l.materialId, ...sync(ctx) }));
   }
   out.push(set(ctx, 'chip_types', chipTypeId, 'current_setup_version_id', versionId));
   return { versionId, statements: out };
@@ -187,26 +190,26 @@ export interface ExistingGlobals {
 
 /** Statements that turn a template into a chip type with setup v1, lists, fixtures and recipe v1. */
 export function planCreateChipType(ctx: Ctx, t: ChipTypeTemplate, existing: ExistingGlobals): { chipTypeId: ChipTypeId; statements: Statement[] } {
-  const chipTypeId = ctx.id() as ChipTypeId;
+  const chipTypeId = ids.chipType(t.name) as ChipTypeId;
   const out: Statement[] = [insert('chip_types', { id: chipTypeId, name: t.name, template_key: t.key, current_setup_version_id: null, ...sync(ctx) }), set(ctx, 'chip_types', chipTypeId, 'name', t.name)];
   const materials = new Map(existing.materials);
   for (const name of t.materials) {
     if (materials.has(name.toLowerCase())) continue;
-    const id = ctx.id();
+    const id = ids.material(name);
     materials.set(name.toLowerCase(), id);
     out.push(insert('materials', { id, name, ...sync(ctx) }), set(ctx, 'materials', id, 'name', name));
   }
   for (const tt of t.toolTypes) {
     if (existing.toolTypes.has(tt.key)) continue;
-    const id = ctx.id();
+    const id = ids.toolType(tt.key);
     out.push(insert('tool_types', { id, stable_key: tt.key, name: tt.name, usage_unit: tt.usageUnit, ...sync(ctx) }), set(ctx, 'tool_types', id, 'name', tt.name), set(ctx, 'tool_types', id, 'usage_unit', tt.usageUnit));
   }
   for (const l of t.choiceLists) {
-    const listId = ctx.id();
+    const listId = ids.choiceList(chipTypeId, l.key);
     out.push(insert('choice_lists', { id: listId, chip_type_id: chipTypeId, stable_key: l.key, name: l.name, purpose: l.purpose, ...sync(ctx) }), set(ctx, 'choice_lists', listId, 'name', l.name));
-    l.items.forEach((it, i) => out.push(...planChoiceItem(ctx, ctx.id(), listId, it.key, it.label, i)));
+    l.items.forEach((it, i) => out.push(...planChoiceItem(ctx, ids.templateItem(listId, it.key), listId, it.key, it.label, i)));
   }
-  for (const fx of t.fixtures) out.push(...planFixture(ctx, ctx.id(), chipTypeId, fx.label, fx.slots));
+  for (const fx of t.fixtures) out.push(...planFixture(ctx, ids.fixture(chipTypeId, fx.label), chipTypeId, fx.label, fx.slots));
 
   const spec: SetupSpec = {
     steps: t.steps.map((s, i) => ({
@@ -235,10 +238,14 @@ export function planCreateChipType(ctx: Ctx, t: ChipTypeTemplate, existing: Exis
     })),
     layers: t.layers.map((l, i) => ({ stableKey: l.key, position: i + 1, label: l.label, materialId: l.material ? (materials.get(l.material.toLowerCase()) ?? null) : null })),
   };
-  const v = planSetupVersion(ctx, chipTypeId, 1, spec, 'From the ' + t.name + ' template');
+  const notes = 'From the ' + t.name + ' template';
+  const materialName = new Map([...materials].map(([lower, id]) => [id, lower]));
+  const hash = definitionsHash(normalizeSpec(spec, notes, (id) => materialName.get(id) ?? null));
+  const v = planSetupVersion(ctx, chipTypeId, 1, spec, notes, null, ids.templateVersion(chipTypeId, t.key, hash));
   out.push(...v.statements);
   const runStep = t.steps.find((s) => s.role === 'run')!;
-  out.push(...planRecipe(ctx, ctx.id(), chipTypeId, runStep.key, 1, JSON.stringify(t.recipe.values), t.recipe.changeNote, null));
+  const valuesJson = JSON.stringify(t.recipe.values);
+  out.push(...planRecipe(ctx, ids.templateRecipe(chipTypeId, t.key, runStep.key, valuesJson, t.recipe.changeNote), chipTypeId, runStep.key, 1, valuesJson, t.recipe.changeNote, null));
   return { chipTypeId, statements: out };
 }
 
@@ -256,6 +263,55 @@ export function planRecipe(ctx: Ctx, id: string, chipTypeId: string, stepKey: st
     insert('recipes', { id, chip_type_id: chipTypeId, step_key: stepKey, version, values_json: valuesJson, change_note: changeNote, based_on_id: basedOn, ...sync(ctx) }),
     set(ctx, 'chip_types', chipTypeId, 'current_recipe', id),
   ];
+}
+
+/**
+ * A setup version's definitions without ids, in one fixed shape. Its hash names a template v1, so the
+ * same template gives the same v1 on every device, and migration 003 gives a legacy v1 the same id
+ * when its definitions still equal the template's.
+ */
+export interface NormalizedDefs {
+  notes: string | null;
+  steps: { stable_key: string; position: number; name: string; description: string | null; mode: string; role: string }[];
+  phases: { step: string; stable_key: string; position: number; label: string; one_at_a_time: number }[];
+  fields: {
+    stable_key: string; scope: string; step: string | null; label: string; type: string; unit: string | null; spec_min: number | null; spec_max: number | null;
+    options_json: string | null; role: string | null; binding: string | null; sort: number; hidden: number;
+  }[];
+  layers: { stable_key: string; position: number; label: string | null; material: string | null }[];
+}
+
+export function definitionsHash(d: NormalizedDefs): string {
+  const byKey = <T extends { stable_key: string }>(xs: T[], pre: (x: T) => string = () => '') => [...xs].sort((a, b) => (pre(a) + '\u001f' + a.stable_key < pre(b) + '\u001f' + b.stable_key ? -1 : 1));
+  return sha256Hex(JSON.stringify({ notes: d.notes, steps: byKey(d.steps), phases: byKey(d.phases, (p) => p.step), fields: byKey(d.fields), layers: byKey(d.layers) }));
+}
+
+export function normalizeSpec(spec: SetupSpec, notes: string | null, materialName: (id: string) => string | null): NormalizedDefs {
+  const stepKey = (role: StepRole | null) => (role ? (spec.steps.find((s) => s.role === role)?.stableKey ?? null) : null);
+  return {
+    notes,
+    steps: spec.steps.map((s) => ({ stable_key: s.stableKey, position: s.position, name: s.name, description: s.description, mode: s.mode, role: s.role })),
+    phases: spec.steps.flatMap((s) => s.phases.map((p) => ({ step: s.stableKey, stable_key: p.stableKey, position: p.position, label: p.label, one_at_a_time: p.oneAtATime ? 1 : 0 }))),
+    fields: spec.fields.map((f) => ({
+      stable_key: f.stableKey,
+      scope: f.scope,
+      step: stepKey(f.stepRole),
+      label: f.label,
+      type: f.type,
+      unit: f.unit,
+      spec_min: f.min,
+      spec_max: f.max,
+      options_json: Object.keys(f.options).length ? JSON.stringify(f.options) : null,
+      role: f.role,
+      binding: f.binding,
+      sort: f.sort,
+      hidden: f.hidden ? 1 : 0,
+    })),
+    layers: spec.layers.map((l) => {
+      const m = l.materialId ? materialName(l.materialId) : null;
+      return { stable_key: l.stableKey, position: l.position, label: l.label, material: m == null ? null : nameKey(m) };
+    }),
+  };
 }
 
 function cleanOptions(o: FieldOptions): FieldOptions {
@@ -302,13 +358,17 @@ export async function loadLists(q: Query, chipTypeId: ChipTypeId): Promise<Choic
     'SELECT i.list_id, i.key, i.label, i.hidden FROM choice_items i JOIN choice_lists l ON l.id = i.list_id WHERE l.chip_type_id = ? AND i.deleted = 0 ORDER BY i.sort, i.created_at',
     [chipTypeId],
   );
-  return lists.map((l) => ({
-    id: str(l, 'id') as ChoiceListId,
-    key: str(l, 'stable_key'),
-    name: str(l, 'name'),
-    purpose: strOrNull(l, 'purpose') as ChoiceListView['purpose'],
-    items: items.filter((i) => i['list_id'] === l['id']).map((i) => ({ key: str(i, 'key'), label: str(i, 'label'), hidden: i['hidden'] === 1 })),
-  }));
+  // A key logged before migration 003 resolves through its alias: a hidden entry that names the item it stands for.
+  const aliases = await q(
+    'SELECT a.list_id, a.key, i.key AS item_key, i.label FROM choice_aliases a JOIN choice_items i ON i.id = a.item_id JOIN choice_lists l ON l.id = a.list_id WHERE l.chip_type_id = ? ORDER BY a.rowid',
+    [chipTypeId],
+  );
+  return lists.map((l) => {
+    const own = items.filter((i) => i['list_id'] === l['id']).map((i) => ({ key: str(i, 'key'), label: str(i, 'label'), hidden: i['hidden'] === 1 }));
+    const keys = new Set(own.map((i) => i.key));
+    const old = aliases.filter((a) => a['list_id'] === l['id'] && !keys.has(str(a, 'key'))).map((a) => ({ key: str(a, 'key'), label: str(a, 'label'), hidden: true, aliasOf: str(a, 'item_key') }));
+    return { id: str(l, 'id') as ChoiceListId, key: str(l, 'stable_key'), name: str(l, 'name'), purpose: strOrNull(l, 'purpose') as ChoiceListView['purpose'], items: [...own, ...old] };
+  });
 }
 
 export function parseRecipe(r: Row): Recipe {
@@ -490,7 +550,7 @@ export function slugKey(label: string, taken: Set<string>): string {
   const base =
     label
       .normalize('NFKD')
-      .replace(/µ/g, 'u')
+      .replace(/[µμ]/g, 'u')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '') || 'field';
@@ -568,13 +628,15 @@ function newFieldSpec(ctx: Ctx, setup: Setup, f: NewFieldInput, fields: FieldSpe
     } else {
       const key = slugKey(stableKey + '_options', listKeys);
       listKeys.add(key);
-      const listId = ctx.id();
+      const listId = ids.choiceList(setup.chipType.id, key);
       out.push(insert('choice_lists', { id: listId, chip_type_id: setup.chipType.id, stable_key: key, name: f.label, purpose: null, ...sync(ctx) }), set(ctx, 'choice_lists', listId, 'name', f.label));
-      const taken = new Set<string>();
+      const seen = new Set<string>();
       (f.options ?? []).forEach((label, i) => {
-        const k = slugKey(label, taken);
-        taken.add(k);
-        out.push(...planChoiceItem(ctx, ctx.id(), listId, k, label, i));
+        // A typed item's id comes from its label, and its key is its id (design section 3, choice items).
+        const id = ids.choiceItem(listId, label);
+        if (seen.has(id)) return;
+        seen.add(id);
+        out.push(...planChoiceItem(ctx, id, listId, id, label.trim(), i));
       });
       options.list = key;
     }

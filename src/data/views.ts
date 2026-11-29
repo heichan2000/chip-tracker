@@ -31,6 +31,7 @@ import type {
   ChipRow,
   ChipsFilter,
   ChipsView,
+  ChoiceOption,
   ChipTypeId,
   ChipTypeSummary,
   CheckInSessionRow,
@@ -65,6 +66,7 @@ import type {
   RunSlotView,
   ScanResult,
   SetupView,
+  SetupVersionId,
   StepRole,
   TimelineItem,
   ToolId,
@@ -119,22 +121,32 @@ async function fixtures(db: Db, chipTypeId?: ChipTypeId): Promise<(FixtureView &
 
 // ---------- Setup ----------
 
-export async function setupView(db: Db, chipTypeId: ChipTypeId, version?: number): Promise<SetupView> {
-  let versionId;
-  if (version !== undefined) {
-    const rows = await db.q('SELECT id FROM setup_versions WHERE chip_type_id = ? AND version = ?', [chipTypeId, version]);
-    versionId = rows[0] ? (str(rows[0], 'id') as SetupView['versionId']) : fail('not_found', `no setup v${version}`);
+/**
+ * A setup by version id, or by number. Two devices can make the same number (design section 3), so a number
+ * names the current version when it has that number, else the earliest version with it.
+ */
+export async function setupView(db: Db, chipTypeId: ChipTypeId, version?: number | SetupVersionId): Promise<SetupView> {
+  let versionId: SetupVersionId | undefined;
+  if (typeof version === 'string') versionId = version;
+  else if (version !== undefined) {
+    const rows = await db.q(
+      'SELECT v.id FROM setup_versions v JOIN chip_types ct ON ct.id = v.chip_type_id WHERE v.chip_type_id = ? AND v.version = ? ORDER BY v.id = ct.current_setup_version_id DESC, v.hlc, v.device_id',
+      [chipTypeId, version],
+    );
+    versionId = rows[0] ? (str(rows[0], 'id') as SetupVersionId) : fail('not_found', `no setup v${version}`);
   }
   const s = await db.setup(chipTypeId, versionId);
+  // Old item keys resolve inside the data layer; screens see only the items.
+  const shown = (items: ChoiceOption[]) => items.filter((i) => !i.aliasOf);
   const mats = await db.q('SELECT id, name FROM materials WHERE deleted = 0 ORDER BY name');
   return {
     chipType: s.chipType,
     versionId: s.versionId,
     version: s.version,
     steps: stepViews(s),
-    fields: s.fields,
+    fields: s.fields.map((f) => ({ ...f, options: shown(f.options) })),
     layers: s.layers,
-    choiceLists: s.lists,
+    choiceLists: s.lists.map((l) => ({ ...l, items: shown(l.items) })),
     fixtures: (await fixtures(db, chipTypeId)).map(({ chipTypeId: _c, ...f }) => f),
     materials: mats.map((m) => ({ id: str(m, 'id') as SetupView['materials'][number]['id'], name: str(m, 'name') })),
     recipe: s.recipe ? { id: s.recipe.id, version: s.recipe.version, label: s.recipe.label } : null,
@@ -989,8 +1001,10 @@ export async function analyze(db: Db, chipTypeId: ChipTypeId): Promise<AnalyzeVi
     [chipTypeId],
   );
   const byReason = new Map<string | null, number>();
+  const failItems = listFor(setup, 'fail_reason')?.items ?? [];
   for (const e of events) {
-    const k = strOrNull(e, 'reason_key');
+    const logged = strOrNull(e, 'reason_key');
+    const k = failItems.find((i) => i.key === logged)?.aliasOf ?? logged;
     byReason.set(k, (byReason.get(k) ?? 0) + 1);
   }
   let cum = 0;

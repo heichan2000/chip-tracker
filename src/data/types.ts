@@ -94,6 +94,8 @@ export interface ChoiceOption {
   key: string;
   label: string;
   hidden: boolean;
+  /** An old key, logged before sync, that stands for the item with this key. Always hidden. */
+  aliasOf?: string;
 }
 
 /** One field definition, as the field-type registry renders it. */
@@ -928,7 +930,7 @@ export interface DataAdapter {
   createChipTypeFromTemplate(templateKey: string): Promise<ChipTypeId>;
   listChipTypes(): Promise<ChipTypeSummary[]>;
   /** Current setup (or a given version) with steps, phases, fields, lists, fixtures. */
-  getSetup(chipTypeId: ChipTypeId, version?: number): Promise<SetupView>;
+  getSetup(chipTypeId: ChipTypeId, version?: number | SetupVersionId): Promise<SetupView>;
   /** Applies setup edits as one new version. Old records keep their version. */
   saveSetup(chipTypeId: ChipTypeId, changes: SetupChange[], notes?: string): Promise<{ version: number; versionId: SetupVersionId }>;
   addFixture(chipTypeId: ChipTypeId, label: string, slots: number): Promise<FixtureId>;
