@@ -35,11 +35,12 @@ export function world(start = '2026-12-01T08:00:00Z') {
     },
   };
   /** noFolder: the phone, which only exports and imports files. */
-  async function device(name: string, opts: { offsetMin?: number; operator?: string; id?: string; noFolder?: boolean } = {}): Promise<Dev> {
+  /** A laptop whose computer name is `name`, unless kind is 'phone'. */
+  async function device(name: string, opts: { offsetMin?: number; operator?: string; id?: string; noFolder?: boolean; kind?: 'laptop' | 'phone' } = {}): Promise<Dev> {
     const t = await createSqlJsTransport();
     const id = opts.id ?? `${String(++n).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const offset = (opts.offsetMin ?? 0) * 60_000;
-    const native = testNative();
+    const native = opts.kind === 'phone' ? testNative({ device: 'phone' }) : testNative({ device: 'laptop', name });
     const f = opts.noFolder ? null : folder;
     const a = await createDataAdapter({ transport: t, native, deviceId: id, now: () => new Date(T + offset), syncFolder: f });
     await a.setOperator(await a.addOperator(opts.operator ?? name));

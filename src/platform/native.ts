@@ -31,6 +31,8 @@ export interface Native {
   readonly kind: 'tauri' | 'browser';
   readonly device: DeviceKind;
   sqliteVersion(): Promise<string>;
+  /** The Windows computer name: where a laptop's device label starts. Null on the phone and in the browser. */
+  deviceName(): Promise<string | null>;
 
   snapshot(reason: string): Promise<SnapshotInfo | null>; // null when unavailable
   listSnapshots(): Promise<SnapshotInfo[]>;

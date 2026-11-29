@@ -911,13 +911,42 @@ export interface SyncCard {
 export interface SyncFileView {
   path: string;
   error: string | null;
+  /** The label of the device whose rows it holds, and those outbox rows ("DESK-3 rows 641 to 702"); null for an unknown name. */
+  device: string | null;
+  from: number | null;
+  to: number | null;
+}
+
+/** A device this one has read (G4), or this one. */
+export interface SyncDevice {
+  id: string;
+  label: string;
+  me: boolean;
+  /** self: this device. folder: its own files in the Box folder. file: a phone's files, imported on a laptop. */
+  via: 'self' | 'folder' | 'file';
+  /** via file: the label of the laptop that imported them. */
+  importedOn: string | null;
+  /** self: the last publish. Others: when the last of their files was merged here. */
+  lastAt: string | null;
+  /** self: rows published. Others: their rows merged here. */
+  rows: number;
 }
 
 /** Sync status (design sections 4 and 11). Information only: nothing waits on a gap or a damaged file. */
 export interface SyncStatus {
-  /** 'none': no shared folder on this device (the phone, the browser). */
-  folder: 'ok' | 'none';
+  /** 'none': no shared folder picked (the phone, a new laptop). 'missing': picked, but it can't be listed (Box signed out, folder gone). */
+  folder: 'ok' | 'missing' | 'none';
+  /** The Box folder picked on this device (a local setting), or null. */
+  folderPath: string | null;
   deviceId: string;
+  /** This device's label (G1): what every record and every other device shows for it. */
+  deviceLabel: string;
+  /** G3: the last publish to the folder, the last file merged from another device, the last saved phone export. */
+  lastPublishAt: string | null;
+  lastMergeAt: string | null;
+  lastExportAt: string | null;
+  /** G4: this device first, then every device it has read, by label. */
+  devices: SyncDevice[];
   epoch: string;
   /** The last outbox row, and how far files and exports have taken them. */
   outbox: number;
@@ -933,7 +962,7 @@ export interface SyncStatus {
   /** Box conflict copies, partial files and anything else that is not a sync file. */
   ignored: number;
   /** "Waiting for Jin's phone rows 301 to 412". */
-  gaps: { device: string; epoch: string; from: number; to: number }[];
+  gaps: { device: string; label: string; epoch: string; from: number; to: number }[];
   /** How far the newest stamps from other devices are ahead of this clock (a warning over 5 min). */
   filesAheadMs: number;
   log: string[];
@@ -1057,4 +1086,6 @@ export interface DataAdapter {
   importSyncFile(bytes: Uint8Array): Promise<'applied' | 'already imported' | 'held' | 'error'>;
   /** Settings › Sync › Publish everything I hold: one file any device can rebuild a lost folder from. */
   publishEverything(): Promise<string | null>;
+  /** Setup › Sync › This laptop: the label every device shows for this one (G1). */
+  setDeviceLabel(label: string): Promise<void>;
 }

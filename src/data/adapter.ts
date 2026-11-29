@@ -25,6 +25,7 @@ import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, run
 import { applySetupChanges, parseTemplate, phaseViews, planChoiceItem, planCreateChipType, planFixture, planRecipe, planSetupVersion, stepOf, type ChipTypeTemplate } from './setup';
 import { insert, set, str, strOrNull, uuid } from './sql';
 import { capture, heads } from './sync/capture';
+import { defaultLabel } from './sync/labels';
 import { cacheUpdates, cardAndValueStatements, recompute, touchedBy } from './sync/recompute';
 import { mergeHlc, nextHlc } from './sync/hlc';
 import { planMerge, type Line, type MergePlan } from './sync/merge';
@@ -120,7 +121,24 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     merge,
     snapshot: (reason) => native.snapshot(reason),
     now: () => clock().getTime(),
+    label: myLabel,
+    async beforeShip() {
+      if ((await t.query('SELECT 1 FROM devices WHERE id = ?', [deviceId])).length) return;
+      const c = anyCtx();
+      const l = await myLabel();
+      await run([insert('devices', { id: deviceId, label: l, ...sync(c) }), set(c, 'devices', deviceId, 'label', l)]);
+    },
   });
+
+  /** G1: the synced label, else one picked before this device took a new id, else where a label starts. */
+  async function myLabel(): Promise<string> {
+    const row = (await t.query('SELECT label FROM devices WHERE id = ?', [deviceId]))[0];
+    if (row) return str(row, 'label');
+    const kept = (await t.query("SELECT value FROM app_meta WHERE key = 'sync.label'"))[0]?.['value'];
+    if (kept) return String(kept);
+    const op = operatorId ? (await t.query('SELECT name FROM operators WHERE id = ?', [operatorId]))[0] : undefined;
+    return defaultLabel(native.device, await native.deviceName(), op ? str(op, 'name') : null);
+  }
 
   /** One command, one transaction: its rows, their outbox copies, the caches and cards they change, and the clock. */
   async function run(statements: Statement[]): Promise<void> {
@@ -565,13 +583,25 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
         if (saved) await engine.exported(f.to, f.epoch);
         return { saved, rows: h.rows };
       }),
+
+    async setDeviceLabel(label) {
+      const l = label.normalize('NFC').trim().replace(/\s+/g, ' ');
+      if (!l) fail('invalid_input', 'Type a label.');
+      const c = anyCtx();
+      const have = (await t.query('SELECT 1 FROM devices WHERE id = ?', [deviceId])).length > 0;
+      await run([
+        ...(have ? [] : [insert('devices', { id: deviceId, label: l, ...sync(c) })]),
+        set(c, 'devices', deviceId, 'label', l),
+        { sql: "INSERT INTO app_meta (key, value) VALUES ('sync.label', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [l] },
+      ]);
+    },
   };
 
   // Every command that writes waits for the one before it, and for any merge.
   const writers = [
     'createChipTypeFromTemplate', 'saveSetup', 'addFixture', 'addChoiceItem', 'addMaterial', 'importExpectedList', 'checkIn', 'startRun', 'setRunPhase', 'logPass', 'correctValues',
     'removeChip', 'polishOne', 'unmountRun', 'finalInspection', 'checkOut', 'deleteChip', 'addPhoto', 'addTool', 'setToolRetired', 'createRecipeVersion', 'addOperator', 'setOperator',
-    'setOperatorHidden', 'updateSettings', 'resolveCard',
+    'setOperatorHidden', 'updateSettings', 'resolveCard', 'setDeviceLabel',
   ] as const;
   for (const k of writers) {
     const f = adapter[k] as (...args: unknown[]) => Promise<unknown>;

@@ -27,6 +27,9 @@ export function createBrowserNative(): Native {
     async sqliteVersion() {
       return 'sql.js';
     },
+    async deviceName() {
+      return null;
+    },
     async snapshot() {
       return null;
     },

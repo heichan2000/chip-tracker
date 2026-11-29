@@ -6,8 +6,9 @@
 import { sha256Hex } from '../identity';
 import { uuid } from '../sql';
 import type { Row, SqlTransport, Statement } from '../transport';
-import type { SyncFileView, SyncStatus } from '../types';
+import type { SyncDevice, SyncFileView, SyncStatus } from '../types';
 import { lineOf } from './capture';
+import { deviceLabels, fileOf, type Labels } from './labels';
 import { Crash, NotReady, type SyncFolder } from './folder';
 import { decodeFile, encodeFile, filePath, headerOf, NAME, type Header, type SyncFile } from './format';
 import { MergeError, type Line, type MergePlan } from './merge';
@@ -29,6 +30,10 @@ export interface EngineDeps {
   merge(lines: Line[], src: string, extra: Statement[]): Promise<MergePlan>;
   snapshot(reason: string): Promise<unknown>;
   now(): number;
+  /** This device's label (G1). */
+  label(): Promise<string>;
+  /** Before rows leave this device (a publish, an export, a dump): its label row goes with them. */
+  beforeShip(): Promise<void>;
 }
 
 export type ImportCrash = 'beforeRelay' | 'afterRelay' | 'afterCommit';
@@ -78,6 +83,7 @@ export function createEngine(d: EngineDeps) {
   /** Publish: build the unpublished rows, write a partial file, rename it, then record it. */
   async function publish(opts: { crash?: 'afterRename' } = {}): Promise<string | null> {
     if (!d.folder) return null;
+    await d.beforeShip();
     const from = Number((await meta('sync.published_to')) ?? 0);
     const to = await maxSeq();
     if (to <= from) return null;
@@ -249,18 +255,20 @@ export function createEngine(d: EngineDeps) {
 
   /** Phone: the rows since the last export (all of them after a new epoch, or with `everything`). */
   async function exportFile(everything = false): Promise<{ bytes: Uint8Array; to: number; epoch: string }> {
+    await d.beforeShip();
     const ep = await epoch();
     const to = await maxSeq();
     const from = everything || (await meta('sync.exported_epoch')) !== ep ? 0 : Number((await meta('sync.exported_to')) ?? 0);
     return { bytes: await build(Math.min(from, to), to, d.device(), ep), to, epoch: ep };
   }
   async function exported(to: number, ep: string) {
-    await d.tx([setMeta('sync.exported_to', to), setMeta('sync.exported_epoch', ep)]);
+    await d.tx([setMeta('sync.exported_to', to), setMeta('sync.exported_epoch', ep), setMeta('sync.exported_at', new Date(d.now()).toISOString())]);
   }
 
   /** Publish everything I hold: one file with every fact here, parked rows included, that any device can rebuild from. */
   async function dumpAll(): Promise<string | null> {
     if (!d.folder) return null;
+    await d.beforeShip();
     const lines: string[] = [];
     let hlcMax = 0;
     for (const tbl of TABLE_ORDER) {
@@ -280,7 +288,8 @@ export function createEngine(d: EngineDeps) {
   }
 
   /** Rows this device knows exist but has not received, per stream. Information only, never a gate. */
-  async function gaps(): Promise<SyncStatus['gaps']> {
+  async function gaps(labels?: Labels): Promise<SyncStatus['gaps']> {
+    const label = labels ?? (await deviceLabels(q, d.device(), await d.label()));
     const out: SyncStatus['gaps'] = [];
     const rows = await q("SELECT device, epoch, from_seq, to_seq FROM sync_applied WHERE kind = 'changes' AND to_seq > from_seq ORDER BY device, epoch, from_seq");
     const streams = new Map<string, [number, number][]>();
@@ -292,23 +301,54 @@ export function createEngine(d: EngineDeps) {
       const [device, ep] = k.split('\u001f') as [string, string];
       let upTo = 0;
       for (const [f, t] of rs.sort((a, b) => a[0] - b[0])) {
-        if (f > upTo) out.push({ device, epoch: ep, from: upTo + 1, to: f });
+        if (f > upTo) out.push({ device, label: label(device), epoch: ep, from: upTo + 1, to: f });
         upTo = Math.max(upTo, t);
       }
     }
     return out;
   }
 
+  /** G4: every device whose files were merged here, from sync_applied. A phone's files come through a laptop's relay folder. */
+  async function devices(labels: Labels, lastPublishAt: string | null, publishedTo: number): Promise<SyncDevice[]> {
+    const me = d.device();
+    const rows = await q('SELECT a.device, a.epoch, a.from_seq, a.to_seq, a.at, s.path FROM sync_applied a LEFT JOIN sync_seen s ON s.body_sha = a.body_sha WHERE a.device != ?', [me]);
+    const by = new Map<string, Row[]>();
+    for (const r of rows) by.set(String(r['device']), [...(by.get(String(r['device'])) ?? []), r]);
+    const out: SyncDevice[] = [{ id: me, label: labels(me), me: true, via: 'self', importedOn: null, lastAt: lastPublishAt, rows: publishedTo }];
+    for (const [id, rs] of by) {
+      const relay = rs.map((r) => /^devices\/([^/]+)\/relay\//.exec(String(r['path'] ?? ''))?.[1]).find((x) => x) ?? null;
+      const byFile = relay !== null && !rs.some((r) => String(r['path'] ?? '').startsWith(`devices/${id}/`));
+      out.push({ id, label: labels(id), me: false, via: byFile ? 'file' : 'folder', importedOn: byFile ? labels(relay) : null, lastAt: rs.map((r) => String(r['at'])).sort().at(-1) ?? null, rows: rowsIn(rs) });
+    }
+    return out.sort((a, b) => a.label.localeCompare(b.label));
+  }
+
   async function status(): Promise<SyncStatus> {
     const n = async (sql: string) => Number((await q(sql))[0]?.['n'] ?? 0);
-    const files = (paths: Iterable<string>): SyncFileView[] => [...paths].sort().map((path) => ({ path, error: errors.get(path) ?? null }));
-    const lastHlc = Number((await q("SELECT MAX(hlc_max) AS n FROM sync_applied WHERE device != ?", [d.device()]))[0]?.['n'] ?? 0);
+    const me = d.device();
+    const deviceLabel = await d.label();
+    const labels = await deviceLabels(q, me, deviceLabel);
+    const files = (paths: Iterable<string>): SyncFileView[] =>
+      [...paths].sort().map((path) => {
+        const f = fileOf(path);
+        return { path, error: errors.get(path) ?? null, device: f ? labels(f.device) : null, from: f ? f.from + 1 : null, to: f ? f.to : null };
+      });
+    const lastHlc = Number((await q('SELECT MAX(hlc_max) AS n FROM sync_applied WHERE device != ?', [me]))[0]?.['n'] ?? 0);
+    const at = async (sql: string) => ((await q(sql, [me]))[0]?.['at'] as string | null | undefined) ?? null;
+    const lastPublishAt = await at("SELECT MAX(a.at) AS at FROM sync_applied a JOIN sync_files f ON f.body_sha = a.body_sha WHERE a.device = ? AND f.kind = 'changes'");
+    const publishedTo = Number((await meta('sync.published_to')) ?? 0);
     return {
       folder: d.folder ? 'ok' : 'none',
-      deviceId: d.device(),
+      folderPath: null,
+      deviceId: me,
+      deviceLabel,
+      lastPublishAt,
+      lastMergeAt: await at('SELECT MAX(at) AS at FROM sync_applied WHERE device != ?'),
+      lastExportAt: ((await meta('sync.exported_at')) as string | null) ?? null,
+      devices: await devices(labels, lastPublishAt, publishedTo),
       epoch: await epoch(),
       outbox: await maxSeq(),
-      publishedTo: Number((await meta('sync.published_to')) ?? 0),
+      publishedTo,
       exportedTo: Number((await meta('sync.exported_to')) ?? 0),
       parked: await n('SELECT COUNT(*) AS n FROM sync_parked'),
       cards: await n('SELECT COUNT(*) AS n FROM sync_cards'),
@@ -317,7 +357,7 @@ export function createEngine(d: EngineDeps) {
       held: files(held),
       errors: files(errors.keys()),
       ignored,
-      gaps: await gaps(),
+      gaps: await gaps(labels),
       filesAheadMs: Math.max(0, Math.floor(lastHlc / 1000) - d.now()),
       log: [...log],
     };
@@ -338,6 +378,21 @@ export function createEngine(d: EngineDeps) {
   }
 
   return { publish, adoptOrClone, newEpoch, newDeviceId, applyFile, read, selfCheck, importFile, exportFile, exported, dumpAll, gaps, status, syncNow };
+}
+
+/** Rows a device's files hold: the union of their outbox ranges, per stream. */
+function rowsIn(files: Row[]): number {
+  const streams = new Map<string, [number, number][]>();
+  for (const r of files) if (Number(r['to_seq']) > Number(r['from_seq'])) streams.set(String(r['epoch']), [...(streams.get(String(r['epoch'])) ?? []), [Number(r['from_seq']), Number(r['to_seq'])]]);
+  let n = 0;
+  for (const ranges of streams.values()) {
+    let upTo = 0;
+    for (const [f, t] of ranges.sort((a, b) => a[0] - b[0])) {
+      n += Math.max(0, t - Math.max(f, upTo));
+      upTo = Math.max(upTo, t);
+    }
+  }
+  return n;
 }
 
 export type Engine = ReturnType<typeof createEngine>;

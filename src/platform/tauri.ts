@@ -50,6 +50,7 @@ export function createTauriNative(): Native {
     kind: 'tauri',
     device: isMobile ? 'phone' : 'laptop',
     sqliteVersion: () => call<string>('sqlite_version'),
+    deviceName: () => (isMobile ? Promise.resolve(null) : call<string | null>('computer_name')),
 
     snapshot: (reason) => call<SnapshotInfo>('db_snapshot', { reason }),
     listSnapshots: () => call<SnapshotInfo[]>('db_list_snapshots'),

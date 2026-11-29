@@ -145,6 +145,12 @@ async fn sync_write_atomic(request: Request<'_>) -> Res<()> {
     sync_folder::write_atomic(std::path::Path::new(&header("root")?), &header("path")?, &body_bytes(request.body())?)
 }
 
+/// The Windows computer name: where a laptop's device label starts (design section 7). None elsewhere.
+#[tauri::command]
+fn computer_name() -> Option<String> {
+    std::env::var("COMPUTERNAME").ok().filter(|n| !n.trim().is_empty())
+}
+
 #[tauri::command]
 async fn sync_remove(root: String, path: String) -> Res<()> {
     sync_folder::remove(std::path::Path::new(&root), &path)
@@ -211,6 +217,7 @@ pub fn run() {
             sync_read,
             sync_write_atomic,
             sync_remove,
+            computer_name,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Chip Tracker");

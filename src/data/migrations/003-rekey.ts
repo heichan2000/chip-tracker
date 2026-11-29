@@ -226,10 +226,12 @@ export async function planBackfill(t: SqlTransport, map: IdMap, typedItems: Map<
       params: [v5('sync_set', s(r, 'device_id'), 'legacy', tbl, row, col), tbl, row, col, JSON.stringify(value), '[]', head, String(r['updated_at'] ?? r['created_at']), s(r, 'device_id'), (r['operator_id'] as string | null) ?? null, last],
     });
   };
+  // The registry also names tables later migrations add (devices, 004); they hold no legacy values.
+  const tables = new Set((await t.query("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => String(r['name'])));
   for (const tbl of TABLE_ORDER) {
     const spec = SYNCED[tbl]!;
     const regs = spec.registers.filter((x) => !x.virtual);
-    if (!regs.length) continue;
+    if (!regs.length || !tables.has(tbl)) continue;
     const pk = spec.pk[0]!;
     for (const r of await t.query(`SELECT * FROM ${tbl} ORDER BY rowid`)) {
       const row = nid(tbl === 'chips' ? 'records' : tbl, r[pk]!)!;
