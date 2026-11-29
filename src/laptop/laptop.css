@@ -97,9 +97,8 @@ kbd, .kbd { display: inline-flex; align-items: center; justify-content: center; 
 /* a row with a reading input grows to the 48px input (rule 6) */
 .lt-tbl tr.entry td { height: calc(var(--input-h) + var(--space-1)); }
 .lt-tbl td .in { height: var(--input-h); }
-.lt-tbl .res { font: var(--font-badge); letter-spacing: var(--tracking-badge); padding: var(--space-half) var(--space-2); color: var(--ink-on-accent); clip-path: polygon(var(--cut-xs) 0, 100% 0, calc(100% - var(--cut-xs)) 100%, 0 100%); text-transform: uppercase; }
-.lt-tbl .res.pass { background: var(--cyan); }
-.lt-tbl .res.fail { background: var(--fail); }
+/* Only the padding is the table's own; ink and fill per tone come from hud.css .res. */
+.lt-tbl .res { padding: var(--space-half) var(--space-2); }
 .lt-list > button { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--row-dense); padding: 0 var(--space-2); border: none; border-bottom: 1px solid var(--line-soft); background: none; color: var(--ink); font: var(--font-body-sm); text-align: left; cursor: pointer; }
 .lt-list > button:hover { background: var(--surface-3); }
 .lt-list > button.cur { background: var(--cyan-tint); box-shadow: inset 3px 0 0 var(--cyan); }
