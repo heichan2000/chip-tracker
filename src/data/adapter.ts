@@ -13,14 +13,16 @@ import {
   polishedSlots,
   type CorrectionTarget,
 } from './commands';
-import { sync, touched, type Ctx } from './ctx';
+import { sync, type Ctx } from './ctx';
 import { fail } from './errors';
 import { nameKey, operatorIdOf } from './identity';
 import { buildExportSheets } from './excel';
 import { migrate } from './migrations';
 import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, runningSlots, toolLabels, type ChipData } from './queries';
-import { applySetupChanges, parseTemplate, phaseViews, planCreateChipType, planSetupVersion, slugKey, stepOf, type ChipTypeTemplate } from './setup';
-import { insert, str, strOrNull, update, uuid } from './sql';
+import { applySetupChanges, parseTemplate, phaseViews, planChoiceItem, planCreateChipType, planFixture, planRecipe, planSetupVersion, slugKey, stepOf, type ChipTypeTemplate } from './setup';
+import { insert, set, str, strOrNull, uuid } from './sql';
+import { capture } from './sync/capture';
+import { nextHlc } from './sync/hlc';
 import iceman from './templates/iceman.json';
 import lpdn2 from './templates/lpdn2.json';
 import type { SqlTransport, Statement } from './transport';
@@ -63,16 +65,24 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
   const deviceId = opts.deviceId ?? (await ensureDeviceId(t));
   const db = createDb((sql, params) => t.query(sql, params));
   let operatorId = await pickedOperator(t);
-  /** Every write starts here, so no row is ever logged without who logged it. */
-  const ctx = (): Ctx => ({
+  let hlc = Number((await t.query("SELECT value FROM app_meta WHERE key = 'hlc'"))[0]?.['value'] ?? 0);
+  /** A context that may have no operator: only adding the first operator needs it. */
+  const anyCtx = (): Ctx => ({
     now: clock().toISOString(),
     deviceId,
-    operatorId: operatorId ?? fail('operator_required', "Pick who's logging first."),
+    operatorId,
     id: uuid,
+    hlc: () => (hlc = nextHlc(hlc, clock().getTime())),
   });
+  /** Every write starts here, so no row is ever logged without who logged it. */
+  const ctx = (): Ctx => ({ ...anyCtx(), operatorId: operatorId ?? fail('operator_required', "Pick who's logging first.") });
 
+  /** One command, one transaction: its rows, their outbox copies and the clock it moved. */
   async function run(statements: Statement[]): Promise<void> {
-    if (statements.length) await t.tx(statements);
+    if (!statements.length) return;
+    const all = await capture(t.query, statements);
+    all.push({ sql: "INSERT INTO app_meta (key, value) VALUES ('hlc', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [String(hlc)] });
+    await t.tx(all);
   }
 
   async function settings(): Promise<Settings> {
@@ -145,7 +155,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       if (dup.length) fail('duplicate', `${l} already exists`);
       const c = ctx();
       const id = c.id() as FixtureId;
-      await run([insert('fixtures', { id, chip_type_id: chipTypeId, label: l, slots, ...sync(c) })]);
+      await run(planFixture(c, id, chipTypeId, l, slots));
       return id;
     },
 
@@ -158,7 +168,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       if (same) return str(same, 'key');
       const key = slugKey(l, new Set(rows.map((r) => str(r, 'key'))));
       const c = ctx();
-      await run([insert('choice_items', { id: c.id(), list_id: listId, key, label: l, sort: rows.length, hidden: 0, ...sync(c) })]);
+      await run(planChoiceItem(c, c.id(), listId, key, l, rows.length));
       db.invalidate();
       return key;
     },
@@ -170,7 +180,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       if (dup.length) return str(dup[0]!, 'id') as MaterialId;
       const c = ctx();
       const id = c.id() as MaterialId;
-      await run([insert('materials', { id, name: n, ...sync(c) })]);
+      await run([insert('materials', { id, name: n, ...sync(c) }), set(c, 'materials', id, 'name', n)]);
       db.invalidate();
       return id;
     },
@@ -233,7 +243,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       if (r.endedAt) fail('invalid_transition', 'the run has ended');
       const setup = await db.setup(r.chipTypeId);
       if (!stepOf(setup, 'run').phases.some((p) => p.stableKey === phaseKey)) fail('invalid_input', `unknown film phase ${phaseKey}`);
-      await run([update('runs', { phase_key: phaseKey, ...touched(ctx()) }, { id: runId })]);
+      if (r.phaseKey !== phaseKey) await run([set(ctx(), 'runs', runId, 'phase_key', phaseKey)]);
     },
 
     passEntryView: (runId) => views.passEntryView(db, runId),
@@ -333,7 +343,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
 
     async checkOut(chipId) {
       const chip = await loadChip(db.q, chipId);
-      const plan = planTransition(ctx(), chip, 'check_out');
+      const plan = planTransition(ctx(), chip, 'check_out', chip.setupVersionId);
       await run(plan.statements);
       return { status: plan.to };
     },
@@ -346,7 +356,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     async deleteChip(chipId) {
       const chip = await loadChip(db.q, chipId);
       if (chip.status === 'on_fixture') fail('invalid_transition', 'remove the chip from its fixture first');
-      await run([update('records', { deleted: 1, ...touched(ctx()) }, { id: chipId })]);
+      await run([set(ctx(), 'records', chipId, 'deleted', 1, { headOfChip: chipId })]);
     },
 
     async addPhoto(input) {
@@ -370,10 +380,8 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
         }),
       ];
       if (input.fieldDefId && input.recordId) {
-        const targets = await correctionTargets([{ recordId: input.recordId, fieldDefId: input.fieldDefId, value: id }]);
-        const existing = targets[0]!;
-        if (!existing.existing) statements.push(insert('field_values', { record_id: input.recordId, field_def_id: input.fieldDefId, value_num: null, value_text: null, value_ref: id, planned_num: null, planned_text: null, deviation_reason: null, ...touched(c) }));
-        else statements.push(...planCorrections(c, targets).statements);
+        // A photo on an existing record is a correction, blank field or not: it writes an edit row.
+        statements.push(...planCorrections(c, await correctionTargets([{ recordId: input.recordId, fieldDefId: input.fieldDefId, value: id }])).statements);
       }
       await run(statements);
       return { photoId: id as PhotoId, saved };
@@ -390,13 +398,13 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       if (!l) fail('invalid_input', 'name the tool');
       const c = ctx();
       const id = c.id() as ToolId;
-      await run([insert('tools', { id, tool_type_id: typeId, label: l, barcode: input.barcode ?? null, phase_key: input.phaseKey ?? null, in_service_at: c.now, retired_at: null, notes: null, ...sync(c) })]);
+      await run([insert('tools', { id, tool_type_id: typeId, label: l, barcode: input.barcode ?? null, phase_key: input.phaseKey ?? null, in_service_at: c.now, retired_at: null, notes: null, ...sync(c) }), set(c, 'tools', id, 'label', l)]);
       return id;
     },
 
     async setToolRetired(toolId, retired) {
       const c = ctx();
-      await run([update('tools', { retired_at: retired ? c.now : null, ...touched(c) }, { id: toolId })]);
+      await run([set(c, 'tools', toolId, 'retired_at', retired ? c.now : null)]);
     },
 
     recipes: (chipTypeId) => views.recipesView(db, chipTypeId),
@@ -407,7 +415,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const version = (setup.recipe?.version ?? 0) + 1;
       const c = ctx();
       const id = c.id();
-      await run([insert('recipes', { id, chip_type_id: chipTypeId, step_key: step.stableKey, version, values_json: JSON.stringify(values), change_note: changeNote, ...sync(c) })]);
+      await run(planRecipe(c, id, chipTypeId, step.stableKey, version, JSON.stringify(values), changeNote, setup.recipe?.id ?? null));
       db.invalidate();
       return { id, version, label: 'v' + version } as RecipeRef;
     },
@@ -426,12 +434,11 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const n = name.normalize('NFC').trim().replace(/\s+/g, ' ');
       if (!nameKey(n)) fail('invalid_input', 'Type a name.');
       const id = operatorIdOf(n) as OperatorId;
-      const now = clock().toISOString();
+      const c = anyCtx();
       // The same name again (any case or spacing) is the same operator; a hidden one comes back.
-      await run([
-        { sql: 'INSERT INTO operators (id, name, hidden, created_at, updated_at, device_id, operator_id, deleted) VALUES (?, ?, 0, ?, ?, ?, ?, 0) ON CONFLICT(id) DO NOTHING', params: [id, n, now, now, deviceId, operatorId] },
-        { sql: 'UPDATE operators SET hidden = 0, deleted = 0 WHERE id = ? AND (hidden = 1 OR deleted = 1)', params: [id] },
-      ]);
+      const have = (await t.query('SELECT hidden, deleted FROM operators WHERE id = ?', [id]))[0];
+      if (!have) await run([insert('operators', { id, name: n, hidden: 0, ...sync(c) }), set(c, 'operators', id, 'name', n)]);
+      else await run([...(have['hidden'] === 1 ? [set(c, 'operators', id, 'hidden', 0)] : []), ...(have['deleted'] === 1 ? [set(c, 'operators', id, 'deleted', 0)] : [])]);
       return id;
     },
 
@@ -442,7 +449,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     },
 
     async setOperatorHidden(id, hidden) {
-      await run([update('operators', { hidden: hidden ? 1 : 0, ...touched(ctx()) }, { id })]);
+      await run([set(ctx(), 'operators', id, 'hidden', hidden ? 1 : 0)]);
     },
 
     // ---------- Settings, Excel ----------

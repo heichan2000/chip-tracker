@@ -1,6 +1,6 @@
-import { sync, touched, type Ctx } from './ctx';
+import { sync, type Ctx } from './ctx';
 import { fail } from './errors';
-import { insert, num, numOrNull, str, strOrNull, update } from './sql';
+import { insert, num, numOrNull, set, str, strOrNull } from './sql';
 import type { Row, SqlTransport, Statement } from './transport';
 import type {
   ChipTypeId,
@@ -139,9 +139,9 @@ export interface SetupSpec {
 }
 
 /** Writes one setup version (steps, phases, fields, layers) and makes it current. */
-export function planSetupVersion(ctx: Ctx, chipTypeId: string, version: number, spec: SetupSpec, notes: string | null): { versionId: SetupVersionId; statements: Statement[] } {
+export function planSetupVersion(ctx: Ctx, chipTypeId: string, version: number, spec: SetupSpec, notes: string | null, basedOn: string | null = null): { versionId: SetupVersionId; statements: Statement[] } {
   const versionId = ctx.id() as SetupVersionId;
-  const out: Statement[] = [insert('setup_versions', { id: versionId, chip_type_id: chipTypeId, version, notes, ...sync(ctx) })];
+  const out: Statement[] = [insert('setup_versions', { id: versionId, chip_type_id: chipTypeId, version, notes, based_on_id: basedOn, ...sync(ctx) })];
   const stepIds = new Map<StepRole, string>();
   for (const s of spec.steps) {
     const id = ctx.id();
@@ -176,7 +176,7 @@ export function planSetupVersion(ctx: Ctx, chipTypeId: string, version: number, 
   for (const l of spec.layers) {
     out.push(insert('layer_defs', { id: ctx.id(), setup_version_id: versionId, stable_key: l.stableKey, position: l.position, label: l.label, material_id: l.materialId, ...sync(ctx) }));
   }
-  out.push(update('chip_types', { current_setup_version_id: versionId, ...touched(ctx) }, { id: chipTypeId }));
+  out.push(set(ctx, 'chip_types', chipTypeId, 'current_setup_version_id', versionId));
   return { versionId, statements: out };
 }
 
@@ -188,24 +188,25 @@ export interface ExistingGlobals {
 /** Statements that turn a template into a chip type with setup v1, lists, fixtures and recipe v1. */
 export function planCreateChipType(ctx: Ctx, t: ChipTypeTemplate, existing: ExistingGlobals): { chipTypeId: ChipTypeId; statements: Statement[] } {
   const chipTypeId = ctx.id() as ChipTypeId;
-  const out: Statement[] = [insert('chip_types', { id: chipTypeId, name: t.name, template_key: t.key, current_setup_version_id: null, ...sync(ctx) })];
+  const out: Statement[] = [insert('chip_types', { id: chipTypeId, name: t.name, template_key: t.key, current_setup_version_id: null, ...sync(ctx) }), set(ctx, 'chip_types', chipTypeId, 'name', t.name)];
   const materials = new Map(existing.materials);
   for (const name of t.materials) {
     if (materials.has(name.toLowerCase())) continue;
     const id = ctx.id();
     materials.set(name.toLowerCase(), id);
-    out.push(insert('materials', { id, name, ...sync(ctx) }));
+    out.push(insert('materials', { id, name, ...sync(ctx) }), set(ctx, 'materials', id, 'name', name));
   }
   for (const tt of t.toolTypes) {
     if (existing.toolTypes.has(tt.key)) continue;
-    out.push(insert('tool_types', { id: ctx.id(), stable_key: tt.key, name: tt.name, usage_unit: tt.usageUnit, ...sync(ctx) }));
+    const id = ctx.id();
+    out.push(insert('tool_types', { id, stable_key: tt.key, name: tt.name, usage_unit: tt.usageUnit, ...sync(ctx) }), set(ctx, 'tool_types', id, 'name', tt.name), set(ctx, 'tool_types', id, 'usage_unit', tt.usageUnit));
   }
   for (const l of t.choiceLists) {
     const listId = ctx.id();
-    out.push(insert('choice_lists', { id: listId, chip_type_id: chipTypeId, stable_key: l.key, name: l.name, purpose: l.purpose, ...sync(ctx) }));
-    l.items.forEach((it, i) => out.push(insert('choice_items', { id: ctx.id(), list_id: listId, key: it.key, label: it.label, sort: i, hidden: 0, ...sync(ctx) })));
+    out.push(insert('choice_lists', { id: listId, chip_type_id: chipTypeId, stable_key: l.key, name: l.name, purpose: l.purpose, ...sync(ctx) }), set(ctx, 'choice_lists', listId, 'name', l.name));
+    l.items.forEach((it, i) => out.push(...planChoiceItem(ctx, ctx.id(), listId, it.key, it.label, i)));
   }
-  for (const fx of t.fixtures) out.push(insert('fixtures', { id: ctx.id(), chip_type_id: chipTypeId, label: fx.label, slots: fx.slots, ...sync(ctx) }));
+  for (const fx of t.fixtures) out.push(...planFixture(ctx, ctx.id(), chipTypeId, fx.label, fx.slots));
 
   const spec: SetupSpec = {
     steps: t.steps.map((s, i) => ({
@@ -237,8 +238,24 @@ export function planCreateChipType(ctx: Ctx, t: ChipTypeTemplate, existing: Exis
   const v = planSetupVersion(ctx, chipTypeId, 1, spec, 'From the ' + t.name + ' template');
   out.push(...v.statements);
   const runStep = t.steps.find((s) => s.role === 'run')!;
-  out.push(insert('recipes', { id: ctx.id(), chip_type_id: chipTypeId, step_key: runStep.key, version: 1, values_json: JSON.stringify(t.recipe.values), change_note: t.recipe.changeNote, ...sync(ctx) }));
+  out.push(...planRecipe(ctx, ctx.id(), chipTypeId, runStep.key, 1, JSON.stringify(t.recipe.values), t.recipe.changeNote, null));
   return { chipTypeId, statements: out };
+}
+
+export function planChoiceItem(ctx: Ctx, id: string, listId: string, key: string, label: string, sort: number): Statement[] {
+  return [insert('choice_items', { id, list_id: listId, key, label, sort, hidden: 0, ...sync(ctx) }), set(ctx, 'choice_items', id, 'label', label), set(ctx, 'choice_items', id, 'sort', sort)];
+}
+
+export function planFixture(ctx: Ctx, id: string, chipTypeId: string, label: string, slots: number): Statement[] {
+  return [insert('fixtures', { id, chip_type_id: chipTypeId, label, slots, ...sync(ctx) }), set(ctx, 'fixtures', id, 'label', label), set(ctx, 'fixtures', id, 'slots', slots)];
+}
+
+/** A recipe version, made current for its chip type (the current recipe is a register). */
+export function planRecipe(ctx: Ctx, id: string, chipTypeId: string, stepKey: string, version: number, valuesJson: string, changeNote: string | null, basedOn: string | null): Statement[] {
+  return [
+    insert('recipes', { id, chip_type_id: chipTypeId, step_key: stepKey, version, values_json: valuesJson, change_note: changeNote, based_on_id: basedOn, ...sync(ctx) }),
+    set(ctx, 'chip_types', chipTypeId, 'current_recipe', id),
+  ];
 }
 
 function cleanOptions(o: FieldOptions): FieldOptions {
@@ -552,12 +569,12 @@ function newFieldSpec(ctx: Ctx, setup: Setup, f: NewFieldInput, fields: FieldSpe
       const key = slugKey(stableKey + '_options', listKeys);
       listKeys.add(key);
       const listId = ctx.id();
-      out.push(insert('choice_lists', { id: listId, chip_type_id: setup.chipType.id, stable_key: key, name: f.label, purpose: null, ...sync(ctx) }));
+      out.push(insert('choice_lists', { id: listId, chip_type_id: setup.chipType.id, stable_key: key, name: f.label, purpose: null, ...sync(ctx) }), set(ctx, 'choice_lists', listId, 'name', f.label));
       const taken = new Set<string>();
       (f.options ?? []).forEach((label, i) => {
         const k = slugKey(label, taken);
         taken.add(k);
-        out.push(insert('choice_items', { id: ctx.id(), list_id: listId, key: k, label, sort: i, hidden: 0, ...sync(ctx) }));
+        out.push(...planChoiceItem(ctx, ctx.id(), listId, k, label, i));
       });
       options.list = key;
     }
