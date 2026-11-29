@@ -206,21 +206,23 @@ export async function syncCardsView(db: Db, cards: SyncCard[], labels: Labels): 
     const at = latest(writes.map((w) => String(w['at'])));
     const base = { kind: 'register' as const, key: c.key, at };
 
-    if (tbl === 'chip_types' && col === 'current_setup_version_id') {
+    const versioned = tbl === 'chip_types' ? VERSIONED[col] : undefined;
+    if (versioned) {
       const type = (await one('SELECT name FROM chip_types WHERE id = ?', [c.rowId]))!;
-      const versions = await q('SELECT id, version, notes, based_on_id, created_at, device_id FROM setup_versions WHERE chip_type_id = ? ORDER BY version, created_at, id', [c.rowId]);
-      const origin = (v: Row) => (v['based_on_id'] == null && String(v['notes'] ?? '').startsWith('From the ') ? String(v['notes']) : null);
+      const versions = await q(`SELECT id, version, based_on_id, created_at, device_id FROM ${versioned.table} WHERE chip_type_id = ? ORDER BY version, created_at, id`, [c.rowId]);
+      // A version made from nothing is the template's v1; every later one is based on another.
+      const origin = (v: Row) => (v['based_on_id'] == null ? `From the ${String(type['name'])} template` : null);
       const sides = [];
       for (const [value, g] of groups) {
         const v = versions.find((x) => x['id'] === JSON.parse(value))!;
-        const chips = Number((await one("SELECT COUNT(*) AS n FROM records WHERE kind = 'chip' AND setup_version_id = ? AND deleted = 0", [String(v['id'])]))!['n']);
+        const chips = Number((await one(versioned.chips, [String(v['id'])]))!['n']);
         sides.push({ choice: String(g[0]!['id']), stands: value === latestValue, value: `v${String(v['version'])}`, heads: g.map((w) => who(w)), origin: origin(v) ?? `Made on ${labels(String(v['device_id']))}`, chips });
       }
       const history = versions
         .map((v) => ({ n: Number(v['version']), version: `v${String(v['version'])}`, madeOn: origin(v) ?? labels(String(v['device_id'])), at: String(v['created_at']) }))
         .sort((a, b) => a.n - b.n || a.at.localeCompare(b.at) || a.madeOn.localeCompare(b.madeOn))
         .map(({ n: _, ...h }) => h);
-      return { ...base, what: String(type['name']), field: 'current setup version', chipType: String(type['name']), setup: true, runs: null, sides, history };
+      return { ...base, what: String(type['name']), field: versioned.field, chipType: String(type['name']), setup: true, runs: null, sides, history };
     }
 
     let what = c.rowId;
@@ -265,6 +267,12 @@ export async function syncCardsView(db: Db, cards: SyncCard[], labels: Labels): 
   for (const c of cards.filter((x) => isOpenCard(x.kind, x.detail))) out.push(await (c.kind === 'fork' ? fork(c) : c.kind === 'value' ? value(c) : c.kind === 'register' ? register(c) : deleted(c)));
   return out.sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key));
 }
+
+/** Registers whose value is a version of the chip type: the card shows version numbers, where each was made and its chips. */
+const VERSIONED: Record<string, { table: string; field: string; chips: string }> = {
+  current_setup_version_id: { table: 'setup_versions', field: 'current setup version', chips: "SELECT COUNT(*) AS n FROM records WHERE kind = 'chip' AND setup_version_id = ? AND deleted = 0" },
+  current_recipe: { table: 'recipes', field: 'current recipe', chips: 'SELECT COUNT(DISTINCT s.chip_id) AS n FROM run_slots s JOIN runs r ON r.id = s.run_id WHERE r.recipe_id = ?' },
+};
 
 const stamp = (r: Row) => ({ id: String(r['id']), hlc: Number(r['hlc']), device: String(r['device_id']) });
 const latest = (times: string[]) => times.reduce((m, t) => (t > m ? t : m), '');
