@@ -485,16 +485,27 @@ Each step ends green on `npm test` and `cargo test` before the next one starts. 
 
 ## Assumptions
 
-These defaults are pending Jin's confirmation. The design is built for them.
+Jin answered the questions on 2026-11-28 (see [Answers](#answers-2026-11-28)). Every assumption below holds, and the build follows them.
 
 1. **Re-key once.** Migration 003 changes the internal ids of chips, chip types, setup v1s made from a template, choice lists and items, fixtures, materials, tool types and expected lists, on the phone and on every laptop that logged before sync. A snapshot comes first, and no user-visible value changes.
 2. **Snapshots.** One before the first folder merge of each app session, then at most hourly. Every manual import, migration and restore still takes one.
 3. **Photos.** Photo rows sync. Photo files don't in v1.
 4. **Setup editors.** Only Jin edits setups and recipes. Concurrent edits are still safe.
 5. **Box access.** Files are plain JSON in a Box folder that only the team can open.
-6. **Operator check.** On a shared Windows account the app asks "Still Mei?" at the first command of each day.
+6. **Operator check.** On a shared Windows account the app asks "Still Mei?" at the first command of each day. Confirmed by answer 4: every laptop runs one shared account, so operators are the only attribution. The check is built separately, after the sync data layer.
 
-## Questions for Jin
+## Answers (2026-11-28)
+
+1. **Re-key once:** yes, assumption 1 stands.
+2. **Two LPDN2 setups meet once:** yes. The phone's LPDN2 v1 and the laptops' template v1 meet once, and a card asks which one is current.
+3. **Laptop to phone:** not in v1.
+4. **Box login:** one shared Windows login and one shared Box account on every laptop. So:
+   - A device is still one laptop. Each laptop has its own database in `%LOCALAPPDATA%` and its own device id, because the login is shared but the disk is not.
+   - Operators are the only attribution. The device label says which laptop, the operator says who. The daily "Still Mei?" check (assumption 6) is confirmed.
+   - The Box folder is opened by that one shared account. Assumption 5 stands: only the team can open it.
+5. **The other assumptions:** they keep their defaults. Only Jin edits setups and recipes. Photo files don't sync.
+
+## Questions for Jin (asked 2026-11-24)
 
 1. **Re-key once.** Is assumption 1 acceptable under rule 2? Screens and the Excel chip sheets show chip codes, never ids. If not, the fallback is an id translation table in the export path, kept for good.
 2. **Two LPDN2 setups meet once.** The laptops will make LPDN2 from the template next week, before sync exists. When sync ships, your phone's LPDN2 versions arrive with their own numbers. LPDN2 then shows two versions called v1, your phone's and the template's, and a card asks you which version is current. Nothing is lost, and every chip keeps its version. Is that acceptable for one day? The alternative is that the laptops wait for your phone's setup, which needs sync first.
