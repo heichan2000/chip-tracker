@@ -19,6 +19,7 @@ import { RemoveChip } from '../screens/RemoveChip';
 import { Scan } from '../screens/Scan';
 import { Settings } from '../screens/Settings';
 import { Setup } from '../screens/Setup';
+import { SyncCards } from '../screens/SyncCards';
 
 export type TabId = 'home' | 'chips' | 'analyze' | 'setup';
 
@@ -44,7 +45,10 @@ export interface ScreenParams {
   /** tag: where the photo was taken, e.g. "slot 3 · after pass 4". recordId/fieldDefId: the record and photo field it fills. */
   Photo: { chipId?: string; tag?: string; recordId?: string; fieldDefId?: string } | undefined;
   FirstRun: undefined;
-  Setup: undefined;
+  /** tab: the laptop's Setup tab (laptop board 14: Sync). */
+  Setup: { tab?: string } | undefined;
+  /** key: the card to show first. */
+  SyncCards: { key?: string } | undefined;
   Settings: undefined;
 }
 export type ScreenId = keyof ScreenParams;
@@ -99,6 +103,7 @@ export const SCREENS: { [S in ScreenId]: ScreenDef<S> } = {
   Analyze: def('analyze', Analyze, { fab: true }),
   Setup: def('setup', Setup),
   Settings: def('setup', Settings),
+  SyncCards: def('home', SyncCards),
 };
 
 export const SHEETS: { [S in SheetId]: ComponentType<SheetProps<S>> } = {
