@@ -3,7 +3,9 @@
 // Writes index.html (fonts linked from ../2026-11-23-phone-v1/fonts/) and index.standalone.html
 // (fonts inlined as base64), then lints both: no colour literal outside the :root token block,
 // no rounded corners, no external URLs, no off-glossary words.
+// The sync mockups (design/2026-11-28-sync-v1) reuse writeSite() with their own boards and CSS.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { BOARDS } from './boards.mjs';
 
 const here = new URL('../', import.meta.url);
@@ -43,27 +45,29 @@ const fontFaces = (inline) => FONTS.map(([fam, w, file]) => {
   return `@font-face{font-family:'${fam}';font-weight:${w};font-display:block;src:url(${url}) format('woff2')}`;
 }).join('\n');
 
-const css = readFileSync(new URL('src/laptop.css', here), 'utf8');
+export const laptopCss = readFileSync(new URL('src/laptop.css', here), 'utf8');
 
 const SCALE_JS = `
 (function(){
   var q = new URLSearchParams(location.search).get('board');
   if (q) { document.body.classList.add('single'); var b = document.getElementById('b' + q); if (b) b.classList.add('show'); return; }
-  function fit(){ document.querySelectorAll('.stage').forEach(function(s){ var k = s.clientWidth / 1366; var f = s.querySelector('.frame'); f.style.transform = 'scale(' + k + ')'; s.style.height = (768 * k) + 'px'; }); }
+  function fit(){ document.querySelectorAll('.stage:not(.fixed)').forEach(function(s){ var k = s.clientWidth / 1366; var f = s.querySelector('.frame'); f.style.transform = 'scale(' + k + ')'; s.style.height = (768 * k) + 'px'; }); }
   addEventListener('resize', fit); fit();
 })();`;
 
-function page(inline) {
-  const toc = BOARDS.map((b) => `<a href="#b${b.id}"><b>${b.id}</b>${b.title}</a>`).join('');
-  const boards = BOARDS.map((b) => `
+/** A board is 1366 × 768 and scaled to the page, unless it sets `size` (the phone): then it shows at actual size. */
+function page({ boards, css, title, heading, intro }, inline) {
+  const toc = boards.map((b) => `<a href="#b${b.id}"><b>${b.id}</b>${b.title}</a>`).join('');
+  const list = (label, items) => (items?.length ? `<span class="lb" style="margin-top:10px">${label}</span><ul>${items.map((k) => `<li>${k}</li>`).join('')}</ul>` : '');
+  const sections = boards.map((b) => `
 <section class="board" id="b${b.id}">
-  <header class="board-h"><span class="bn">${b.id}</span><h2>${b.title}</h2><span class="tag">1366 × 768 · scaled to fit</span></header>
-  <div class="stage"><div class="frame">${b.html}</div></div>
-  <div class="note"><div>${b.note.what}</div><div><div class="repl"><span class="lb">Replaces on the phone</span>${b.note.replaces}</div>${b.note.keys?.length ? `<span class="lb" style="margin-top:10px">Keyboard</span><ul>${b.note.keys.map((k) => `<li>${k}</li>`).join('')}</ul>` : ''}</div></div>
+  <header class="board-h"><span class="bn">${b.id}</span><h2>${b.title}</h2><span class="tag">${b.size ? `${b.size[0]} × ${b.size[1]} · actual size` : '1366 × 768 · scaled to fit'}</span></header>
+  <div class="stage${b.size ? ' fixed' : ''}"><div class="frame">${b.html}</div></div>
+  <div class="note"><div>${b.note.what}</div><div><div class="repl"><span class="lb">${b.note.sideLabel ?? 'Replaces on the phone'}</span>${b.note.replaces}</div>${list('Keyboard', b.note.keys)}${list('Engine gaps', b.note.gaps)}</div></div>
 </section>`).join('\n');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Laptop layout v1</title>
+<title>${title}</title>
 <style>
 ${fontFaces(inline)}
 ${tokensRoot()}
@@ -72,9 +76,9 @@ ${css}
 <body>
 <div class="page-hz"></div>
 <div class="page">
-  <header class="page-h"><div><h1>Chip Tracker · laptop v1</h1><p>Mockups for the shared Windows laptops at the microscope desk: keyboard, mouse and a USB barcode scanner. ${BOARDS.length} boards at 1366 × 768, each scaled to the page width. All data is synthetic, from the phone sample dataset; chip IDs are shown in a long synthetic form to prove long IDs fit. Nothing here is built yet.</p></div><span class="tag">Sample data · for review</span></header>
+  <header class="page-h"><div><h1>${heading}</h1><p>${intro}</p></div><span class="tag">Sample data · for review</span></header>
   <nav class="toc">${toc}</nav>
-  ${boards}
+  ${sections}
 </div>
 <script>${SCALE_JS}</script>
 </body></html>`;
@@ -95,8 +99,21 @@ function lint(name, html) {
   else console.log(`${name}: lint ok (${(html.length / 1024).toFixed(0)} KB)`);
 }
 
-for (const [file, inline] of [['index.html', false], ['index.standalone.html', true]]) {
-  const html = page(inline);
-  writeFileSync(new URL(file, here), html);
-  lint(file, html);
+/** Writes index.html and index.standalone.html into `dir` and lints both. */
+export function writeSite(dir, site) {
+  for (const [file, inline] of [['index.html', false], ['index.standalone.html', true]]) {
+    const html = page(site, inline);
+    writeFileSync(new URL(file, dir), html);
+    lint(file, html);
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  writeSite(here, {
+    boards: BOARDS,
+    css: laptopCss,
+    title: 'Laptop layout v1',
+    heading: 'Chip Tracker · laptop v1',
+    intro: `Mockups for the shared Windows laptops at the microscope desk: keyboard, mouse and a USB barcode scanner. ${BOARDS.length} boards at 1366 × 768, each scaled to the page width. All data is synthetic, from the phone sample dataset; chip IDs are shown in a long synthetic form to prove long IDs fit. Nothing here is built yet.`,
+  });
 }

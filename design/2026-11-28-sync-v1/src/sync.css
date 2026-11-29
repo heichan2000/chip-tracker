@@ -1,0 +1,83 @@
+/* Sync mockups: additions on top of ../2026-11-24-laptop-v1/src/laptop.css. Tokens only, no colour literals. */
+
+/* ---------- Gallery: the phone board shows at actual size ---------- */
+.stage.fixed { width: 390px; height: 844px; }
+.stage.fixed .frame { position: static; width: 390px; height: 844px; }
+
+/* ---------- Mockup-only: a field the engine does not provide yet. G-numbers match the gap list. ---------- */
+.gapm { display: inline-flex; align-items: center; height: 16px; padding: 0 var(--space-1); margin-left: var(--space-1h); border: 1px dashed var(--amber); color: var(--amber); background: var(--surface-0); font: var(--font-micro-display); letter-spacing: var(--tracking-micro-display); text-transform: none; vertical-align: middle; white-space: nowrap; }
+
+/* ---------- Banner under the title bar ---------- */
+.banner { display: flex; align-items: center; gap: var(--space-3); min-height: var(--touch-min); padding: var(--space-1h) var(--space-4); background: var(--amber-tint); border-bottom: 1px solid var(--amber); font: var(--font-body-sm); color: var(--ink); flex-shrink: 0; }
+.banner b { color: var(--amber); font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); text-transform: uppercase; }
+.banner .grow { flex: 1; min-width: 0; }
+
+/* ---------- Marks: on cards, rows and timeline entries ---------- */
+.mk { display: inline-flex; align-items: center; height: 18px; padding: 0 var(--space-1h); font: var(--font-micro-display); letter-spacing: var(--tracking-micro-display); text-transform: uppercase; white-space: nowrap; border: 1px solid var(--line-strong); color: var(--ink-muted); vertical-align: middle; }
+.mk.prov { border-color: var(--cyan); color: var(--cyan); }
+.mk.cf { border-color: var(--fail); color: var(--fail); }
+.mk.dup { border-style: dashed; }
+.mk.card { background: var(--amber); border-color: var(--amber); color: var(--ink-on-accent); }
+.mk.two { border-color: var(--amber); color: var(--amber); }
+
+/* ---------- Sync cards list ---------- */
+.crow { display: flex; align-items: flex-start; gap: var(--space-2h); min-height: 64px; padding: var(--space-2) var(--space-2h); border-bottom: 1px solid var(--line-soft); cursor: pointer; }
+.crow:hover { background: var(--surface-1); }
+.crow.on { background: var(--cyan-tint); box-shadow: inset 3px 0 0 var(--cyan); }
+.crow .grow { flex: 1; min-width: 0; }
+.crow .t { font: var(--font-body-sm); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crow .s { font: var(--font-sub); color: var(--ink-muted); margin-top: var(--space-half); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crow .w { font: var(--font-sub); color: var(--ink-muted); white-space: nowrap; }
+.ktag { display: inline-block; font: var(--font-micro-display); letter-spacing: var(--tracking-micro-display); text-transform: uppercase; color: var(--amber); margin-bottom: var(--space-half); }
+
+/* ---------- One card: its sides ---------- */
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2h); }
+.side { position: relative; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--surface-1); border: 1px solid var(--line); min-width: 0; }
+.side.win { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); }
+.side .act { font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); text-transform: uppercase; color: var(--ink); }
+.side .act.rw { color: var(--amber); }
+.side .act.fl { color: var(--fail); }
+.side .act.ok { color: var(--cyan); }
+.side .big { font: var(--font-numeral-lg); font-size: 28px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.side .big small { font: var(--font-label); color: var(--ink-muted); margin-left: var(--space-1); }
+.who2 { display: flex; align-items: center; gap: var(--space-2); font: var(--font-sub); color: var(--ink-2); min-width: 0; }
+.who2 .avatar { width: 28px; height: 28px; font-size: 11px; }
+.who2 .dv { color: var(--amber); font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); }
+.who2 .tm { color: var(--ink-muted); margin-left: auto; white-space: nowrap; }
+.side .then { border-top: 1px dashed var(--line-strong); padding-top: var(--space-2); font: var(--font-sub); color: var(--ink-2); }
+.pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2h); }
+.pick .btn { width: 100%; }
+.pick .sec { width: 100%; }
+
+/* ---------- Import: steps ---------- */
+.steps { display: flex; flex-direction: column; }
+.steps .st { display: flex; align-items: center; gap: var(--space-2h); min-height: 36px; border-bottom: 1px solid var(--line-soft); font: var(--font-body-sm); }
+.steps .st i { width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; background: var(--cyan); color: var(--ink-on-accent); font: 700 12px/1 var(--font-display); font-style: normal; flex-shrink: 0; }
+.steps .st .r { margin-left: auto; font: var(--font-sub); color: var(--ink-muted); }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); min-height: 120px; border: 1px dashed var(--line-strong); background: var(--surface-1); color: var(--ink-muted); font: var(--font-body-sm); text-align: center; padding: var(--space-3); }
+.big-n { font: var(--font-count-lead); color: var(--amber); }
+.stat { background: var(--surface-1); padding: var(--space-2) var(--space-2h); }
+.stat .lb { margin: var(--space-half) 0 0; font-size: 10px; }
+
+/* ---------- Timeline marks (chip detail) ---------- */
+.tl .e.dup::before { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--ink-muted); }
+.tl .e.dup .t, .tl .e.cf .t { color: var(--ink-muted); }
+.tl .e.cf::before { background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--fail); }
+.tl .e.pv::before { background: var(--cyan); box-shadow: 0 0 0 2px var(--surface-2), 0 0 0 3px var(--cyan); }
+.tl .e .m { margin-top: var(--space-1); display: flex; gap: var(--space-1h); align-items: center; font: var(--font-sub); color: var(--ink-muted); }
+
+/* ---------- Phone frame (390 × 844), after design/2026-11-23-phone-v1/hud.css ---------- */
+.phone { position: relative; width: 390px; height: 844px; display: flex; flex-direction: column; background: var(--surface-0); color: var(--ink); font: var(--font-body); overflow: hidden; }
+.phone .bar { min-height: var(--bar-h); }
+.phone .body { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3h) var(--space-4) var(--body-pad-tabs); overflow: hidden; }
+.phone .panel { padding: var(--space-3h); }
+.phone .ph { font: var(--font-panel-heading); }
+.phone .kv { font: var(--font-body-sm); }
+.phone .btn.full { height: var(--save-h); }
+.phone .sec { width: 100%; height: var(--input-h); }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: var(--tab-h); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--surface-1); border-top: 1px solid var(--line); z-index: 8; }
+.tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--ink-muted); font: var(--font-tab); letter-spacing: var(--tracking-tab); text-transform: uppercase; position: relative; }
+.tab svg { width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: square; }
+.tab.on { color: var(--amber); }
+.tab.on::before { content: ''; position: absolute; top: -1px; left: 24%; right: 24%; height: 3px; background: var(--amber); }
+.phone .toast { bottom: calc(var(--tab-h) + var(--space-3)); white-space: normal; width: calc(100% - 2 * var(--space-4)); }
