@@ -4,7 +4,7 @@ import { initials } from '../app/operator';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { SyncCardView, SyncForkSide, SyncWho } from '../data';
-import { Button, Caption, Chip, Hint, MuText, Panel, useToast } from '../ui';
+import { Button, Caption, Chip, Hint, MuText, Panel, formatRemoval, useToast } from '../ui';
 import { isTextEntry, LaptopBar } from './parts';
 import { useSync } from './sync';
 import { plural, timeOf, when } from './syncText';
@@ -287,11 +287,11 @@ function Value({ c, onPick }: { c: Extract<SyncCardView, { kind: 'value' }>; onP
             ))}
             {s.removal != null && (
               <div className="then">
-                <MuText>{`Removed this pass −${s.removal}${u}`}</MuText>
+                <MuText>{`Removed this pass ${formatRemoval(s.removal)}${u}`}</MuText>
                 {s.passAverage != null && (
                   <>
                     {' · '}
-                    <MuText>{`pass average −${s.passAverage}${u}`}</MuText>
+                    <MuText>{`pass average ${formatRemoval(s.passAverage)}${u}`}</MuText>
                   </>
                 )}
               </div>

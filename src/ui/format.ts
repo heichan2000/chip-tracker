@@ -10,6 +10,13 @@ export function formatNum(value: number | null | undefined, decimals: number): s
 /** µm readings always show one decimal. */
 export const formatUm = (value: number | null | undefined): string => formatNum(value, 1);
 
+/** Material removed in µm: a removal shows as −26.0, a gain (the reading went up) as +244.3. */
+export function formatRemoval(value: number | null | undefined): string {
+  const s = formatUm(value == null ? value : Math.abs(value));
+  if (value == null || s === BLANK || s === formatUm(0)) return s;
+  return (value > 0 ? '−' : '+') + s;
+}
+
 /** Text from an input or keypad to a number; blank or junk is null. Accepts a decimal comma. */
 export function parseNum(text: string): number | null {
   const t = text.trim().replace(',', '.');
