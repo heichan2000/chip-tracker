@@ -82,6 +82,9 @@ test('two laptops log different results: both show the card with labels and oper
     await expect(card).toContainText('Reason · Edge chipping');
     for (const who of ['DESK-1', 'Mina', 'DESK-3', 'Sofia']) await expect(card).toContainText(who);
     await expect(card.locator('.side.win')).toContainText('Pass'); // the earliest stands until a pick
+    // The card scrolls itself, so a corner hung outside its box would draw a sideways scrollbar.
+    const { sw, cw } = await card.evaluate((el) => ({ sw: el.scrollWidth, cw: el.clientWidth }));
+    expect(sw, 'sync card overflows sideways').toBeLessThanOrEqual(cw);
   }
   await shoot(A, '16-sync-card-two-outcomes');
   await A.locator('[data-sync-line]').click();
