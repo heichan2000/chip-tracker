@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { version } from '../../package.json';
 import { useApp } from '../app/AppContext';
+import { useIsLaptop } from '../app/layout';
 import { useOperator } from '../app/operator';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
@@ -13,9 +14,11 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Settings(_props: ScreenProps<'Settings'>) {
   const { settings, setSettings, native } = useApp();
+  const laptop = useIsLaptop() || native.device === 'laptop';
   return (
-    <Screen title="Settings" sub="Backup, export, scanner, display" back>
+    <Screen title="Settings" sub={laptop ? 'Backup, export, scanner, display' : 'Sync, backup, export, scanner'} back>
       <Body>
+        {!laptop && <PhoneSync />}
         <WhoIsLoggingPanel />
         <Backup />
         <Excel />
@@ -42,6 +45,43 @@ export function Settings(_props: ScreenProps<'Settings'>) {
         <About />
       </Body>
     </Screen>
+  );
+}
+
+/**
+ * The phone joins the laptops by file (design section 9; sync-v1 board 24, Jin's answer 6: no per-kind
+ * breakdown). The export counts only once the file is saved: cancel and the rows stay new.
+ */
+function PhoneSync() {
+  const { adapter, native } = useApp();
+  const toast = useToast();
+  const status = useView((a) => a.syncStatus(), []);
+  const s = status.data;
+  const fresh = s ? Math.max(0, s.outbox - s.exportedTo) : 0;
+  const exportFile = async (everything: boolean) => {
+    try {
+      let name = '';
+      const r = await adapter.exportSyncFile({ everything, save: (n, bytes) => ((name = n), native.saveSyncFile(n, bytes)) });
+      toast(r.saved ? `✓ Saved ${name}` : 'Export cancelled · the rows stay new');
+      status.reload();
+    } catch (e) {
+      toast(message(e));
+    }
+  };
+  return (
+    <Panel title="Sync with the laptops" right={<span className="ok">BY FILE</span>}>
+      <KV k="Last export" v={s?.lastExportAt ? formatWhen(s.lastExportAt) : '—'} />
+      <KV k="New since then" v={<><b className="amb">{fresh}</b> rows</>} />
+      <div className="stack mt">
+        <Button full onClick={() => void exportFile(false)} disabled={!s || fresh === 0}>
+          EXPORT CHANGES · {fresh} ROWS
+        </Button>
+        <Button variant="secondary" className="wfull" onClick={() => void exportFile(true)} disabled={!s || s.outbox === 0}>
+          EXPORT EVERYTHING · {s?.outbox ?? 0} ROWS
+        </Button>
+      </div>
+      <p className="cap mt">Saves a file for a laptop to import in Setup › Sync. Use a USB cable or drive. Export everything when a laptop says rows from this phone are missing.</p>
+    </Panel>
   );
 }
 
