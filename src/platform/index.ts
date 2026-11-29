@@ -12,12 +12,14 @@ export async function openApp(opts: { demo?: boolean } = {}): Promise<{ adapter:
     const tauri = await import('./tauri');
     const native = await tauri.createTauriNative();
     const transport = await tauri.createTauriTransport();
-    return { adapter: await createDataAdapter({ transport, native }), native };
+    // The phone has no shared folder: it exports files (design section 9).
+    const openSyncFolder = native.device === 'laptop' ? native.openSyncFolder : undefined;
+    return { adapter: await createDataAdapter({ transport, native, ...(openSyncFolder ? { openSyncFolder } : {}) }), native };
   }
   const [{ createSqlJsTransport }, { default: wasmUrl }] = await Promise.all([import('../data/sqljs-transport'), import('sql.js/dist/sql-wasm.wasm?url')]);
   const transport = await createSqlJsTransport({ wasmUrl });
   const native = createBrowserNative();
-  const adapter = await createDataAdapter({ transport, native });
+  const adapter = await createDataAdapter({ transport, native, openSyncFolder: native.openSyncFolder });
   if (opts.demo) {
     const { seedSampleData } = await import('../data/sample');
     await seedSampleData(adapter);

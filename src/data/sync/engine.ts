@@ -49,6 +49,17 @@ export function createEngine(d: EngineDeps) {
   let lastSnapshot: number | null = null;
   let checked = false;
   const log: string[] = [];
+  // The Box folder picked on this device (G2), and whether its last listing failed.
+  let folder = d.folder;
+  let folderPath: string | null = null;
+  let missing = false;
+  function setFolder(f: SyncFolder | null, path: string | null) {
+    folder = f;
+    folderPath = f ? path : null;
+    missing = false;
+    checked = false;
+    for (const s of [bad, damaged, held, errors]) s.clear();
+  }
 
   const meta = async (key: string) => (await q('SELECT value FROM app_meta WHERE key = ?', [key]))[0]?.['value'] ?? null;
   const setMeta = (key: string, value: string | number): Statement => ({ sql: 'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', params: [key, String(value)] });
@@ -82,7 +93,7 @@ export function createEngine(d: EngineDeps) {
 
   /** Publish: build the unpublished rows, write a partial file, rename it, then record it. */
   async function publish(opts: { crash?: 'afterRename' } = {}): Promise<string | null> {
-    if (!d.folder) return null;
+    if (!folder) return null;
     await d.beforeShip();
     const from = Number((await meta('sync.published_to')) ?? 0);
     const to = await maxSeq();
@@ -90,7 +101,7 @@ export function createEngine(d: EngineDeps) {
     const bytes = await build(from, to, d.device(), await epoch());
     const h = headerOf(bytes);
     const path = filePath(d.device(), h, 'month');
-    await d.folder.writeAtomic(path, bytes);
+    await folder.writeAtomic(path, bytes);
     if (opts.crash === 'afterRename') throw new Crash('after rename, before sync_files and published_to');
     await d.tx([...own(path, bytes, h, null), setMeta('sync.published_to', to)]);
     return path;
@@ -102,17 +113,17 @@ export function createEngine(d: EngineDeps) {
    * id: this device takes a new id. Both streams are read, because their names differ by hash.
    */
   async function adoptOrClone(): Promise<'adopted' | 'clone' | 'none'> {
-    if (!d.folder) return 'none';
+    if (!folder) return 'none';
     const me = d.device();
     const ep = await epoch();
     const known = new Set((await q('SELECT path FROM sync_files')).map((r) => String(r['path'])));
     let verdict: 'adopted' | 'clone' | 'none' = 'none';
-    for (const f of await d.folder.list(`devices/${me}/`)) {
+    for (const f of await folder.list(`devices/${me}/`)) {
       if (!NAME.test(f.path) || known.has(f.path) || !/\/\d{4}-\d{2}\//.test(f.path)) continue;
       let bytes: Uint8Array;
       let file: SyncFile;
       try {
-        bytes = await d.folder.read(f.path, 10_000);
+        bytes = await folder.read(f.path, 10_000);
         file = decodeFile(bytes);
       } catch {
         continue;
@@ -176,13 +187,13 @@ export function createEngine(d: EngineDeps) {
 
   /** Poll: every readable file not seen yet, from every device folder (this device's own included), in any order. */
   async function read(): Promise<number> {
-    if (!d.folder) return 0;
+    if (!folder) return 0;
     const me = d.device();
     const seen = new Set((await q('SELECT path FROM sync_seen')).map((r) => String(r['path'])));
     const mine = new Set((await q('SELECT path FROM sync_files')).map((r) => String(r['path'])));
     let applied = 0;
     ignored = 0;
-    for (const f of (await d.folder.list('devices/')).sort((a, b) => a.path.localeCompare(b.path))) {
+    for (const f of (await folder.list('devices/')).sort((a, b) => a.path.localeCompare(b.path))) {
       if (!NAME.test(f.path)) {
         ignored++;
         continue;
@@ -191,7 +202,7 @@ export function createEngine(d: EngineDeps) {
       let bytes: Uint8Array;
       let file: SyncFile;
       try {
-        bytes = await d.folder.read(f.path, 10_000);
+        bytes = await folder.read(f.path, 10_000);
         file = decodeFile(bytes);
         bad.delete(f.path);
         damaged.delete(f.path);
@@ -214,13 +225,13 @@ export function createEngine(d: EngineDeps) {
 
   /** On start and daily: every file this device wrote is still there, byte for byte, or it is written again. */
   async function selfCheck(): Promise<number> {
-    if (!d.folder) return 0;
+    if (!folder) return 0;
     let rewrote = 0;
     for (const r of await q('SELECT * FROM sync_files')) {
       const path = String(r['path']);
       let ok = false;
       try {
-        ok = sha256Hex(await d.folder.read(path, 10_000)) === r['file_sha'];
+        ok = sha256Hex(await folder.read(path, 10_000)) === r['file_sha'];
       } catch {
         ok = false;
       }
@@ -230,7 +241,7 @@ export function createEngine(d: EngineDeps) {
         log.push(`self-check: cannot rebuild ${path}`);
         continue;
       }
-      await d.folder.writeAtomic(path, bytes);
+      await folder.writeAtomic(path, bytes);
       rewrote++;
     }
     return rewrote;
@@ -242,10 +253,10 @@ export function createEngine(d: EngineDeps) {
     await d.snapshot('pre-import');
     if (opts.crash === 'beforeRelay') throw new Crash('before the relay copy');
     let path: string | null = null;
-    if (d.folder) {
+    if (folder) {
       path = filePath(d.device(), file.h, { relay: file.h.device });
       const dir = path.slice(0, path.lastIndexOf('/') + 1);
-      if (!(await d.folder.list(dir)).some((f) => f.path === path)) await d.folder.writeAtomic(path, bytes);
+      if (!(await folder.list(dir)).some((f) => f.path === path)) await folder.writeAtomic(path, bytes);
     }
     if (opts.crash === 'afterRelay') throw new Crash('after the relay copy, before the merge commit');
     const r = await applyFile(file, path, path ? bytes : null);
@@ -267,7 +278,7 @@ export function createEngine(d: EngineDeps) {
 
   /** Publish everything I hold: one file with every fact here, parked rows included, that any device can rebuild from. */
   async function dumpAll(): Promise<string | null> {
-    if (!d.folder) return null;
+    if (!folder) return null;
     await d.beforeShip();
     const lines: string[] = [];
     let hlcMax = 0;
@@ -282,7 +293,7 @@ export function createEngine(d: EngineDeps) {
     const bytes = encodeFile({ schema: d.schema, kind: 'dump', device: d.device(), epoch: await epoch(), from: 0, to: 0, hlc_max: hlcMax }, lines);
     const h = headerOf(bytes);
     const path = filePath(d.device(), h, 'dump');
-    await d.folder.writeAtomic(path, bytes);
+    await folder.writeAtomic(path, bytes);
     await d.tx(own(path, bytes, h, new TextDecoder().decode(bytes)));
     return path;
   }
@@ -338,8 +349,8 @@ export function createEngine(d: EngineDeps) {
     const lastPublishAt = await at("SELECT MAX(a.at) AS at FROM sync_applied a JOIN sync_files f ON f.body_sha = a.body_sha WHERE a.device = ? AND f.kind = 'changes'");
     const publishedTo = Number((await meta('sync.published_to')) ?? 0);
     return {
-      folder: d.folder ? 'ok' : 'none',
-      folderPath: null,
+      folder: !folder ? 'none' : missing ? 'missing' : 'ok',
+      folderPath,
       deviceId: me,
       deviceLabel,
       lastPublishAt,
@@ -364,20 +375,29 @@ export function createEngine(d: EngineDeps) {
   }
 
   /** Sync now: on the first run of a session, adopt or detect a clone and check this device's files; then publish and read. */
+  /** A folder that can't be listed is missing (Box signed out, the folder gone): logging goes on, and the next sync tries again. */
   async function syncNow(): Promise<SyncStatus> {
-    if (d.folder) {
-      if (!checked) {
-        checked = true;
-        await adoptOrClone();
-        await selfCheck();
+    if (folder) {
+      try {
+        await folder.list('devices/');
+        missing = false;
+        if (!checked) {
+          checked = true;
+          await adoptOrClone();
+          await selfCheck();
+        }
+        await publish();
+        await read();
+      } catch (e) {
+        if (!(e instanceof NotReady)) throw e;
+        missing = true;
+        checked = false;
       }
-      await publish();
-      await read();
     }
     return status();
   }
 
-  return { publish, adoptOrClone, newEpoch, newDeviceId, applyFile, read, selfCheck, importFile, exportFile, exported, dumpAll, gaps, status, syncNow };
+  return { publish, adoptOrClone, newEpoch, newDeviceId, applyFile, read, selfCheck, importFile, exportFile, exported, dumpAll, gaps, status, syncNow, setFolder };
 }
 
 /** Rows a device's files hold: the union of their outbox ranges, per stream. */

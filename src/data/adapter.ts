@@ -47,6 +47,8 @@ export interface AdapterOptions {
   now?: () => Date;
   /** The shared folder (Box Drive on the laptops). None: this device only exports and imports files. */
   syncFolder?: SyncFolder | null;
+  /** Opens the Box folder picked in Setup › Sync (G2). The path is a setting of this device, kept in app_meta. */
+  openSyncFolder?: (path: string) => SyncFolder;
 }
 
 /** Hooks for the sample seed and tests (not part of the screens' contract). */
@@ -129,6 +131,9 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       await run([insert('devices', { id: deviceId, label: l, ...sync(c) }), set(c, 'devices', deviceId, 'label', l)]);
     },
   });
+
+  const pickedFolder = (await t.query("SELECT value FROM app_meta WHERE key = 'sync.folder_path'"))[0]?.['value'];
+  if (pickedFolder && opts.openSyncFolder) engine.setFolder(opts.openSyncFolder(String(pickedFolder)), String(pickedFolder));
 
   /** G1: the synced label, else one picked before this device took a new id, else where a label starts. */
   async function myLabel(): Promise<string> {
@@ -582,6 +587,19 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
         const saved = await o.save(`chip-tracker-${deviceId.slice(0, 8)}-${h.from}-${h.to}.ctsync`, f.bytes);
         if (saved) await engine.exported(f.to, f.epoch);
         return { saved, rows: h.rows };
+      }),
+
+    setSyncFolder: (path) =>
+      serial(async () => {
+        const p = path?.trim() || null;
+        if (p && !opts.openSyncFolder) fail('invalid_input', 'This device has no shared folder.');
+        await t.tx([
+          p
+            ? { sql: "INSERT INTO app_meta (key, value) VALUES ('sync.folder_path', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [p] }
+            : { sql: "DELETE FROM app_meta WHERE key = 'sync.folder_path'" },
+        ]);
+        engine.setFolder(p ? opts.openSyncFolder!(p) : null, p);
+        return engine.syncNow();
       }),
 
     async setDeviceLabel(label) {

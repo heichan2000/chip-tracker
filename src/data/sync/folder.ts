@@ -30,19 +30,24 @@ export class FakeFolder implements SyncFolder {
   offline = false;
   /** The next writeAtomic leaves its partial file and throws Crash before the rename. */
   crashBeforeRename = false;
+  /** The Box folder itself is gone or Box Drive is signed out: nothing can be listed, read or written. */
+  gone = false;
   now: () => number = () => Date.now();
   private n = 0;
 
   async list(dir: string) {
+    if (this.gone) throw new NotReady('sync folder not found');
     return [...this.files.entries()].filter(([p]) => p.startsWith(dir)).map(([path, f]) => ({ path, bytes: f.bytes.length, modifiedAt: new Date(f.mtime).toISOString() }));
   }
   async read(path: string, _timeoutMs: number) {
+    if (this.gone) throw new NotReady(`sync folder not found: ${path}`);
     const f = this.files.get(path);
     if (!f) throw new NotReady(`missing ${path}`);
     if (f.onlineOnly && this.offline) throw new NotReady(`cloud provider not running: ${path}`);
     return f.bytes;
   }
   async writeAtomic(path: string, bytes: Uint8Array) {
+    if (this.gone) throw new NotReady(`sync folder not found: ${path}`);
     const partial = `${path.slice(0, path.lastIndexOf('/'))}/.partial-${++this.n}`;
     this.files.set(partial, { bytes, mtime: this.now(), onlineOnly: false });
     if (this.crashBeforeRename) {

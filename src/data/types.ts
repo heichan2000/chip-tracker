@@ -1086,6 +1086,8 @@ export interface DataAdapter {
   importSyncFile(bytes: Uint8Array): Promise<'applied' | 'already imported' | 'held' | 'error'>;
   /** Settings › Sync › Publish everything I hold: one file any device can rebuild a lost folder from. */
   publishEverything(): Promise<string | null>;
+  /** Setup › Sync › Box folder (G2): keeps the path on this device, opens it and syncs. Null forgets it. */
+  setSyncFolder(path: string | null): Promise<SyncStatus>;
   /** Setup › Sync › This laptop: the label every device shows for this one (G1). */
   setDeviceLabel(label: string): Promise<void>;
 }

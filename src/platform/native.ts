@@ -1,3 +1,5 @@
+import type { SyncFolder } from '../data/sync/folder';
+
 /**
  * Phone-only services. The Tauri implementation calls Rust commands and plugins;
  * the browser implementation reports `available: false` for what it cannot do.
@@ -33,6 +35,17 @@ export interface Native {
   sqliteVersion(): Promise<string>;
   /** The Windows computer name: where a laptop's device label starts. Null on the phone and in the browser. */
   deviceName(): Promise<string | null>;
+
+  /** Laptop: the folder picker for the team's Box folder. Null if cancelled. */
+  pickFolder(): Promise<string | null>;
+  /** Laptop: shows a folder in Explorer. */
+  openFolder(path: string): Promise<void>;
+  /** The shared sync folder inside the picked folder (Rust on Windows; this browser's storage in a browser). */
+  openSyncFolder(path: string): SyncFolder;
+  /** Laptop: the file picker for a phone's .ctsync file. Null if cancelled. */
+  pickSyncFile(): Promise<{ name: string; bytes: Uint8Array } | null>;
+  /** Phone: saves a sync file where Jin picks. False if cancelled. */
+  saveSyncFile(fileName: string, bytes: Uint8Array): Promise<boolean>;
 
   snapshot(reason: string): Promise<SnapshotInfo | null>; // null when unavailable
   listSnapshots(): Promise<SnapshotInfo[]>;

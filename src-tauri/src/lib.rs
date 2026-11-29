@@ -145,6 +145,44 @@ async fn sync_write_atomic(request: Request<'_>) -> Res<()> {
     sync_folder::write_atomic(std::path::Path::new(&header("root")?), &header("path")?, &body_bytes(request.body())?)
 }
 
+/// Setup › Sync › Change…: the team's Box folder. None when cancelled.
+#[tauri::command]
+async fn pick_folder(app: AppHandle) -> Res<Option<String>> {
+    Ok(app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
+}
+
+/// Setup › Sync › Open folder: shows the Box folder in Explorer.
+#[tauri::command]
+async fn open_folder(path: String) -> Res<()> {
+    if !std::path::Path::new(&path).is_dir() {
+        return Err(format!("folder not found: {path}"));
+    }
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer").arg(&path).spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    Err("opening a folder works on Windows".into())
+}
+
+/// Setup › Sync › Import a phone file…: the picked .ctsync file's name and bytes. None when cancelled.
+#[tauri::command]
+async fn sync_pick_file(app: AppHandle) -> Res<Option<(String, Vec<u8>)>> {
+    let Some(path) = app.dialog().file().add_filter("Chip Tracker sync file", &["ctsync"]).blocking_pick_file() else {
+        return Ok(None);
+    };
+    let name = path.as_path().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "phone file".into());
+    Ok(Some((name, read_picked(&app, path)?)))
+}
+
+/// Phone: Settings › Export changes. The bytes are the invoke body; the file name comes percent-encoded in a header.
+#[tauri::command]
+async fn sync_save_file(app: AppHandle, request: Request<'_>) -> Res<bool> {
+    let name = request.headers().get("file-name").ok_or("missing file-name header")?.to_str().map_err(|e| e.to_string())?;
+    save_as(&app, &sync_folder::percent_decode(name)?, ("Chip Tracker sync file", &["ctsync"]), &body_bytes(request.body())?)
+}
+
 /// The Windows computer name: where a laptop's device label starts (design section 7). None elsewhere.
 #[tauri::command]
 fn computer_name() -> Option<String> {
@@ -218,6 +256,10 @@ pub fn run() {
             sync_write_atomic,
             sync_remove,
             computer_name,
+            pick_folder,
+            open_folder,
+            sync_pick_file,
+            sync_save_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Chip Tracker");

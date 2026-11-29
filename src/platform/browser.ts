@@ -1,4 +1,8 @@
+import { createBrowserSyncFolder } from './browser-sync-folder';
 import type { Native, SavedPhoto } from './native';
+
+/** The "Box folder" a browser tab picks: this browser's storage, shared by its tabs. */
+export const BROWSER_FOLDER = 'Browser storage (shared by this browser’s tabs)';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
@@ -29,6 +33,31 @@ export function createBrowserNative(): Native {
     },
     async deviceName() {
       return null;
+    },
+    async pickFolder() {
+      return BROWSER_FOLDER;
+    },
+    async openFolder() {},
+    openSyncFolder: (path) => createBrowserSyncFolder(path),
+    pickSyncFile: () =>
+      new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.ctsync';
+        input.addEventListener('change', async () => {
+          const f = input.files?.[0];
+          resolve(f ? { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } : null);
+        });
+        input.addEventListener('cancel', () => resolve(null));
+        input.click();
+      }),
+    async saveSyncFile(fileName, bytes) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }));
+      a.download = fileName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      return true;
     },
     async snapshot() {
       return null;
