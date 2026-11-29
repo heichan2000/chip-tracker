@@ -14,6 +14,7 @@ import type { SqlTransport } from '../transport';
 import type { DataAdapter } from '../types';
 import { loadFixture } from './fixtures/load';
 import { foldChip, type Ev } from './fold';
+import { world } from './world';
 
 async function everyView(a: DataAdapter): Promise<unknown> {
   const types = await a.listChipTypes();
@@ -42,15 +43,16 @@ async function everyView(a: DataAdapter): Promise<unknown> {
 
 const open = (t: SqlTransport, deviceId = 'phone-1') => createDataAdapter({ transport: t, native: testNative(), deviceId, now: () => new Date('2026-11-23T10:30:00Z') });
 
-/** Folds every chip from its backfilled base links and compares with the stored status and rework count. */
+/** Folds every chip from its backfilled base links and compares with the stored status, rework count and head. */
 async function foldMatchesStored(t: SqlTransport) {
   const bad: string[] = [];
-  for (const c of await t.query('SELECT record_id, chip_code, status FROM chips')) {
+  for (const c of await t.query('SELECT record_id, chip_code, status, head_event_id FROM chips')) {
     const rows = await t.query('SELECT id, type, reason_key, run_id, slot, base_event_id, setup_version_id, hlc, device_id FROM chip_events WHERE chip_id = ?', [c['record_id']!]);
     const evs: Ev[] = rows.map((r) => ({ id: String(r['id']), type: String(r['type']) as TransitionName, reason: (r['reason_key'] as string) ?? null, run: (r['run_id'] as string) ?? null, slot: (r['slot'] as number) ?? null, base: (r['base_event_id'] as string) ?? null, chipType: 'x', version: String(r['setup_version_id']), hlc: Number(r['hlc']), device: String(r['device_id']) }));
     const f = foldChip(evs);
     const stored = rows.filter((r) => REWORK_EVENTS.includes(String(r['type']) as TransitionName)).length;
-    if (f.state !== c['status'] || f.rework !== stored || f.conflicts) bad.push(`${String(c['chip_code'])}: fold ${f.state}/${f.rework} stored ${String(c['status'])}/${stored}`);
+    const head = (c['head_event_id'] as string | null) ?? null;
+    if (f.state !== c['status'] || f.rework !== stored || f.conflicts || f.head !== head) bad.push(`${String(c['chip_code'])}: fold ${f.state}/${f.rework}/${f.head} stored ${String(c['status'])}/${stored}/${head}`);
   }
   return bad;
 }
@@ -218,6 +220,20 @@ describe('migration 003 repros (adversary B F3b, F4a, F4b) and legacy cases', ()
     expect(detail).toContain('Chip <5µm');
     expect(detail).not.toContain('Chip >5µm');
   });
+
+  it('a chip still expected at the upgrade: deleting it on the phone makes no card on the laptop that imports it', async () => {
+    const t = await loadFixture('v2-sample', { asV1Phone: true });
+    await migrate(t, testNative());
+    const phone = await createDataAdapter({ transport: t, native: testNative({ device: 'phone' }), deviceId: 'phone-1', now: () => new Date('2026-11-30T08:00:00Z') });
+    await phone.setOperator(await phone.addOperator('Jin'));
+    const waiting = (await t.query("SELECT record_id FROM chips WHERE status = 'expected' LIMIT 1"))[0];
+    expect(waiting).toBeDefined();
+    await phone.deleteChip(String(waiting!['record_id']) as never);
+    let file: Uint8Array = new Uint8Array();
+    await phone.exportSyncFile({ everything: true, save: async (_n, b) => ((file = b), true) });
+    const laptop = await world('2026-11-30T09:00:00Z').device('DESK-1');
+    expect(await laptop.a.importSyncFile(file)).toMatchObject({ result: 'applied', waiting: 0, newCards: 0 });
+  }, 120_000);
 
   it('the outbox holds every row the database held before sync, parents first, once', async () => {
     const t = await loadFixture('v2-sample');

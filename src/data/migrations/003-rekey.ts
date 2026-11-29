@@ -192,7 +192,7 @@ export async function planBackfill(t: SqlTransport, map: IdMap, typedItems: Map<
     { sql: 'UPDATE chip_events SET base_event_id = (SELECT p.id FROM chip_events p WHERE p.chip_id = chip_events.chip_id AND p.rowid < chip_events.rowid ORDER BY p.rowid DESC LIMIT 1)' },
     { sql: 'UPDATE chip_events SET setup_version_id = COALESCE((SELECT r.setup_version_id FROM records r WHERE r.id = chip_events.step_record_id), (SELECT r.setup_version_id FROM records r WHERE r.id = chip_events.chip_id))' },
     { sql: "UPDATE value_edits SET base_ids = COALESCE((SELECT json_array(p.id) FROM value_edits p WHERE p.record_id = value_edits.record_id AND p.field_def_id = value_edits.field_def_id AND p.rowid < value_edits.rowid ORDER BY p.rowid DESC LIMIT 1), '[]')" },
-    { sql: 'UPDATE chips SET head_event_id = (SELECT e.id FROM chip_events e WHERE e.chip_id = chips.record_id ORDER BY e.rowid DESC LIMIT 1)' },
+    { sql: "UPDATE chips SET head_event_id = (SELECT e.id FROM chip_events e WHERE e.chip_id = chips.record_id AND e.type <> 'expect' ORDER BY e.rowid DESC LIMIT 1)" },
     {
       sql: `UPDATE field_values SET (first_num, first_text, first_ref) = (SELECT e.old_num, e.old_text, e.old_ref FROM value_edits e
             WHERE e.record_id = field_values.record_id AND e.field_def_id = field_values.field_def_id ORDER BY e.rowid LIMIT 1)
@@ -239,7 +239,7 @@ export async function planBackfill(t: SqlTransport, map: IdMap, typedItems: Map<
         const v = r[reg.col] ?? null;
         if (reg.dflt !== undefined && v === reg.dflt) continue;
         const value = reg.ref ? nid(reg.ref, v) : v;
-        const head = tbl === 'records' && reg.col === 'deleted' && r['kind'] === 'chip' ? ((await t.query('SELECT id FROM chip_events WHERE chip_id = ? ORDER BY rowid DESC LIMIT 1', [r['id']!]))[0]?.['id'] ?? null) : null;
+        const head = tbl === 'records' && reg.col === 'deleted' && r['kind'] === 'chip' ? ((await t.query("SELECT id FROM chip_events WHERE chip_id = ? AND type <> 'expect' ORDER BY rowid DESC LIMIT 1", [r['id']!]))[0]?.['id'] ?? null) : null;
         write(tbl, row, reg.col, value, r, head);
       }
     }
