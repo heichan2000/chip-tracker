@@ -176,7 +176,8 @@ export function createEngine(d: EngineDeps) {
     }
     extra.push(...appliedRow(file.h));
     try {
-      onPlan?.(await d.merge(file.lines, path ?? `import:${file.h.sha256.slice(0, 12)}`, extra));
+      const plan = await d.merge(file.lines, path ?? `import:${file.h.sha256.slice(0, 12)}`, extra);
+      onPlan?.(plan);
     } catch (e) {
       if (!(e instanceof MergeError)) throw e;
       errors.set(path ?? 'import', e.message);

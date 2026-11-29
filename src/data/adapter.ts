@@ -107,8 +107,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
   async function merge(lines: Line[], src: string, extra: Statement[] = []): Promise<MergePlan> {
     const plan = await planMerge(t.query, lines, src, clock().toISOString());
     hlc = mergeHlc(hlc, plan.hlcMax);
-    await t.tx([...plan.statements, ...extra, { sql: "INSERT INTO app_meta (key, value) VALUES ('hlc', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [String(hlc)] }]);
-    db.invalidate();
+    await t.tx([...plan.statements, ...extra, { sql: "INSERT INTO app_meta (key, value) VALUES ('hlc', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [String(hlc)] }]);    db.invalidate();
     return plan;
   }
 
