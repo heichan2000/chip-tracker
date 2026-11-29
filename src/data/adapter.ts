@@ -29,11 +29,12 @@ import { defaultLabel, deviceLabels } from './sync/labels';
 import { syncCardsView } from './syncCardsView';
 import { cacheUpdates, cardAndValueStatements, recompute, touchedBy } from './sync/recompute';
 import { mergeHlc, nextHlc } from './sync/hlc';
-import { planMerge, type Line, type MergePlan } from './sync/merge';
+import { MergeError, planMerge, type Line, type MergePlan } from './sync/merge';
+import { NotReady } from './sync/folder';
 import iceman from './templates/iceman.json';
 import lpdn2 from './templates/lpdn2.json';
 import type { SqlTransport, SqlValue, Statement } from './transport';
-import type { ChipId, ChipTypeId, DataAdapter, SyncCard, FieldValue, FixtureId, MaterialId, Operator, OperatorId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
+import type { ChipId, ChipTypeId, DataAdapter, SyncCard, SyncImportResult, FieldValue, FixtureId, MaterialId, Operator, OperatorId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
 import { displayValue } from './values';
 import * as views from './views';
 
@@ -581,7 +582,47 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
 
     syncStatus: () => engine.status(),
     syncNow: () => serial(() => engine.syncNow()),
-    importSyncFile: (bytes) => serial(() => engine.importFile(bytes)),
+    /** G9: what the import did, for the summary on board 23. A file that can't be read or merged changes nothing. */
+    importSyncFile: (bytes) =>
+      serial(async () => {
+        const at = clock().toISOString();
+        const before = await engine.status();
+        let plan: MergePlan | null = null;
+        let relayed = false;
+        let result: SyncImportResult['result'];
+        let error: string | null = null;
+        try {
+          result = await engine.importFile(bytes, { onPlan: (p) => (plan = p), onRelay: () => (relayed = true) });
+        } catch (e) {
+          if (!(e instanceof NotReady || e instanceof MergeError)) throw e;
+          result = 'error';
+          error = `The file is damaged or not a Chip Tracker sync file (${e.message}).`;
+        }
+        const after = await engine.status();
+        if (result === 'error' && !error) error = after.errors.at(-1)?.error ?? 'The file could not be merged.';
+        let h: ReturnType<typeof headerOf> | null = null;
+        try {
+          h = headerOf(bytes);
+        } catch {
+          h = null; // not even a header line
+        }
+        const labels = await deviceLabels(t.query, deviceId, await myLabel());
+        const merged = plan as MergePlan | null;
+        return {
+          result,
+          error,
+          device: h ? labels(h.device) : null,
+          deviceId: h?.device ?? null,
+          from: h ? h.from + 1 : null,
+          to: h?.to ?? null,
+          rows: h?.rows ?? null,
+          inserted: merged?.inserted ?? 0,
+          waiting: merged?.parked ?? 0,
+          newCards: Math.max(0, after.cards - before.cards),
+          relayed,
+          at,
+        };
+      }),
     publishEverything: () => serial(() => engine.dumpAll()),
     exportSyncFile: (o) =>
       serial(async () => {

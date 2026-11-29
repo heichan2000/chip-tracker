@@ -1022,6 +1022,26 @@ export interface SyncFileView {
   to: number | null;
 }
 
+/** What importing a phone file did (G9, board 23). */
+export interface SyncImportResult {
+  result: 'applied' | 'already imported' | 'held' | 'error';
+  /** Why it could not be merged; null otherwise. */
+  error: string | null;
+  /** Whose rows the file holds, and which ("rows 413 to 498"); null when the file can't be read. */
+  device: string | null;
+  deviceId: string | null;
+  from: number | null;
+  to: number | null;
+  rows: number | null;
+  /** Rows that went in, rows that still wait for earlier rows, and the cards this import opened. */
+  inserted: number;
+  waiting: number;
+  newCards: number;
+  /** A copy is in the Box folder for the other laptops. */
+  relayed: boolean;
+  at: string;
+}
+
 /** A device this one has read (G4), or this one. */
 export interface SyncDevice {
   id: string;
@@ -1190,7 +1210,7 @@ export interface DataAdapter {
   /** Phone: the rows since the last export (or everything). `save` hands the file to the share sheet; the export only counts when it returns true. */
   exportSyncFile(opts: { everything?: boolean; save: (fileName: string, bytes: Uint8Array) => Promise<boolean> }): Promise<{ saved: boolean; rows: number }>;
   /** Laptop: import a phone file, relay it to the shared folder and merge it. Importing again is safe. */
-  importSyncFile(bytes: Uint8Array): Promise<'applied' | 'already imported' | 'held' | 'error'>;
+  importSyncFile(bytes: Uint8Array): Promise<SyncImportResult>;
   /** Settings › Sync › Publish everything I hold: one file any device can rebuild a lost folder from. */
   publishEverything(): Promise<string | null>;
   /** Setup › Sync › Box folder (G2): keeps the path on this device, opens it and syncs. Null forgets it. */

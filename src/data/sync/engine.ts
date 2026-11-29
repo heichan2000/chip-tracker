@@ -157,7 +157,7 @@ export function createEngine(d: EngineDeps) {
   }
 
   /** Applies one file once: held if its schema is newer, a no-op if its body was applied, else one merge transaction. */
-  async function applyFile(file: SyncFile, path: string | null, relay: Uint8Array | null): Promise<'applied' | 'no-op' | 'held' | 'error'> {
+  async function applyFile(file: SyncFile, path: string | null, relay: Uint8Array | null, onPlan?: (p: MergePlan) => void): Promise<'applied' | 'no-op' | 'held' | 'error'> {
     if (file.h.schema > d.schema) {
       if (path) held.add(path);
       return 'held';
@@ -176,7 +176,7 @@ export function createEngine(d: EngineDeps) {
     }
     extra.push(...appliedRow(file.h));
     try {
-      await d.merge(file.lines, path ?? `import:${file.h.sha256.slice(0, 12)}`, extra);
+      onPlan?.(await d.merge(file.lines, path ?? `import:${file.h.sha256.slice(0, 12)}`, extra));
     } catch (e) {
       if (!(e instanceof MergeError)) throw e;
       errors.set(path ?? 'import', e.message);
@@ -249,18 +249,26 @@ export function createEngine(d: EngineDeps) {
   }
 
   /** Laptop: Import a file. Check it, snapshot, write the relay copy, then merge. Importing again is a no-op that makes sure the relay copy exists. */
-  async function importFile(bytes: Uint8Array, opts: { crash?: ImportCrash } = {}): Promise<'applied' | 'already imported' | 'held' | 'error'> {
+  async function importFile(bytes: Uint8Array, opts: { crash?: ImportCrash; onPlan?: (p: MergePlan) => void; onRelay?: (path: string) => void } = {}): Promise<'applied' | 'already imported' | 'held' | 'error'> {
     const file = decodeFile(bytes);
     await d.snapshot('pre-import');
     if (opts.crash === 'beforeRelay') throw new Crash('before the relay copy');
     let path: string | null = null;
     if (folder) {
-      path = filePath(d.device(), file.h, { relay: file.h.device });
-      const dir = path.slice(0, path.lastIndexOf('/') + 1);
-      if (!(await folder.list(dir)).some((f) => f.path === path)) await folder.writeAtomic(path, bytes);
+      const p = filePath(d.device(), file.h, { relay: file.h.device });
+      const dir = p.slice(0, p.lastIndexOf('/') + 1);
+      try {
+        if (!(await folder.list(dir)).some((f) => f.path === p)) await folder.writeAtomic(p, bytes);
+        path = p;
+        opts.onRelay?.(p);
+      } catch (e) {
+        // Box is missing: merge here anyway; importing the file again once Box is back writes the relay copy.
+        if (!(e instanceof NotReady)) throw e;
+        missing = true;
+      }
     }
     if (opts.crash === 'afterRelay') throw new Crash('after the relay copy, before the merge commit');
-    const r = await applyFile(file, path, path ? bytes : null);
+    const r = await applyFile(file, path, path ? bytes : null, opts.onPlan);
     if (opts.crash === 'afterCommit') throw new Crash('after the merge commit');
     return r === 'no-op' ? 'already imported' : r;
   }
