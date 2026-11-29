@@ -24,6 +24,9 @@ import {
 } from './queries';
 import { entryFields, fieldByBinding, listFor, loadRecipes, phaseViews, reasonLabel, stepViews, type Recipe, type Setup } from './setup';
 import { num, numOrNull, str, strOrNull } from './sql';
+import type { Labels } from './sync/labels';
+import { isOpenCard } from './sync/recompute';
+import type { Row } from './transport';
 import type {
   AnalyzeView,
   ChipDetailView,
@@ -723,9 +726,12 @@ export async function chipsView(db: Db, filter: ChipsFilter = {}): Promise<Chips
   const q = (filter.query ?? '').trim().toLowerCase();
   const group = filter.group ?? 'all';
   let chips = await loadChips(db.q, filter.chipTypeId && filter.chipTypeId !== 'all' ? 'r.chip_type_id = ?' : '', filter.chipTypeId && filter.chipTypeId !== 'all' ? [filter.chipTypeId] : []);
+  const withCard = (await chipCards(db)).byChip;
   chips = chips.filter((c) => {
     if (q && !c.code.toLowerCase().includes(q) && !(c.name ?? '').toLowerCase().includes(q)) return false;
     switch (group) {
+      case 'card':
+        return withCard.has(c.id);
       case 'in_progress':
         return IN_PROGRESS.includes(c.status);
       case 'rework':
@@ -757,6 +763,7 @@ export async function chipsView(db: Db, filter: ChipsFilter = {}): Promise<Chips
       badge: badgeOf(c.status, c.reworkCount),
       now: nowText(setup, c, { fixtureLabel: c.runId ? fxLabels.get(c.runId) : null, last }),
       updatedAt: c.updatedAt,
+      card: withCard.has(c.id),
     };
   });
   return { total: rows.length, rows };
@@ -778,8 +785,23 @@ const EVENT_KIND: Record<string, TimelineItem['kind']> = {
   check_out: 'checked_out',
 };
 
-export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView> {
+/** Open cards on chips (two outcomes, deleted then logged): chip id → card key, and fork member event → card key. */
+async function chipCards(db: Db, chipId?: ChipId): Promise<{ byChip: Map<string, string>; byEvent: Map<string, string> }> {
+  const rows = await db.q(`SELECT key, kind, row_id, detail FROM sync_cards WHERE kind IN ('fork', 'deleted')${chipId ? ' AND row_id = ?' : ''} ORDER BY key`, chipId ? [chipId] : []);
+  const byChip = new Map<string, string>();
+  const byEvent = new Map<string, string>();
+  for (const r of rows) {
+    const detail = JSON.parse(str(r, 'detail')) as Record<string, unknown>;
+    if (!isOpenCard(str(r, 'kind'), detail)) continue;
+    if (!byChip.has(str(r, 'row_id'))) byChip.set(str(r, 'row_id'), str(r, 'key'));
+    for (const g of (detail['groups'] as { id: string }[][] | undefined) ?? []) for (const e of g) byEvent.set(e.id, str(r, 'key'));
+  }
+  return { byChip, byEvent };
+}
+
+export async function chipDetail(db: Db, chipId: ChipId, labels: Labels): Promise<ChipDetailView> {
   const chip = await loadChip(db.q, chipId);
+  const cards = await chipCards(db, chipId);
   const setup = await db.setup(chip.chipTypeId);
   const chipSetup = await db.setup(chip.chipTypeId, chip.setupVersionId);
   const heights = (await loadHeights(db.q, [chipId])).get(chipId);
@@ -810,6 +832,8 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
 
   const timeline: TimelineItem[] = [];
   let reworksSoFar = 0;
+  const sameAs = (e: Row) =>
+    events.find((x) => x['merge_state'] === 'applied' && x['type'] === e['type'] && x['run_id'] === e['run_id'] && x['slot'] === e['slot'] && x['reason_key'] === e['reason_key']);
   for (const e of events) {
     const type = str(e, 'type');
     const kind = EVENT_KIND[type] ?? 'expected';
@@ -817,7 +841,19 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
     const after = passNo ? ` after pass ${passNo}` : '';
     const failReason = reasonLabel(setup, 'fail_reason', strOrNull(e, 'reason_key'));
     let text = '';
-    const item: TimelineItem = { at: str(e, 'at'), kind, text: '', tone: kind === 'rework' ? 'rework' : kind === 'fail' || kind === 'rejected' ? 'fail' : 'normal', by: strOrNull(e, 'operator_name') };
+    const state = str(e, 'merge_state') as NonNullable<TimelineItem['mergeState']>;
+    const item: TimelineItem = {
+      at: str(e, 'at'),
+      kind,
+      text: '',
+      tone: kind === 'rework' ? 'rework' : kind === 'fail' || kind === 'rejected' ? 'fail' : 'normal',
+      by: strOrNull(e, 'operator_name'),
+      eventId: str(e, 'id'),
+      device: labels(str(e, 'device_id')),
+      mergeState: state,
+      duplicateOf: state === 'duplicate' ? (strOrNull(sameAs(e) ?? {}, 'operator_name') ?? null) : null,
+      cardKey: cards.byEvent.get(str(e, 'id')) ?? null,
+    };
     switch (type) {
       case 'expect':
         text = 'On the expected list';
@@ -894,7 +930,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
         text = 'Checked out · logged in MES';
         break;
     }
-    if (type === 'remove_rework' || type === 'final_rework') reworksSoFar++;
+    if ((type === 'remove_rework' || type === 'final_rework') && state === 'applied') reworksSoFar++;
     item.text = text;
     timeline.push(item);
   }
@@ -958,6 +994,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
       const rid = (rec ? str(rec, 'id') : chipId) as RecordId;
       return { role: s.role, name: s.name, values: valuesFor(rid, setup.fields.filter((f) => f.scope === 'step' && f.stepRole === s.role), rec ? vals.get(str(rec, 'id')) : undefined, tools) };
     }),
+    card: cards.byChip.get(chipId) ?? null,
   };
 }
 

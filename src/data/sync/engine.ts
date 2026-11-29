@@ -9,6 +9,7 @@ import type { Row, SqlTransport, Statement } from '../transport';
 import type { SyncDevice, SyncFileView, SyncStatus } from '../types';
 import { lineOf } from './capture';
 import { deviceLabels, fileOf, type Labels } from './labels';
+import { isOpenCard } from './recompute';
 import { Crash, NotReady, type SyncFolder } from './folder';
 import { decodeFile, encodeFile, filePath, headerOf, NAME, type Header, type SyncFile } from './format';
 import { MergeError, type Line, type MergePlan } from './merge';
@@ -362,7 +363,7 @@ export function createEngine(d: EngineDeps) {
       publishedTo,
       exportedTo: Number((await meta('sync.exported_to')) ?? 0),
       parked: await n('SELECT COUNT(*) AS n FROM sync_parked'),
-      cards: await n('SELECT COUNT(*) AS n FROM sync_cards'),
+      cards: (await q('SELECT kind, detail FROM sync_cards')).filter((r) => isOpenCard(String(r['kind']), JSON.parse(String(r['detail'])) as Record<string, unknown>)).length,
       waiting: files([...bad.keys()].filter((p) => !damaged.has(p))),
       damaged: files(damaged),
       held: files(held),

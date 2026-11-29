@@ -704,7 +704,7 @@ export interface FinalInspectionResult {
 
 // ---------- Chips, detail, scan ----------
 
-export type ChipGroup = 'all' | 'in_progress' | 'rework' | 'done' | 'fail_reject';
+export type ChipGroup = 'all' | 'in_progress' | 'rework' | 'done' | 'fail_reject' | 'card';
 
 export interface ChipsFilter {
   chipTypeId?: ChipTypeId | 'all';
@@ -723,6 +723,8 @@ export interface ChipRow {
   /** "FX-LP-01 · slot 1 · 41.8 µm left", "Rework · waiting to mount", … */
   now: string;
   updatedAt: string;
+  /** An open sync card is on this chip. */
+  card: boolean;
 }
 
 export interface ChipsView {
@@ -763,6 +765,14 @@ export interface TimelineItem {
   /** mounted: the run and this chip's passes on it. */
   runId?: RunId;
   passes?: TimelinePass[];
+  /** G8, a chip event: its id, where it was logged, and how the merge counts it (only applied events count). */
+  eventId?: string;
+  device?: string;
+  mergeState?: 'applied' | 'duplicate' | 'conflict' | 'waiting' | 'invalid';
+  /** A duplicate: the operator of the event it repeats ("Same as Arjun's"). */
+  duplicateOf?: string | null;
+  /** A side of an open sync card: the card's key. */
+  cardKey?: string | null;
 }
 
 export interface PhotoView {
@@ -796,6 +806,8 @@ export interface ChipDetailView {
   photos: PhotoView[];
   /** Values logged at per-chip steps (latest visit), by step. */
   steps: { role: StepRole; name: string; values: FieldValueView[] }[];
+  /** The open sync card on this chip (two outcomes, or deleted then logged), else null. */
+  card: string | null;
 }
 
 export type ScanResult =
@@ -906,6 +918,99 @@ export interface SyncCard {
   detail: Record<string, unknown>;
   choices: string[];
 }
+
+/** Who logged one side of a card, where and when (G1, G5). operator: null for rows logged before operators. */
+export interface SyncWho {
+  device: string;
+  operator: string | null;
+  at: string;
+}
+
+/** One way a card can go. `choice` is what resolveCard takes; `stands` marks the side that counts until someone picks. */
+interface SyncSideBase {
+  choice: string;
+  stands: boolean;
+}
+
+/** A chip's story forked: two results logged on the same state (boards 16, 19). */
+export interface SyncForkSide extends SyncSideBase {
+  /** "Final inspection · Pass", "Removed after pass 4 · Rework". */
+  label: string;
+  /** For the buttons: "Keep Pass". */
+  short: string;
+  /** What it does to the chip: pass, rework or fail; other for any other step. */
+  tone: 'pass' | 'rework' | 'fail' | 'other';
+  /** The event type, for the screen's "If kept" line. */
+  type: string;
+  reason: string | null;
+  /** The event and its duplicates on other devices. */
+  events: SyncWho[];
+  /** G6: what was logged after it on this side, oldest first. */
+  then: string[];
+  /** G6: the picks that chose this side. */
+  picks: SyncWho[];
+}
+
+/** One reading fixed two ways (board 17). */
+export interface SyncValueSide extends SyncSideBase {
+  value: string;
+  num: number | null;
+  heads: SyncWho[];
+  /** A pass reading: what the pass would remove from this chip, and its average, with this value. */
+  removal: number | null;
+  passAverage: number | null;
+}
+
+/** A value people set, set two ways (boards 18, 20). */
+export interface SyncRegisterSide extends SyncSideBase {
+  value: string;
+  heads: SyncWho[];
+  /** A setup version: "From the LPDN2 template" or "Made on Jin's phone", and the chips logged with it. */
+  origin: string | null;
+  chips: number | null;
+}
+
+export type SyncCardView =
+  | {
+      kind: 'fork';
+      key: string;
+      at: string;
+      chipId: ChipId;
+      chipCode: string;
+      chipType: string;
+      /** What both sides were logged after ("Stand By (pass 8, FX-ICE-02 slot 4)"); null when they are the chip's first events. */
+      after: string | null;
+      how: 'provisional' | 'picked' | 'picks disagree';
+      sides: SyncForkSide[];
+    }
+  | { kind: 'value'; key: string; at: string; chipId: ChipId | null; chipCode: string | null; what: string; field: string; unit: string | null; old: string | null; sides: SyncValueSide[] }
+  | {
+      kind: 'register';
+      key: string;
+      at: string;
+      /** "FX-LP-02", "LPDN2". */
+      what: string;
+      /** "slots", "current setup version", "name". */
+      field: string;
+      chipType: string | null;
+      setup: boolean;
+      /** A fixture: how many runs it has, so the screen can say whether a pick changes logged data. */
+      runs: number | null;
+      sides: SyncRegisterSide[];
+      /** A setup version card: every version of the chip type, with where it was made. */
+      history: { version: string; madeOn: string; at: string }[] | null;
+    }
+  | {
+      kind: 'deleted';
+      key: string;
+      at: string;
+      chipId: ChipId;
+      chipCode: string;
+      chipType: string;
+      deleted: SyncWho & { sawUpTo: string | null };
+      after: SyncWho & { label: string };
+      sides: SyncSideBase[];
+    };
 
 /** A file Sync status names: waiting for Box, damaged, held for a newer schema, or failed to merge. */
 export interface SyncFileView {
@@ -1075,6 +1180,8 @@ export interface DataAdapter {
   // Sync (docs/2026-11-24-sync-and-operators-design.md). Screens need designs first (rule 6).
   /** Open conflicts: two heads of a register or a correction, a fork in a chip's story, a chip logged on after a delete. */
   syncCards(): Promise<SyncCard[]>;
+  /** The open cards as the Sync cards screen shows them (G5 to G7): chip codes, labels, operators and every side, newest first. */
+  syncCardsView(): Promise<SyncCardView[]>;
   /** Resolves a card with one of its choices. The choice is a fact, so every device closes the card when it merges it. */
   resolveCard(key: string, choice: string): Promise<void>;
   syncStatus(): Promise<SyncStatus>;

@@ -76,6 +76,10 @@ function firstDiff(a: unknown, b: unknown, path = ''): string | null {
   return `${path}: ${JSON.stringify(a)?.slice(0, 300)} vs ${JSON.stringify(b)?.slice(0, 300)}`;
 }
 
+/** The fixture views predate the sync screens: their marks (G8) and card flags are new keys, left out of the comparison. */
+const SYNC_MARKS = new Set(['card', 'eventId', 'device', 'mergeState', 'duplicateOf', 'cardKey']);
+const withoutSyncMarks = (k: string, v: unknown) => (SYNC_MARKS.has(k) ? undefined : v);
+
 const clean = async (t: SqlTransport) => ({ fk: await t.query('PRAGMA foreign_key_check'), integrity: (await t.query('PRAGMA integrity_check'))[0]!['integrity_check'] });
 
 /** Replaces every old id, and every typed item's old key, by what the re-key made of it. */
@@ -107,7 +111,7 @@ describe('migration 003 on a database the v2 app logged', () => {
       expect(lp.id).toBe(ids.chipType('LPDN2'));
       const some = (await a.chips()).rows[0]!;
       expect(some.chipId).toBe(ids.chip(some.chipCode));
-      expect(firstDiff(JSON.parse(JSON.stringify(await everyView(a))), JSON.parse(expected))).toBe(null);
+      expect(firstDiff(JSON.parse(JSON.stringify(await everyView(a), withoutSyncMarks)), JSON.parse(expected))).toBe(null);
       // the rebuilt table takes a second v2: the version number is no longer unique
       const v = (await legacy.query('SELECT * FROM setup_versions WHERE chip_type_id = ? LIMIT 1', [lp.id]))[0]!;
       await legacy.tx([{ sql: 'INSERT INTO setup_versions (id, chip_type_id, version, notes, created_at, updated_at, device_id, deleted) VALUES (?, ?, ?, NULL, ?, ?, ?, 0)', params: ['twin', lp.id, v['version'] as number, '2026-12-01', '2026-12-01', 'laptop'] }]);

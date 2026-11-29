@@ -25,7 +25,8 @@ import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, run
 import { applySetupChanges, parseTemplate, phaseViews, planChoiceItem, planCreateChipType, planFixture, planRecipe, planSetupVersion, stepOf, type ChipTypeTemplate } from './setup';
 import { insert, set, str, strOrNull, uuid } from './sql';
 import { capture, heads } from './sync/capture';
-import { defaultLabel } from './sync/labels';
+import { defaultLabel, deviceLabels } from './sync/labels';
+import { syncCardsView } from './syncCardsView';
 import { cacheUpdates, cardAndValueStatements, recompute, touchedBy } from './sync/recompute';
 import { mergeHlc, nextHlc } from './sync/hlc';
 import { planMerge, type Line, type MergePlan } from './sync/merge';
@@ -422,7 +423,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
 
     // ---------- Chips ----------
     chips: (filter) => views.chipsView(db, filter),
-    chipDetail: (chipId) => views.chipDetail(db, chipId),
+    chipDetail: async (chipId) => views.chipDetail(db, chipId, await deviceLabels(t.query, deviceId, await myLabel())),
     scanLookup: (code) => views.scanLookup(db, code),
 
     async deleteChip(chipId) {
@@ -550,6 +551,8 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
         return { key: str(r, 'key'), kind, tbl: str(r, 'tbl'), rowId: str(r, 'row_id'), col: strOrNull(r, 'col'), detail, choices };
       });
     },
+
+    syncCardsView: async () => syncCardsView(db, await adapter.syncCards(), await deviceLabels(t.query, deviceId, await myLabel())),
 
     /** A choice writes a fact that names what it saw, so every device closes the card once it merges it (design section 6). */
     async resolveCard(key, choice) {
