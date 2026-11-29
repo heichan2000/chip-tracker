@@ -1,6 +1,7 @@
 mod db;
 mod photos;
 mod snapshots;
+mod sync_folder;
 mod xlsx;
 
 use std::io::Write;
@@ -121,6 +122,34 @@ mod tests {
     }
 }
 
+// ---------- The shared sync folder (src/data/sync/folder.ts)
+
+#[tauri::command]
+async fn sync_list(root: String, dir: String) -> Res<Vec<sync_folder::Entry>> {
+    sync_folder::list(std::path::Path::new(&root), &dir)
+}
+
+/// Raw bytes back to the webview, not a JSON number array.
+#[tauri::command]
+async fn sync_read(root: String, path: String, timeout_ms: u64) -> Res<tauri::ipc::Response> {
+    sync_folder::read(std::path::Path::new(&root), &path, std::time::Duration::from_millis(timeout_ms)).map(tauri::ipc::Response::new)
+}
+
+/// The bytes are the invoke body; root and path come percent-encoded in the headers.
+#[tauri::command]
+async fn sync_write_atomic(request: Request<'_>) -> Res<()> {
+    let header = |name: &str| -> Res<String> {
+        let v = request.headers().get(name).ok_or_else(|| format!("missing {name} header"))?;
+        sync_folder::percent_decode(v.to_str().map_err(|e| e.to_string())?)
+    };
+    sync_folder::write_atomic(std::path::Path::new(&header("root")?), &header("path")?, &body_bytes(request.body())?)
+}
+
+#[tauri::command]
+async fn sync_remove(root: String, path: String) -> Res<()> {
+    sync_folder::remove(std::path::Path::new(&root), &path)
+}
+
 /// Absolute path of a saved photo; the webview turns it into a URL with convertFileSrc.
 #[tauri::command]
 async fn photo_path(state: State<'_, AppState>, rel_path: String) -> Res<String> {
@@ -178,6 +207,10 @@ pub fn run() {
             photo_path,
             xlsx_export,
             xlsx_import_first_sheet,
+            sync_list,
+            sync_read,
+            sync_write_atomic,
+            sync_remove,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Chip Tracker");
