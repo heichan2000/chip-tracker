@@ -1,7 +1,6 @@
-import { createBrowserSyncFolder } from './browser-sync-folder';
 import type { Native, SavedPhoto } from './native';
 
-/** The "Box folder" a browser tab picks: this browser's storage, shared by its tabs. */
+/** The stand-in shared folder of `?tabs=1`: this browser's storage, shared by its tabs. */
 export const BROWSER_FOLDER = 'Browser storage (shared by this browser’s tabs)';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -34,11 +33,6 @@ export function createBrowserNative(): Native {
     async deviceName() {
       return null;
     },
-    async pickFolder() {
-      return BROWSER_FOLDER;
-    },
-    async openFolder() {},
-    openSyncFolder: (path) => createBrowserSyncFolder(path),
     pickSyncFile: () =>
       new Promise((resolve) => {
         const input = document.createElement('input');

@@ -47,9 +47,9 @@ export interface AdapterOptions {
   deviceId?: string;
   /** Clock, injectable for tests and the sample seed. */
   now?: () => Date;
-  /** The shared folder (Box Drive on the laptops). None: this device only exports and imports files. */
+  /** A shared folder, in tests. None: this device only exports and imports files, as every installed app does. */
   syncFolder?: SyncFolder | null;
-  /** Opens the Box folder picked in Setup › Sync (G2). The path is a setting of this device, kept in app_meta. */
+  /** Opens the folder kept in app_meta. Browser dev and tests only: the installed app passes none, so a saved path is never opened. */
   openSyncFolder?: (path: string) => SyncFolder;
 }
 
@@ -622,7 +622,6 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
           at,
         };
       }),
-    publishEverything: () => serial(() => engine.dumpAll()),
     exportSyncFile: (o) =>
       serial(async () => {
         const f = await engine.exportFile(o.everything);

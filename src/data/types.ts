@@ -1211,9 +1211,7 @@ export interface DataAdapter {
   exportSyncFile(opts: { everything?: boolean; save: (fileName: string, bytes: Uint8Array) => Promise<boolean> }): Promise<{ saved: boolean; rows: number }>;
   /** Laptop: import a phone file, relay it to the shared folder and merge it. Importing again is safe. */
   importSyncFile(bytes: Uint8Array): Promise<SyncImportResult>;
-  /** Settings › Sync › Publish everything I hold: one file any device can rebuild a lost folder from. */
-  publishEverything(): Promise<string | null>;
-  /** Setup › Sync › Box folder (G2): keeps the path on this device, opens it and syncs. Null forgets it. */
+  /** Browser dev and tests only: keeps the path, opens it and syncs. Null forgets it. The installed app has no shared folder and rejects a path. */
   setSyncFolder(path: string | null): Promise<SyncStatus>;
   /** Setup › Sync › This laptop: the label every device shows for this one (G1). */
   setDeviceLabel(label: string): Promise<void>;

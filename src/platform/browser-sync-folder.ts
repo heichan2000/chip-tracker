@@ -1,8 +1,8 @@
 import { NotReady, type SyncFolder } from '../data/sync/folder';
 
 /**
- * The browser's stand-in for the Box folder: files in localStorage, so tabs of one browser share them as
- * laptops share Box. In-memory data stays per tab, so two tabs are two devices. Dev and Playwright only.
+ * The browser's stand-in for a shared folder: files in localStorage, so tabs of one browser share them as
+ * laptops would. In-memory data stays per tab, so two tabs are two devices. Dev and Playwright only.
  */
 export function createBrowserSyncFolder(root: string, store: Storage = localStorage): SyncFolder {
   const key = (path: string) => `ctsync\u001f${root}\u001f${path}`;

@@ -4,7 +4,6 @@ import { cancel, Format, requestPermissions, scan } from '@tauri-apps/plugin-bar
 
 import type { Row, SqlTransport, SqlValue, Statement } from '../data/transport';
 import type { Native, SavedPhoto, SnapshotInfo, XlsxSheet } from './native';
-import { createTauriSyncFolder } from './tauri-sync-folder';
 
 /** Rust commands reject with a string, Kotlin plugins with an object; callers always get an Error. */
 function toError(e: unknown): Error {
@@ -52,10 +51,6 @@ export function createTauriNative(): Native {
     device: isMobile ? 'phone' : 'laptop',
     sqliteVersion: () => call<string>('sqlite_version'),
     deviceName: () => (isMobile ? Promise.resolve(null) : call<string | null>('computer_name')),
-    pickFolder: () => call<string | null>('pick_folder'),
-    openFolder: (path) => call<void>('open_folder', { path }),
-    // The app's files live in a folder of their own inside the team's Box folder (design section 4).
-    openSyncFolder: (path) => createTauriSyncFolder(`${path.replace(/[\\/]+$/, '')}\\chip-tracker-sync`),
     pickSyncFile: async () => {
       const r = await call<[string, number[]] | null>('sync_pick_file');
       return r ? { name: r[0], bytes: new Uint8Array(r[1]) } : null;

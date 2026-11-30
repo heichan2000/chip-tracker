@@ -29,7 +29,7 @@ export const WRITES = [
 ] as const satisfies readonly (keyof DataAdapter)[];
 
 /** Sync commands that can change what the screens show: merged rows, a pick, a new label or folder. Not gated by the daily operator check. */
-export const SYNC_WRITES = ['syncNow', 'importSyncFile', 'resolveCard', 'setDeviceLabel', 'setSyncFolder', 'publishEverything'] as const satisfies readonly (keyof DataAdapter)[];
+export const SYNC_WRITES = ['syncNow', 'importSyncFile', 'resolveCard', 'setDeviceLabel', 'setSyncFolder'] as const satisfies readonly (keyof DataAdapter)[];
 
 /** The same adapter, calling `onWrite` after each command that wrote. Frame parts that stay on screen (rail counts, operator, sync status) reload on it. */
 export function watchWrites(adapter: DataAdapter, onWrite: () => void): DataAdapter {
