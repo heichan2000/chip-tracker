@@ -8,14 +8,24 @@ export interface TestNative extends Native {
   snapshots: string[];
 }
 
-export function testNative(): TestNative {
+/** device and name: a laptop named DESK-1, a phone (no computer name), or a browser tab (the default). */
+export function testNative(opts: { device?: Native['device']; name?: string | null } = {}): TestNative {
   const snapshots: string[] = [];
   return {
     kind: 'browser',
-    device: 'browser',
+    device: opts.device ?? 'browser',
     snapshots,
     async sqliteVersion() {
       return 'test';
+    },
+    async deviceName() {
+      return opts.name ?? null;
+    },
+    async pickSyncFile() {
+      return null;
+    },
+    async saveSyncFile() {
+      return false;
     },
     async snapshot(reason: string): Promise<SnapshotInfo> {
       snapshots.push(reason);
@@ -46,6 +56,12 @@ export function testNative(): TestNative {
       return null;
     },
     xlsxAvailable: false,
+    async saveWorkbook() {},
+    async workbookPath() {
+      return '';
+    },
+    async openWorkbookFolder() {},
+    workbookAvailable: false,
     vibrate() {},
   };
 }

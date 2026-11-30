@@ -3,6 +3,11 @@ import { useNav } from '../app/nav';
 import type { ChoiceListId, ChoiceOption, DataAdapter } from '../data';
 import { IconButton, MuText } from '../ui';
 
+const NOT_TEXT = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
+/** A key pressed here types text, so screen shortcuts leave it alone. */
+export const isTextEntry = (el: EventTarget | null): boolean =>
+  el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !NOT_TEXT.has(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
+
 const text = (n: ReactNode) => (typeof n === 'string' ? <MuText>{n}</MuText> : n);
 
 /** Laptop screen title bar: breadcrumb, back, title, subtitle, actions on the right. */

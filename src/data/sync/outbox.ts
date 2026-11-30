@@ -15,7 +15,8 @@ export const isCacheOnlyValue = (r: Record<string, unknown>) => r['first_num'] =
 export async function ensureOutboxSeeded(t: SqlTransport): Promise<number> {
   if ((await t.query('SELECT value FROM app_meta WHERE key = ?', [SEEDED])).length) return 0;
   const statements: Statement[] = [{ sql: 'DELETE FROM sync_outbox' }];
-  for (const tbl of TABLE_ORDER) {
+  const tables = new Set((await t.query("SELECT name FROM sqlite_master WHERE type = 'table'")).map((r) => String(r['name'])));
+  for (const tbl of TABLE_ORDER.filter((x) => tables.has(x))) {
     const order = tbl === 'field_values' ? 'record_id, field_def_id' : 'rowid';
     for (const r of await t.query(`SELECT * FROM ${tbl} ORDER BY ${order}`)) {
       if (tbl === 'field_values' && isCacheOnlyValue(r)) continue;

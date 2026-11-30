@@ -4,6 +4,7 @@ import type { SqlTransport, Statement } from '../transport';
 import { migration001 } from './001-init';
 import { migration002 } from './002-operators';
 import { migration003 } from './003-sync';
+import { migration004 } from './004-devices';
 import { planMigration003, type RekeyReport } from './003-rekey';
 
 export interface Migration {
@@ -19,6 +20,7 @@ export const MIGRATIONS: Migration[] = [
   { version: 1, name: 'init', statements: migration001 },
   { version: 2, name: 'operators', statements: migration002 },
   { version: 3, name: 'sync', statements: migration003, prepare: planMigration003 },
+  { version: 4, name: 'devices', statements: migration004 },
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1]!.version;

@@ -4,7 +4,7 @@ import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { FixtureRunView, PhaseView, RunId, RunSlotView } from '../data';
-import { Body, Button, Caption, Chip, Hint, IconButton, KV, MuText, Panel, Row, Screen, SlotMap, formatUm, slotChars, slotCode, slotColumns, useToast, type SlotView } from '../ui';
+import { Body, Button, Caption, Chip, Hint, IconButton, KV, MuText, Panel, Row, Screen, SlotMap, formatRemoval, formatUm, slotChars, slotCode, slotColumns, useToast, type SlotView } from '../ui';
 import { useReloadAfterSheet } from './RemoveChip';
 import { batchSummary, offWord, phaseNote, switchHint } from './runText';
 import './run.css';
@@ -147,7 +147,7 @@ function Run({ d, reload, initialSlot }: { d: FixtureRunView; reload: () => void
                 key={p.passId}
                 title={`Pass ${p.passNo} · ${p.phaseLabel}`}
                 sub={[batchSummary(p.batch), `${p.readings} ${p.readings === 1 ? 'reading' : 'readings'}`, p.edited ? 'edited' : ''].filter(Boolean).join(' · ')}
-                right={<span className="cy">{p.avgRemoval != null ? `−${formatUm(p.avgRemoval)} avg` : '—'}</span>}
+                right={<span className="cy">{p.avgRemoval != null ? `${formatRemoval(p.avgRemoval)} avg` : '—'}</span>}
                 onClick={() => nav.push('PassView', { runId: d.runId, passId: p.passId })}
               />
             ))

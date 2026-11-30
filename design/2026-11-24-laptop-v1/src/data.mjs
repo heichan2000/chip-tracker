@@ -88,8 +88,10 @@ export function whereNow(c) {
 }
 
 // ---------- route counts (Home, rail) ----------
-const count = (f) => CHIPS.filter(f).length;
-export const COUNTS = {
+/** Route counts of a set of chips. The sync mockups count their merged chips with it. */
+export function countsOf(chips) {
+  const count = (f) => chips.filter(f).length;
+  return {
   checkIn: count((c) => c.st === 'intake'),
   mount: count((c) => c.st === 'mount' && !c.rework),
   grind: count((c) => c.st === 'run'),
@@ -99,7 +101,9 @@ export const COUNTS = {
   total: CHIPS.length,
   lpdn2: count((c) => c.type === 'LPDN2'),
   iceman: count((c) => c.type === 'Iceman'),
-};
+  };
+}
+export const COUNTS = countsOf(CHIPS);
 export const ZERO_COUNTS = Object.fromEntries(Object.keys(COUNTS).map((k) => [k, 0]));
 
 // ---------- FX-LP-01 passes (interpolated exactly like the phone prototype) ----------

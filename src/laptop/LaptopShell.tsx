@@ -7,12 +7,13 @@ import { SCREENS, SHEETS, type ScreenId, type TabId } from '../app/screens';
 import { AppFrame, useMotionSetting } from '../app/Shell';
 import { useSnapshotOnClose } from '../app/snapshotOnClose';
 import type { HomeView, ScanResult, StepRole } from '../data';
-import { deviceNoun } from '../platform/native';
 import { BackLayerProvider, Button, Icon, ScreenChromeProvider, Toast, type IconName } from '../ui';
 import { ChipBadge } from '../screens/lookupParts';
 import { screenTakesScans } from '../screens/useScannerKeys';
 import { openScanned } from './openScanned';
+import { isTextEntry } from './parts';
 import { DRAWER_SCREENS, LAPTOP_SCREENS } from './screens';
+import { SyncLine, SyncPanels, SyncProvider, useSync } from './sync';
 import './laptop.css';
 
 const TABS: { tab: TabId; label: string; icon: IconName; root: ScreenId }[] = [
@@ -27,9 +28,6 @@ const STEP_SCREEN: Record<StepRole, ScreenId> = { check_in: 'CheckIn', mount: 'M
 /** Which rail step stays lit for the screen on show. */
 const STEP_OF: Partial<Record<ScreenId, StepRole>> = { CheckIn: 'check_in', Mount: 'mount', GrindPolish: 'run', FixtureRun: 'run', PassEntry: 'run', PassView: 'run', PolishOne: 'run', FinalInspection: 'final' };
 
-const NOT_TEXT = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
-export const isTextEntry = (el: EventTarget | null): boolean =>
-  el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el instanceof HTMLInputElement && !NOT_TEXT.has(el.type)) || (el instanceof HTMLElement && el.isContentEditable);
 const dialogOpen = () => !!document.querySelector('[role="dialog"]');
 
 /** The laptop frame: brand, top bar (scan box, status, operator), left rail, content, side panels. design: laptop-v1 board 01. */
@@ -71,33 +69,42 @@ export function LaptopShell() {
 
   return (
     <AppFrame motion={motion} haptic={haptic} className="lt" overlay={(t) => t && <Toast message={t} low />}>
-      <div className="lt-frame">
-        <div className="lt-brand">
-          <b>Chip Tracker</b>
-          <small>{native.device === 'browser' ? 'Browser preview' : native.device}</small>
+      <SyncProvider>
+        <div className="lt-frame">
+          <Brand />
+          <header className="lt-top">
+            <ScanBox inputRef={scanBox} />
+            <span className="spacer" />
+            <SyncLine />
+            <Operator />
+          </header>
+          <Rail />
+          <main className="lt-main">
+            <ScreenSlot entry={base} chrome={chrome} />
+            {drawer && (
+              <>
+                <button type="button" className="lt-drawer-scrim" aria-label="Close the side panel" onClick={nav.back} />
+                <ScreenSlot entry={drawer} chrome={chrome} drawer />
+              </>
+            )}
+            <SyncPanels />
+          </main>
         </div>
-        <header className="lt-top">
-          <ScanBox inputRef={scanBox} />
-          <span className="spacer" />
-          <span className={native.device === 'browser' ? 'lt-status off' : 'lt-status'}>
-            <i aria-hidden="true" />
-            {native.device === 'browser' ? 'Data in memory · lost on reload' : `Saved on ${deviceNoun(native.device)}`}
-          </span>
-          <Operator />
-        </header>
-        <Rail />
-        <main className="lt-main">
-          <ScreenSlot entry={base} chrome={chrome} />
-          {drawer && (
-            <>
-              <button type="button" className="lt-drawer-scrim" aria-label="Close the side panel" onClick={nav.back} />
-              <ScreenSlot entry={drawer} chrome={chrome} drawer />
-            </>
-          )}
-        </main>
-      </div>
-      {sheet && SheetView && <SheetView key={sheet.key} params={sheet.params} />}
+        {sheet && SheetView && <SheetView key={sheet.key} params={sheet.params} />}
+      </SyncProvider>
     </AppFrame>
+  );
+}
+
+/** "DESK-2 · LAPTOP": this device's label, as every other device shows it (G1). */
+function Brand() {
+  const { native } = useApp();
+  const { status } = useSync();
+  return (
+    <div className="lt-brand">
+      <b>Chip Tracker</b>
+      <small>{native.device === 'browser' ? `${status?.deviceLabel ?? 'Browser'} · preview` : `${status?.deviceLabel ?? ''} · ${native.device}`}</small>
+    </div>
   );
 }
 

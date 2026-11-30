@@ -72,7 +72,7 @@ function frame(o) {
       ${rail(active, route, counts)}
       <main class="screen">
         <div class="bar">${back}<div class="tt">${o.crumb ? `<div class="crumb">${o.crumb}</div>` : ''}<h1>${um(o.title)}</h1>${o.sub ? `<div class="sub">${um(o.sub)}</div>` : ''}</div>${o.actions ?? ''}</div>
-        <div class="body" style="grid-template-columns:${o.cols}">${o.body}</div>
+        ${o.banner ?? ''}<div class="body" style="grid-template-columns:${o.cols}">${o.body}</div>
         ${o.overlay ?? ''}
       </main>
     </div>
@@ -194,7 +194,8 @@ const b02 = (() => {
 })();
 
 // ================= 03 Home =================
-const b03 = (() => {
+/** Home's three columns for a set of route counts; `extra` goes under On the machine. */
+function homeBody(counts, extra = '') {
   const lp01 = { 1: 41.8, 3: 37.2, 4: 61.5, 6: 29.4 };
   const lpCells = LP_SLOTS.map(({ n }) => {
     if (n === 2) return `<div class="slot out" style="min-height:58px"><span class="n">${n}</span><span class="st fl" style="color:var(--fail)">Fail</span></div>`;
@@ -205,8 +206,8 @@ const b03 = (() => {
   const iceCells = ICE_SLOTS.map((s) => `<i class="${s.out ? 'p' : 'r'}"></i>`).join('');
   const sts = (cls, label, n) => `<span class="sts${n === 0 ? ' zero' : ''}"><i style="background:var(--${cls})"></i>${label} ${n}</span>`;
   const activity = TODAY.map(([t, who, desk, text]) => `<div class="row" style="align-items:flex-start;gap:8px;padding:6px 0"><div style="width:48px;flex-shrink:0"><div style="font:var(--font-sub);color:var(--ink-2)">${t}</div><div style="font:var(--font-micro);color:var(--ink-muted)">${desk}</div></div>${av(who)}<div class="grow" style="font:var(--font-sub);letter-spacing:0;color:var(--ink);white-space:normal">${um(text)}</div></div>`).join('');
-  const body = `
-    <div class="col">${waitingPanel(COUNTS)}</div>
+  return `
+    <div class="col">${waitingPanel(counts)}</div>
     <div class="col">
       <div class="panel"><div class="ph">On the machine<span class="r">2 running · 1 free</span></div>
         <div style="border:1px solid var(--line);padding:12px;margin-bottom:10px">
@@ -222,17 +223,19 @@ const b03 = (() => {
           <div class="flex" style="margin-top:10px">${sts('cyan', 'Running', 14)}${sts('ink-muted', 'Stand By', 2)}</div>
         </div>
         <div class="flex sb" style="border:1px dashed var(--line-strong);padding:0 12px;min-height:48px"><span><b style="font:var(--font-panel-heading);letter-spacing:.1em;color:var(--ink-2)">FX-LP-02</b> <span class="muted" style="font:var(--font-sub)">· LPDN2 · 6 slots · free</span></span><button class="ghost" style="height:44px">+ Mount</button></div>
-      </div>
+      </div>${extra}
     </div>
     <div class="col">
-      <div class="panel fill"><div class="ph">Today<span class="r">All laptops</span></div>
+      <div class="panel fill scroll" style="overflow:hidden"><div class="ph">Today<span class="r">All laptops</span></div>
         <div class="grid2" style="gap:6px;margin-bottom:8px">
           ${[['Checked in', TODAY_TOTALS.checkedIn, 'amb'], ['Passes', TODAY_TOTALS.passes, 'amb'], ['Rework', TODAY_TOTALS.rework, 'amb'], ['Fail', TODAY_TOTALS.fail, 'fl']].map(([l, n, c]) => `<div style="background:var(--surface-1);padding:6px 8px"><div class="${c}" style="font:var(--font-count)">${n}</div><div class="lb" style="margin:0;font-size:10px">${l}</div></div>`).join('')}
         </div>
         ${activity}
       </div>
     </div>`;
-  const html = frame({ active: 'home', title: 'Home', sub: 'Mon Nov 23 · 2 fixtures running · 3 laptops', cols: '300px minmax(0,1fr) 360px', body });
+}
+const b03 = (() => {
+  const html = frame({ active: 'home', title: 'Home', sub: 'Mon Nov 23 · 2 fixtures running · 3 laptops', cols: '300px minmax(0,1fr) 360px', body: homeBody(COUNTS) });
   return board('03', 'Home', html, {
     what: `<p>Three columns: <b>Waiting for you</b> (route steps with counts, failed chips below the divider), <b>On the machine</b> (one card per fixture with readings per slot, near-switch slots in amber, free fixtures at the bottom) and <b>Today</b> (totals and every save from every laptop, with who and which desk).</p>
       <p>Clicking a count opens that step. Clicking a fixture card opens its run.</p>`,
@@ -657,5 +660,8 @@ const b12 = (() => {
     keys: ['Ctrl+3 opens Analyze'],
   });
 })();
+
+// The sync mockups (design/2026-11-28-sync-v1) build their boards from the same frame and pieces.
+export { I, UM, av, board, frame, homeBody, icon, kbd, res, tail, um };
 
 export const BOARDS = [b01, b02, b03, b04, b05, b06, b07, b08, b09, b10, b11, b12];
