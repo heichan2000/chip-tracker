@@ -15,13 +15,13 @@ export const timeOf = (iso: string) => {
 
 /**
  * The top bar's one line (board 13): amber while a card is open or the laptop needs attention, cyan with the
- * last merge when all is well, grey when no Box folder is picked or it is gone.
+ * last merge when all is well, grey when this device has no shared folder (every installed app).
  */
 export function syncLine(s: SyncStatus | null, browser: boolean): { text: string; tone: 'att' | 'ok' | 'off' } {
   if (!s) return { text: browser ? 'Data in memory · lost on reload' : 'Sync …', tone: 'off' };
-  const att = [s.cards ? plural(s.cards, 'sync card') : null, s.held.length ? 'update needed' : null, s.folder === 'missing' ? 'Box folder not found' : null].filter((x): x is string => !!x);
+  const att = [s.cards ? plural(s.cards, 'sync card') : null, s.held.length ? 'update needed' : null, s.folder === 'missing' ? 'Shared folder not found' : null].filter((x): x is string => !!x);
   if (att.length) return { text: att.join(' · '), tone: 'att' };
-  if (s.folder === 'none') return { text: browser ? 'Data in memory · no Box folder' : 'No Box folder picked', tone: 'off' };
+  if (s.folder === 'none') return { text: browser ? 'Data in memory · sync off' : 'Sync off · phone files only', tone: 'off' };
   const last = s.lastMergeAt ?? s.lastPublishAt;
-  return { text: last ? `Synced · ${when(last)}` : 'Box folder found', tone: 'ok' };
+  return { text: last ? `Synced · ${when(last)}` : 'Shared folder found', tone: 'ok' };
 }

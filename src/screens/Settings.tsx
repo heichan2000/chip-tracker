@@ -6,6 +6,7 @@ import { useOperator } from '../app/operator';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { ChipTypeId, OperatorId } from '../data';
+import { ExcelFile } from '../laptop/ExcelFile';
 import { deviceNoun, type SnapshotInfo } from '../platform/native';
 import { Body, Button, Caption, Field, Hint, KV, Panel, Row, SaveButton, Screen, Segmented, ToggleRow, useHaptic, useToast } from '../ui';
 import { BarcodeInput, formatWhen, localDay } from './lookupParts';
@@ -21,6 +22,7 @@ export function Settings(_props: ScreenProps<'Settings'>) {
         {!laptop && <PhoneSync />}
         <WhoIsLoggingPanel />
         <Backup />
+        {native.workbookAvailable && <ExcelFile />}
         <Excel />
         <Panel title="Scanner" delay={2}>
           <ScannerTest />

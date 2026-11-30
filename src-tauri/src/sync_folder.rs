@@ -3,6 +3,9 @@
 //! metadata only, so it never downloads a Box online-only file. A read that fails or takes too long is
 //! "not ready": the webview tries again on the next poll.
 
+// The app registers no command that calls these (lib.rs): only the tests do, and lib.rs uses percent_decode.
+#![allow(dead_code)]
+
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};

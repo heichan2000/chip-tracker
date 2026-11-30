@@ -1,7 +1,6 @@
-import { createBrowserSyncFolder } from './browser-sync-folder';
-import type { Native, SavedPhoto } from './native';
+import type { Native, SavedPhoto, XlsxSheet } from './native';
 
-/** The "Box folder" a browser tab picks: this browser's storage, shared by its tabs. */
+/** The stand-in shared folder of `?tabs=1`: this browser's storage, shared by its tabs. */
 export const BROWSER_FOLDER = 'Browser storage (shared by this browser’s tabs)';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -19,6 +18,9 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 /** Playwright can stand in for the camera: `window.__cameraScan = async () => 'CODE'`. */
 const cameraStub = () => (globalThis as { __cameraScan?: () => Promise<string | null> }).__cameraScan;
 
+/** Playwright can stand in for the laptop's Excel file: `window.__saveWorkbook = async (sheets) => {}`. */
+const workbookStub = () => (globalThis as { __saveWorkbook?: (sheets: XlsxSheet[]) => Promise<void> }).__saveWorkbook;
+
 /**
  * Browser dev and Playwright. No snapshots, camera scan or xlsx files; photos live in memory as
  * object URLs for the session.
@@ -34,11 +36,6 @@ export function createBrowserNative(): Native {
     async deviceName() {
       return null;
     },
-    async pickFolder() {
-      return BROWSER_FOLDER;
-    },
-    async openFolder() {},
-    openSyncFolder: (path) => createBrowserSyncFolder(path),
     pickSyncFile: () =>
       new Promise((resolve) => {
         const input = document.createElement('input');
@@ -95,6 +92,18 @@ export function createBrowserNative(): Native {
       return null;
     },
     xlsxAvailable: false,
+    async saveWorkbook(sheets) {
+      const stub = workbookStub();
+      if (!stub) throw new Error('The Excel file works in the laptop app.');
+      return stub(sheets);
+    },
+    async workbookPath() {
+      return 'Browser preview';
+    },
+    async openWorkbookFolder() {},
+    get workbookAvailable() {
+      return workbookStub() != null;
+    },
     vibrate(ms: number) {
       try {
         globalThis.navigator?.vibrate?.(ms);

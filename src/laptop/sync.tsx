@@ -146,16 +146,13 @@ export function SyncPanels() {
   return panel.kind === 'status' ? <StatusPanel /> : <ImportPanel p={panel} />;
 }
 
-const FOLDER: Record<SyncStatus['folder'], string> = { ok: 'Box folder found', missing: 'Box folder not found', none: 'No Box folder picked' };
+const FOLDER: Record<SyncStatus['folder'], string> = { ok: 'Shared folder found', missing: 'Shared folder not found', none: 'Sync between laptops is off' };
 
 function StatusPanel() {
-  const { adapter } = useApp();
   const nav = useNav();
-  const toast = useToast();
-  const { status: s, syncNow, close } = useSync();
+  const { status: s, close } = useSync();
   if (!s) return null;
   const others = s.devices.filter((d) => !d.me).length;
-  const waitingForBox = s.outbox - s.publishedTo;
   const viaFile = new Set(s.devices.filter((d) => d.via === 'file').map((d) => d.id));
   const aheadMin = Math.round(s.filesAheadMs / 60_000);
   const go = (tab: 'home' | 'setup', entries: EntryInit[]) => {
@@ -177,55 +174,31 @@ function StatusPanel() {
       sub={`${s.deviceLabel} · ${FOLDER[s.folder]} · ${plural(others, 'other device')}`}
       onClose={close}
       footer={
-        <>
-          <Button variant="secondary" onClick={() => go('setup', [{ screen: 'Setup', params: { tab: 'sync' } }])}>
-            SETUP › SYNC
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={s.folder !== 'ok'}
-            onClick={async () => {
-              try {
-                await adapter.publishEverything();
-                toast('Published everything this laptop holds');
-                await syncNow();
-              } catch (e) {
-                toast(message(e));
-              }
-            }}
-          >
-            PUBLISH EVERYTHING I HOLD
-          </Button>
-        </>
+        <Button variant="secondary" onClick={() => go('setup', [{ screen: 'Setup', params: { tab: 'sync' } }])}>
+          SETUP › SYNC
+        </Button>
       }
     >
-      <div className="grid2">
-        <Button onClick={() => void syncNow()} disabled={s.folder === 'none'}>
-          SYNC NOW <kbd>F5</kbd>
-        </Button>
-        <Button variant="secondary" onClick={() => go('home', [{ screen: 'Home' }, { screen: 'SyncCards' }])}>
-          {plural(s.cards, 'SYNC CARD')} →
-        </Button>
-      </div>
+      <Button variant="secondary" onClick={() => go('home', [{ screen: 'Home' }, { screen: 'SyncCards' }])}>
+        {plural(s.cards, 'SYNC CARD')} →
+      </Button>
       <div>
-        <KV k="Last publish" v={when(s.lastPublishAt)} />
         <KV k="Last merge" v={when(s.lastMergeAt)} />
-        <KV k="Rows waiting for Box" v={waitingForBox > 0 ? `${waitingForBox} · go out within 30 s` : '0'} />
         <KV k="Rows waiting for earlier rows" v={String(s.parked)} />
       </div>
       <div>
         <span className="lb">Files</span>
         {s.held.map((f) => fileRow(f, <span className="mk card">Update this laptop</span>))}
-        {s.waiting.map((f) => fileRow(f, <span className="mk">Waiting for Box</span>))}
+        {s.waiting.map((f) => fileRow(f, <span className="mk">Not readable yet</span>))}
         {s.damaged.map((f) => fileRow(f, <span className="mk cf">Can’t be read</span>))}
         {s.errors.map((f) => fileRow(f, <span className="mk cf">Can’t be merged</span>))}
-        <KV k="Not sync files · ignored" v={s.ignored ? `${s.ignored} · Box conflict copies` : '0'} />
+        <KV k="Not sync files · ignored" v={s.ignored ? String(s.ignored) : '0'} />
       </div>
       <div className="stack">
         <span className="lb">Missing rows</span>
         {s.gaps.map((g) => (
           <Hint key={`${g.device}-${g.from}`}>
-            Waiting for {g.label} rows {g.from} to {g.to}. {viaFile.has(g.device) ? <><b>Export everything</b> on the phone fills it.</> : <><b>Publish everything I hold</b> on that device fills it.</>}
+            Waiting for {g.label} rows {g.from} to {g.to}. {viaFile.has(g.device) ? <><b>Export everything</b> on the phone fills it.</> : <>They can’t arrive while sync between laptops is off.</>}
           </Hint>
         ))}
         {aheadMin >= 5 && <Hint>Another device’s clock is {aheadMin} min ahead of this one.</Hint>}
@@ -278,10 +251,9 @@ function ImportPanel({ p }: { p: Extract<SidePanel, { kind: 'import' }> }) {
             <div className="st">
               <i>✓</i>Snapshot taken<span className="r">pre-import</span>
             </div>
-            <div className={r.relayed ? 'st' : 'st no'}>
-              <i>{r.relayed ? '✓' : '×'}</i>
-              {r.relayed ? 'Copied to Box for the other laptops' : 'Not copied to Box: the folder was not found. Import it again once Box is back.'}
-              {r.relayed && <span className="r">relay</span>}
+            <div className="st">
+              <i>✓</i>
+              {r.relayed ? 'Copied to the shared folder' : 'Kept on this laptop · not copied anywhere'}
             </div>
             <div className="st">
               <i>✓</i>
@@ -313,7 +285,7 @@ function ImportPanel({ p }: { p: Extract<SidePanel, { kind: 'import' }> }) {
       )}
       <div>
         <span className="lb">Other results</span>
-        <KV k="Already imported" v={<span className="cap">Nothing to do · Box copy checked</span>} />
+        <KV k="Already imported" v={<span className="cap">Nothing to do</span>} />
         <KV k="Needs a newer app" v={<span className="cap">Held · Update this laptop</span>} />
         <KV k="Can’t be merged" v={<span className="cap">Nothing changed · error shown</span>} />
       </div>
@@ -321,7 +293,7 @@ function ImportPanel({ p }: { p: Extract<SidePanel, { kind: 'import' }> }) {
   );
 }
 
-/** Something only this laptop can fix (board 15): a file that needs a newer app, or a Box folder that is gone. */
+/** Something only this laptop can fix (board 15): a file that needs a newer app, or a shared folder that is gone. */
 export function SyncBanner() {
   const nav = useNav();
   const toast = useToast();
@@ -336,7 +308,7 @@ export function SyncBanner() {
           A file from {held.device ?? 'another device'}
           {held.from != null ? ` (rows ${held.from} to ${held.to})` : ''} needs a newer Chip Tracker. Its rows wait; everything else syncs.
         </span>
-        <Button variant="secondary" onClick={() => toast('Install the Chip Tracker the other laptops run, then open it again. Nothing is lost meanwhile.')}>
+        <Button variant="secondary" onClick={() => toast('Install the newest Chip Tracker, then open it again. Nothing is lost meanwhile.')}>
           HOW TO UPDATE
         </Button>
       </div>
@@ -344,9 +316,9 @@ export function SyncBanner() {
   if (s.folder === 'missing')
     return (
       <div className="lt-banner" role="status">
-        <b>Box folder not found</b>
+        <b>Shared folder not found</b>
         <span className="grow">
-          <MuText>{`${s.folderPath ?? 'The Box folder'} can’t be reached. Logging goes on; rows go out when it is back.`}</MuText>
+          <MuText>{`${s.folderPath ?? 'The shared folder'} can’t be reached. Logging goes on; rows go out when it is back.`}</MuText>
         </span>
         <Button variant="secondary" onClick={() => nav.goto('setup', [{ screen: 'Setup', params: { tab: 'sync' } }])}>
           SETUP › SYNC

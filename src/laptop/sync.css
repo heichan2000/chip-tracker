@@ -49,7 +49,11 @@
 .crow .r { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1h); }
 .crow .w { font: var(--font-sub); color: var(--ink-muted); white-space: nowrap; }
 .ktag { display: block; font: var(--font-micro-display); letter-spacing: var(--tracking-micro-display); text-transform: uppercase; color: var(--amber); margin-bottom: var(--space-half); }
-.lt-card { overflow-y: auto; }
+/* The card scrolls itself, so its frame is an inset shadow and its corners sit at 0, as in who.css:
+   a bracket hung 1px out over a border overflows the scroll box and WebView2 draws scrollbars. */
+.lt-card { overflow-y: auto; border: 0; padding: calc(var(--space-3h) + 1px); box-shadow: inset 0 0 0 1px var(--line); }
+.lt-card::before { top: 0; left: 0; }
+.lt-card::after { bottom: 0; right: 0; }
 .lt-card .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-3); }
 .lt-card .head h2 { margin: 0; font: var(--font-screen-title); letter-spacing: var(--tracking-screen-title); color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lt-card .head .sub { font: var(--font-sub); color: var(--ink-muted); }

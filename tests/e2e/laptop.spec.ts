@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoUppercaseMu, openApp, pickOperator } from './helpers';
+import { expectNoUppercaseMu, expectStatusTagsReadable, openApp, pickOperator } from './helpers';
 
 /**
  * The laptop layout at 1366 × 768, driven like the microscope desk: keyboard, mouse and a USB scanner
@@ -159,6 +159,13 @@ test('Final inspection: F fails the chip with a typed reason, Ctrl+Enter saves',
   await page.getByRole('textbox', { name: 'Search chips' }).fill('ICE-0136');
   await page.keyboard.press('Enter');
   await expect(page.locator('.lt-detail')).toContainText('FAIL · edge chip after polish');
+});
+
+test('Chips: every status tag reads at 4.5:1 against its fill', async ({ page }) => {
+  await openApp(page, '?demo=1');
+  await page.keyboard.press('Control+2');
+  await expect(page.locator('.lt-chips .lt-tbl tbody tr').first()).toBeVisible();
+  expect(await expectStatusTagsReadable(page)).toEqual(['fail', 'pass', 'rework', 'run', 'wait']);
 });
 
 test('tables and lists use 32px rows; buttons and inputs keep 44 and 48', async ({ page }) => {

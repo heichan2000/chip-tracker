@@ -5,7 +5,7 @@ import { useLeaveGuard, useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import { formatDuration, type FieldDef, type FieldDefId, type FieldInput, type FieldValue, type FixtureRunView, type LogPassResult, type PassEntryView, type PhaseKey, type RunId, type ToolView, type ToolsView } from '../data';
-import { Button, Caption, Chip, Field, Hint, MuText, Panel, SaveButton, SlotMap, formatUm, parseNum, renderField, slotChars, slotCode, slotColumns, useToast, type SlotView } from '../ui';
+import { Button, Caption, Chip, Field, Hint, MuText, Panel, SaveButton, SlotMap, formatRemoval, formatUm, parseNum, renderField, slotChars, slotCode, slotColumns, useToast, type SlotView } from '../ui';
 import { FilmField } from '../screens/FilmField';
 import { useReloadAfterSheet } from '../screens/RemoveChip';
 import { batchSummary, isNear, offWord, parseDuration, switchHint } from '../screens/runText';
@@ -281,7 +281,7 @@ function Run({ run, entry, tools, toolTypes, reload, initialSlot }: Loaded & { r
                           <MuText>{batchSummary(p.batch) || '—'}</MuText>
                         </td>
                         <td className="r">{p.readings}</td>
-                        <td className="r cy">{p.avgRemoval != null ? `−${formatUm(p.avgRemoval)}` : '—'}</td>
+                        <td className="r cy">{p.avgRemoval != null ? formatRemoval(p.avgRemoval) : '—'}</td>
                         <td className="m">{p.by ?? '—'}</td>
                       </tr>
                     ))}
