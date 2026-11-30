@@ -34,6 +34,8 @@ export type NavAction =
   | { type: 'reset'; entries: readonly EntryInit[] } // set the current tab's whole stack, e.g. [Home, GrindPolish, FixtureRun]
   | { type: 'back' }
   | { type: 'switchTab'; tab: TabId }
+  /** Open a tab at a given stack in one step (the laptop rail: any step from any screen). */
+  | { type: 'goto'; tab: TabId; entries: readonly EntryInit[] }
   | { type: 'openSheet'; sheet: { [S in SheetId]: { sheet: S; params: SheetParams[S] } }[SheetId] }
   | { type: 'closeSheet' }
   | { type: 'openLayer'; id: string }
@@ -97,6 +99,12 @@ export function navReducer(s: NavState, a: NavAction): NavState {
       if (asked) return asked;
       if (a.tab === s.tab) return stack.length > 1 ? withStack(s, stack.slice(0, 1), 'back') : s.sheet || s.layers.length ? { ...s, sheet: null, layers: [] } : s;
       return { ...s, tab: a.tab, sheet: null, layers: [], dir: 'fade' };
+    }
+    case 'goto': {
+      if (a.entries.length === 0) return s;
+      const asked = ask(s, a);
+      if (asked) return asked;
+      return navReducer({ ...s, tab: a.tab, sheet: null, layers: [] }, { type: 'reset', entries: a.entries });
     }
     case 'openSheet':
       return { ...s, sheet: { ...a.sheet, key: s.seq } as SheetEntry, seq: s.seq + 1 };

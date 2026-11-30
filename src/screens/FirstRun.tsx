@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { useApp } from '../app/AppContext';
+import { deviceNoun } from '../platform/native';
 import { useNav } from '../app/nav';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
@@ -74,9 +75,10 @@ export function FirstRun(_props: ScreenProps<'FirstRun'>) {
   const nav = useNav();
   const toast = useToast();
   const [picking, setPicking] = useState(false);
+  const { native } = useApp();
 
   return (
-    <Screen title="Chip Tracker" sub="Offline · saved on this phone">
+    <Screen title="Chip Tracker" sub={`Offline · saved on ${deviceNoun(native.device)}`}>
       <Body>
         <Panel>
           <div style={{ font: 'var(--font-id-lg)', letterSpacing: 'var(--tracking-id-lg)', marginBottom: 'var(--space-2)' }}>NO CHIP TYPES YET</div>

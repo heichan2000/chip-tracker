@@ -71,6 +71,7 @@ button { font: inherit; color: inherit; }
 .in[aria-invalid='true'] { border-color: var(--amber); }
 .in[readonly] { color: var(--cyan); border-style: dashed; }
 select.in { appearance: auto; }
+input[type='time'].in { color-scheme: dark; }
 .withbtn { display: flex; gap: var(--space-2); }
 .withbtn > .in { flex: 1; min-width: 0; }
 .field { display: flex; flex-direction: column; }
@@ -197,6 +198,8 @@ button.slot { cursor: pointer; }
 .sheet .sf { padding: var(--space-3) var(--space-4) var(--space-4); border-top: 1px solid var(--line); display: flex; gap: var(--space-2h); }
 .sheet .sf > .sec { flex: 1; }
 .sheet .sf > .btn { flex: 2; height: var(--input-h); }
+.sheet .sf > .sf-save { flex: 2; display: flex; }
+.sheet .sf > .sf-save > .btn { flex: 1; height: var(--input-h); }
 @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
 
 /* ---------- keypad ---------- */

@@ -4,7 +4,9 @@ export type DataErrorCode =
   | 'invalid_transition'
   | 'reason_required'
   | 'duplicate'
-  | 'fixture_busy';
+  | 'fixture_busy'
+  /** No operator is picked on this device: show Who's logging? first. */
+  | 'operator_required';
 
 /** Thrown by every adapter command for a reason the UI can show. Nothing was written. */
 export class DataError extends Error {

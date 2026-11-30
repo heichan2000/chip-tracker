@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ids } from './identity';
 import { freshAdapter, values } from './test-helpers';
 import type { PhaseKey } from './types';
 
@@ -91,11 +92,13 @@ describe('setup versions', () => {
     const { adapter, lp } = await withOneChip();
     await adapter.saveSetup(lp, [{ kind: 'add_field', field: { label: 'Defect seen', type: 'choice', scope: 'pass_slot', stepRole: 'run', options: ['Chipping', 'Scratch'] } }]);
     const v2 = await adapter.getSetup(lp);
-    expect(v2.fields.find((f) => f.label === 'Defect seen')?.options.map((o) => o.key)).toEqual(['chipping', 'scratch']);
+    // A typed item's key is its id, which comes from its label (design section 3): stable on every device.
+    const defect = v2.fields.find((f) => f.label === 'Defect seen')!;
+    expect(defect.options.map((o) => o.key)).toEqual([ids.choiceItem(defect.choiceListId!, 'Chipping'), ids.choiceItem(defect.choiceListId!, 'Scratch')]);
     const fails = v2.choiceLists.find((l) => l.purpose === 'fail_reason')!;
     const key = await adapter.addChoiceItem(fails.id, 'Edge burn');
-    expect(key).toBe('edge_burn');
-    expect(await adapter.addChoiceItem(fails.id, 'edge burn')).toBe('edge_burn');
+    expect(key).toBe(ids.choiceItem(fails.id, 'Edge burn'));
+    expect(await adapter.addChoiceItem(fails.id, 'edge  burn')).toBe(key);
     expect((await adapter.getSetup(lp)).choiceLists.find((l) => l.id === fails.id)!.items.map((i) => i.label)).toContain('Edge burn');
   });
 

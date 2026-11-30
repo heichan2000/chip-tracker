@@ -223,6 +223,29 @@ mod tests {
         assert_eq!(list(&snaps).len(), 2);
     }
 
+    /// Migration 003 backfills links and clocks in rowid order (docs/2026-11-24-sync-and-operators-design.md,
+    /// section 8), so a database restored from a snapshot must keep the insert order of its rows.
+    #[test]
+    fn snapshot_keeps_the_relative_rowid_order() {
+        let (_d, db, snaps) = setup();
+        // Ids out of key order, then gaps, so VACUUM has reason to renumber rowids.
+        let order: Vec<String> = (0..3000).map(|i| format!("chip-{:05}", (i * 7919) % 3000)).collect();
+        for id in &order {
+            insert(&db, id);
+        }
+        db.with(|c| tx(c, &[SqlStatement { sql: "DELETE FROM chip WHERE rowid % 3 = 0".into(), params: vec![] }])).unwrap();
+        let rows = |c: &Connection| -> Vec<(i64, String)> {
+            let mut st = c.prepare("SELECT rowid, id FROM chip ORDER BY rowid").unwrap();
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|x| x.unwrap()).collect()
+        };
+        let before = db.with(|c| Ok(rows(c))).unwrap();
+        let s = db.with(|c| create(c, &snaps, "pre-migration", t0())).unwrap();
+        let after = rows(&Connection::open(snaps.join(&s.name)).unwrap());
+        let ids = |v: &[(i64, String)]| v.iter().map(|(_, id)| id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&after), ids(&before));
+        assert_eq!(after.len(), 2000);
+    }
+
     #[test]
     fn integrity_check_detects_a_damaged_snapshot() {
         let (_d, db, snaps) = setup();

@@ -128,6 +128,11 @@
   --mini-h: 14px; /** Cell height of a mini slot map. */
   --route-h: 6px; /** Route progress segment height. */
   --track-h: 10px; /** Progress and chart bar height. */
+  --row-dense: 32px; /** Laptop only: table and list rows (Chips table, waiting lists, session rows) for mouse use. Buttons and inputs keep touch-min and input-h. */
+  --rail-w: 232px; /** Laptop only: left rail with Home, the route steps, Chips, Analyze and Setup. */
+  --top-h: 56px; /** Laptop only: top bar with the scan box, status and operator. */
+  --drawer-w: 480px; /** Laptop only: side panel that replaces a bottom sheet (Remove slot, Pass view). */
+  --laptop-min-w: 1024px; /** Laptop layout from this window width; narrower stays on the phone layout. */
   --ease-out: cubic-bezier(0.2,0.8,0.2,1); /** Screen push/back, panels, sheets, toasts. */
   --ease-snap: cubic-bezier(0.7,0,0.2,1); /** Tab indicator, save fill, bars. */
   --ease-pop: cubic-bezier(0.2,0.9,0.3,1.3); /** Entry pop for new items. */
