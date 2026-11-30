@@ -17,6 +17,7 @@ import { sync, type Ctx } from './ctx';
 import { fail } from './errors';
 import { ids, nameKey, operatorIdOf } from './identity';
 import { buildExportSheets } from './excel';
+import { EXCEL_DEFAULT_AT, isClockTime, type ExcelSave } from './excelSave';
 import { migrate, SCHEMA_VERSION } from './migrations';
 import { createEngine, type Engine } from './sync/engine';
 import type { SyncFolder } from './sync/folder';
@@ -47,9 +48,9 @@ export interface AdapterOptions {
   deviceId?: string;
   /** Clock, injectable for tests and the sample seed. */
   now?: () => Date;
-  /** The shared folder (Box Drive on the laptops). None: this device only exports and imports files. */
+  /** A shared folder, in tests. None: this device only exports and imports files, as every installed app does. */
   syncFolder?: SyncFolder | null;
-  /** Opens the Box folder picked in Setup › Sync (G2). The path is a setting of this device, kept in app_meta. */
+  /** Opens the folder kept in app_meta. Browser dev and tests only: the installed app passes none, so a saved path is never opened. */
   openSyncFolder?: (path: string) => SyncFolder;
 }
 
@@ -155,6 +156,13 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     all.push({ sql: "INSERT INTO app_meta (key, value) VALUES ('hlc', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [String(hlc)] });
     await t.tx(all);
   }
+
+  /** One app_meta row of this device: not a synced table, so it never reaches the outbox. */
+  async function excelSave(): Promise<ExcelSave> {
+    const saved = (await t.query("SELECT value FROM app_meta WHERE key = 'excel.save'"))[0]?.['value'];
+    return { auto: false, at: EXCEL_DEFAULT_AT, autoSince: null, savedAt: null, error: null, ...(saved ? (JSON.parse(String(saved)) as Partial<ExcelSave>) : {}) };
+  }
+  const putExcel = (s: ExcelSave) => t.tx([{ sql: "INSERT INTO app_meta (key, value) VALUES ('excel.save', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [JSON.stringify(s)] }]);
 
   async function settings(): Promise<Settings> {
     const rows = await t.query("SELECT key, value FROM app_meta WHERE key LIKE 'settings.%'");
@@ -540,6 +548,33 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
 
     buildExportSheets: () => buildExportSheets(db),
 
+    excelSave,
+    setExcelSave: (patch) =>
+      serial(async () => {
+        if (patch.at !== undefined && !isClockTime(patch.at)) fail('invalid_input', 'Type a time like 17:00.');
+        const was = await excelSave();
+        await putExcel({
+          ...was,
+          ...(patch.at === undefined ? {} : { at: patch.at }),
+          ...(patch.auto === undefined || patch.auto === was.auto ? {} : { auto: patch.auto, autoSince: patch.auto ? clock().toISOString() : null }),
+        });
+        return excelSave();
+      }),
+    // In the queue, so no command changes the data while the sheets are read.
+    saveExcel: () =>
+      serial(async () => {
+        const at = clock().toISOString();
+        let result: Pick<ExcelSave, 'error'> & Partial<Pick<ExcelSave, 'savedAt'>>;
+        try {
+          await native.saveWorkbook(await buildExportSheets(db));
+          result = { savedAt: at, error: null };
+        } catch (e) {
+          result = { error: { at, message: e instanceof Error ? e.message : String(e) } };
+        }
+        await putExcel({ ...(await excelSave()), ...result });
+        return excelSave();
+      }),
+
     // ---------- Sync ----------
     async syncCards() {
       const rows = await t.query('SELECT key, kind, tbl, row_id, col, detail FROM sync_cards ORDER BY kind, key');
@@ -622,7 +657,6 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
           at,
         };
       }),
-    publishEverything: () => serial(() => engine.dumpAll()),
     exportSyncFile: (o) =>
       serial(async () => {
         const f = await engine.exportFile(o.everything);

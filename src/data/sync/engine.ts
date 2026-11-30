@@ -329,7 +329,10 @@ export function createEngine(d: EngineDeps) {
     return out;
   }
 
-  /** G4: every device whose files were merged here, from sync_applied. A phone's files come through a laptop's relay folder. */
+  /**
+   * G4: every device whose files were merged here, from sync_applied. A file that was never in its writer's own
+   * folder came by hand: imported on the laptop that relayed it, or here when there is no relay copy.
+   */
   async function devices(labels: Labels, lastPublishAt: string | null, publishedTo: number): Promise<SyncDevice[]> {
     const me = d.device();
     const rows = await q('SELECT a.device, a.epoch, a.from_seq, a.to_seq, a.at, s.path FROM sync_applied a LEFT JOIN sync_seen s ON s.body_sha = a.body_sha WHERE a.device != ?', [me]);
@@ -338,8 +341,8 @@ export function createEngine(d: EngineDeps) {
     const out: SyncDevice[] = [{ id: me, label: labels(me), me: true, via: 'self', importedOn: null, lastAt: lastPublishAt, rows: publishedTo }];
     for (const [id, rs] of by) {
       const relay = rs.map((r) => /^devices\/([^/]+)\/relay\//.exec(String(r['path'] ?? ''))?.[1]).find((x) => x) ?? null;
-      const byFile = relay !== null && !rs.some((r) => String(r['path'] ?? '').startsWith(`devices/${id}/`));
-      out.push({ id, label: labels(id), me: false, via: byFile ? 'file' : 'folder', importedOn: byFile ? labels(relay) : null, lastAt: rs.map((r) => String(r['at'])).sort().at(-1) ?? null, rows: rowsIn(rs) });
+      const byFile = !rs.some((r) => String(r['path'] ?? '').startsWith(`devices/${id}/`));
+      out.push({ id, label: labels(id), me: false, via: byFile ? 'file' : 'folder', importedOn: byFile ? labels(relay ?? me) : null, lastAt: rs.map((r) => String(r['at'])).sort().at(-1) ?? null, rows: rowsIn(rs) });
     }
     return out.sort((a, b) => a.label.localeCompare(b.label));
   }

@@ -6,7 +6,7 @@ import type { ScreenProps } from '../app/screens';
 import type { SyncDevice } from '../data';
 import { Settings } from '../screens/Settings';
 import { Setup } from '../screens/Setup';
-import { Button, Caption, Chip, KV, MuText, Panel, useToast } from '../ui';
+import { Button, Caption, Chip, KV, Panel, useToast } from '../ui';
 import { LaptopBar } from './parts';
 import { useSync } from './sync';
 import { when } from './syncText';
@@ -56,7 +56,7 @@ export function LaptopSetup({ params }: ScreenProps<'Setup'>) {
 }
 
 function SyncTab() {
-  const { adapter, native } = useApp();
+  const { adapter } = useApp();
   const toast = useToast();
   const { status: s, syncNow, importFile } = useSync();
   const { view: ops } = useOperator();
@@ -64,23 +64,12 @@ function SyncTab() {
   useEffect(() => setLabel(s?.deviceLabel ?? ''), [s?.deviceLabel]);
   if (!s) return <div className="lt-body" />;
 
-  const pickFolder = async () => {
-    try {
-      const path = await native.pickFolder();
-      if (!path) return;
-      const after = await adapter.setSyncFolder(path);
-      toast(after.folder === 'ok' ? 'Box folder set · synced' : 'Box folder set, but it can’t be read yet');
-      await syncNow();
-    } catch (e) {
-      toast(message(e));
-    }
-  };
   const saveLabel = async () => {
     const l = label.trim();
     if (!l || l === s.deviceLabel) return setLabel(s.deviceLabel);
     try {
       await adapter.setDeviceLabel(l);
-      toast(`Every device shows ${l} after its next sync`);
+      toast(`Records from this laptop now show ${l}`);
       await syncNow();
     } catch (e) {
       toast(message(e));
@@ -90,20 +79,11 @@ function SyncTab() {
   return (
     <div className="lt-body lt-sync">
       <div className="lt-col">
-        <Panel title="Box folder" right={<span className={s.folder === 'ok' ? 'cy' : undefined}>{s.folder === 'ok' ? 'FOUND' : s.folder === 'missing' ? 'NOT FOUND' : 'NOT PICKED'}</span>}>
-          <span className="lb">Folder on this laptop</span>
-          <div className={s.folderPath ? 'path' : 'path none'} data-folder>
-            {s.folderPath ?? 'No folder picked yet'}
-          </div>
-          <div className="grid2 mt">
-            <Button variant="secondary" onClick={() => void pickFolder()}>
-              CHANGE…
-            </Button>
-            <Button variant="secondary" disabled={!s.folderPath} onClick={() => s.folderPath && native.openFolder(s.folderPath).catch((e: unknown) => toast(message(e)))}>
-              OPEN FOLDER
-            </Button>
-          </div>
-          <p className="cap mt">Pick the team’s Box Drive folder on every laptop. Each device writes only its own files in it; the database stays on this laptop.</p>
+        <Panel title="Phone files" right="BY FILE">
+          <Button full onClick={() => void importFile()}>
+            IMPORT A PHONE FILE…
+          </Button>
+          <p className="cap mt">Sync between laptops is off. This laptop has no shared folder, so its records stay here. An imported phone file stays here too.</p>
         </Panel>
         <Panel title="This laptop" className="grow">
           <label className="lb" htmlFor="sync-label">
@@ -131,50 +111,22 @@ function SyncTab() {
         </Panel>
       </div>
       <div className="lt-col">
-        <Panel title={`Devices · ${s.devices.length}`} right="READ BY THIS LAPTOP">
+        <Panel title={`Devices · ${s.devices.length}`} right="READ BY THIS LAPTOP" className="grow">
           {s.devices.map((d) => (
             <DeviceRow key={d.id} d={d} />
           ))}
         </Panel>
-        <Panel title="Sync" className="grow">
-          <div className="stack">
-            <Button full onClick={() => void syncNow()} disabled={s.folder === 'none'}>
-              SYNC NOW <kbd>F5</kbd>
-            </Button>
-            <Button variant="secondary" onClick={() => void importFile()}>
-              IMPORT A PHONE FILE…
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={s.folder !== 'ok'}
-              onClick={async () => {
-                try {
-                  await adapter.publishEverything();
-                  toast('Published everything this laptop holds');
-                  await syncNow();
-                } catch (e) {
-                  toast(message(e));
-                }
-              }}
-            >
-              PUBLISH EVERYTHING I HOLD
-            </Button>
-          </div>
-          <p className="cap mt">Publish everything writes one file with every record on this laptop, for a deleted folder or a new laptop.</p>
-        </Panel>
       </div>
       <div className="lt-col">
-        <Panel title="What syncs">
-          <span className="lb">To the Box folder</span>
+        <Panel title="What a phone file brings">
+          <span className="lb">From the phone</span>
           <ul>
             <li>Chips, every logged value, passes and fixes</li>
             <li>Setups, recipes, fixtures, tools and films</li>
             <li>Operator names and device labels</li>
-            <li>
-              <MuText>{`Photo records, so others see “Photo on ${s.deviceLabel}”`}</MuText>
-            </li>
+            <li>Photo records, without the photo files</li>
           </ul>
-          <span className="lb">Stays on this laptop</span>
+          <span className="lb">Not in a phone file</span>
           <ul>
             <li>Photo files</li>
             <li>Settings: motion, vibrate, check-out default</li>
@@ -193,15 +145,15 @@ function SyncTab() {
 }
 
 function DeviceRow({ d }: { d: SyncDevice }) {
-  const where = d.me ? 'this laptop' : d.via === 'file' ? 'by file' : 'Box folder';
-  const last = d.me ? `Published ${when(d.lastAt)}` : d.via === 'file' ? `Imported on ${d.importedOn} ${when(d.lastAt)}` : `Last file ${when(d.lastAt)}`;
+  const where = d.me ? 'this laptop' : d.via === 'file' ? 'by file' : 'shared folder';
+  const last = d.me ? 'Records stay here' : d.via === 'file' ? `Imported on ${d.importedOn} ${when(d.lastAt)}` : `Last file ${when(d.lastAt)}`;
   return (
     <div className="devrow" data-device={d.label}>
       <div>
         <b className="dev">{d.label}</b> <span className="k">· {where}</span>
       </div>
       <div className="s">
-        {last} · {d.rows} rows
+        {d.me ? last : `${last} · ${d.rows} rows`}
       </div>
     </div>
   );

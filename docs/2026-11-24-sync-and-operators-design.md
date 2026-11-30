@@ -1,5 +1,7 @@
 # Multi-device sync and operators
 
+> **Box is ruled out (2026-11-29).** The company Box Drive is shared with the client. Since v0.2.1, the installed app has no shared folder, no folder picker, and no **Publish everything I hold**. It ignores a folder path that v0.2.0 saved. Phone files are still imported by hand and stay on the laptop that imports them. Do not follow the parts of this design that use a shared folder. `src/platform/no-shared-folder.test.ts` checks this.
+
 2026-11-24, revised 2026-11-28 · Build steps 1 to 5 are built, except the Box spike: see [Build notes](#build-notes-2026-11-28). This replaces "Later sync" (Backups, item 4) in `docs/2026-11-23-data-model.md`. A runnable model of every mechanism is in `docs/sync-proto/`. It is throwaway code, not product code.
 
 ## Goal

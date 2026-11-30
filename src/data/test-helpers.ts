@@ -1,7 +1,6 @@
 import type { Native, SnapshotInfo } from '../platform/native';
 import { createDataAdapter } from './adapter';
 import { createSqlJsTransport } from './sqljs-transport';
-import { FakeFolder } from './sync/folder';
 import type { SqlTransport, Statement } from './transport';
 import type { DataAdapter, FieldDef, FieldInput, FieldValue, SetupView } from './types';
 
@@ -22,11 +21,6 @@ export function testNative(opts: { device?: Native['device']; name?: string | nu
     async deviceName() {
       return opts.name ?? null;
     },
-    async pickFolder() {
-      return null;
-    },
-    async openFolder() {},
-    openSyncFolder: () => new FakeFolder(),
     async pickSyncFile() {
       return null;
     },
@@ -62,6 +56,12 @@ export function testNative(opts: { device?: Native['device']; name?: string | nu
       return null;
     },
     xlsxAvailable: false,
+    async saveWorkbook() {},
+    async workbookPath() {
+      return '';
+    },
+    async openWorkbookFolder() {},
+    workbookAvailable: false,
     vibrate() {},
   };
 }

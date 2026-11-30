@@ -27,7 +27,7 @@ const EFFECT: Record<string, string> = {
   accept: 'Accepted · waits to mount.',
   reject: 'Rejected at Check-In.',
 };
-const PICK_NOTE = 'Your pick is saved as a record of its own. Both sides stay in the history, and every laptop closes this card when it merges your pick.';
+const PICK_NOTE = 'Your pick is saved as a record of its own. Both sides stay in the history, and the card closes on this laptop.';
 
 const devicesOf = (ws: SyncWho[]) => {
   const ds = [...new Set(ws.map((w) => w.device))];
@@ -66,7 +66,7 @@ export function LaptopSyncCards({ params }: ScreenProps<'SyncCards'>) {
     if (!side) return;
     try {
       await adapter.resolveCard(c.key, side.choice);
-      toast('Pick saved · it syncs to every laptop');
+      toast('Pick saved on this laptop');
       view.reload();
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
@@ -96,7 +96,7 @@ export function LaptopSyncCards({ params }: ScreenProps<'SyncCards'>) {
         crumb={['Home', 'Sync cards']}
         back
         title="Sync cards"
-        sub={`${plural(all.length, 'open card')} · logging goes on · each pick syncs to every laptop`}
+        sub={`${plural(all.length, 'open card')} · logging goes on · picks are saved on this laptop`}
         actions={
           <Button variant="secondary" onClick={openStatus}>
             SYNC STATUS
@@ -301,7 +301,7 @@ function Value({ c, onPick }: { c: Extract<SyncCardView, { kind: 'value' }>; onP
         ))}
       </div>
       <div className="mt">
-        <Hint tone="cyan">Picking writes a fix on top of both. The pass, the next pass and the slot map recalculate on every laptop.</Hint>
+        <Hint tone="cyan">Picking writes a fix on top of both. The pass, the next pass and the slot map recalculate on this laptop.</Hint>
       </div>
       <Picks labels={c.sides.map((s) => `Keep ${s.value}`)} onPick={onPick} note={PICK_NOTE} />
     </>

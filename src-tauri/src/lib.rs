@@ -2,6 +2,7 @@ mod db;
 mod photos;
 mod snapshots;
 mod sync_folder;
+mod workbook;
 mod xlsx;
 
 use std::io::Write;
@@ -122,55 +123,8 @@ mod tests {
     }
 }
 
-// ---------- The shared sync folder (src/data/sync/folder.ts)
-
-#[tauri::command]
-async fn sync_list(root: String, dir: String) -> Res<Vec<sync_folder::Entry>> {
-    sync_folder::list(std::path::Path::new(&root), &dir)
-}
-
-/// Raw bytes back to the webview, not a JSON number array.
-#[tauri::command]
-async fn sync_read(root: String, path: String, timeout_ms: u64) -> Res<tauri::ipc::Response> {
-    sync_folder::read(std::path::Path::new(&root), &path, std::time::Duration::from_millis(timeout_ms)).map(tauri::ipc::Response::new)
-}
-
-/// The bytes are the invoke body; root and path come percent-encoded in the headers.
-#[tauri::command]
-async fn sync_write_atomic(request: Request<'_>) -> Res<()> {
-    let header = |name: &str| -> Res<String> {
-        let v = request.headers().get(name).ok_or_else(|| format!("missing {name} header"))?;
-        sync_folder::percent_decode(v.to_str().map_err(|e| e.to_string())?)
-    };
-    sync_folder::write_atomic(std::path::Path::new(&header("root")?), &header("path")?, &body_bytes(request.body())?)
-}
-
-/// Setup › Sync › Change…: the team's Box folder. None when cancelled.
-#[tauri::command]
-async fn pick_folder(app: AppHandle) -> Res<Option<String>> {
-    #[cfg(desktop)]
-    return Ok(app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()));
-    #[cfg(mobile)]
-    {
-        let _ = app;
-        Err("picking a folder works on the laptop".into())
-    }
-}
-
-/// Setup › Sync › Open folder: shows the Box folder in Explorer.
-#[tauri::command]
-async fn open_folder(path: String) -> Res<()> {
-    if !std::path::Path::new(&path).is_dir() {
-        return Err(format!("folder not found: {path}"));
-    }
-    #[cfg(windows)]
-    {
-        std::process::Command::new("explorer").arg(&path).spawn().map_err(|e| e.to_string())?;
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    Err("opening a folder works on Windows".into())
-}
+// ---------- Sync by file. No command lists, reads or writes a shared folder: the company Box Drive is
+// shared with the client (src/platform/no-shared-folder.test.ts).
 
 /// Setup › Sync › Import a phone file…: the picked .ctsync file's name and bytes. None when cancelled.
 #[tauri::command]
@@ -193,11 +147,6 @@ async fn sync_save_file(app: AppHandle, request: Request<'_>) -> Res<bool> {
 #[tauri::command]
 fn computer_name() -> Option<String> {
     std::env::var("COMPUTERNAME").ok().filter(|n| !n.trim().is_empty())
-}
-
-#[tauri::command]
-async fn sync_remove(root: String, path: String) -> Res<()> {
-    sync_folder::remove(std::path::Path::new(&root), &path)
 }
 
 /// Absolute path of a saved photo; the webview turns it into a URL with convertFileSrc.
@@ -225,6 +174,31 @@ async fn xlsx_import_first_sheet(app: AppHandle) -> Res<Option<Vec<Vec<Cell>>>> 
     };
     let bytes = read_picked(&app, path)?;
     xlsx::read_first_sheet(bytes).map(Some)
+}
+
+// ---------- The one Excel file this laptop keeps. No command takes a path (workbook.rs).
+
+#[tauri::command]
+async fn workbook_save(state: State<'_, AppState>, sheets: Vec<Sheet>) -> Res<()> {
+    workbook::save(&state.data_dir, &xlsx::write(&sheets)?)
+}
+
+#[tauri::command]
+fn workbook_path(state: State<'_, AppState>) -> String {
+    workbook::path(&state.data_dir).to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+async fn workbook_open_folder(state: State<'_, AppState>) -> Res<()> {
+    let dir = workbook::dir(&state.data_dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer").arg(&dir).spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    Err("opening the folder works on Windows".into())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -257,13 +231,10 @@ pub fn run() {
             photo_path,
             xlsx_export,
             xlsx_import_first_sheet,
-            sync_list,
-            sync_read,
-            sync_write_atomic,
-            sync_remove,
+            workbook_save,
+            workbook_path,
+            workbook_open_folder,
             computer_name,
-            pick_folder,
-            open_folder,
             sync_pick_file,
             sync_save_file,
         ])

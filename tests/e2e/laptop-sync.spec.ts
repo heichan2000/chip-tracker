@@ -4,8 +4,8 @@ import { expectNoUppercaseMu, openApp, pickOperator } from './helpers';
 
 /**
  * Sync between laptops and from the phone (design/2026-11-28-sync-v1, boards 13 to 24), on synthetic data.
- * Two tabs of one browser are two laptops: each keeps its own in-memory database, and both pick the same
- * stand-in Box folder, which the browser keeps in storage its tabs share.
+ * Two tabs of one browser opened with ?tabs=1 are two laptops: each keeps its own in-memory database, and both
+ * use one stand-in folder in storage the tabs share. The installed app has no shared folder and no way to pick one.
  */
 
 const shots = process.env.SYNC_SHOTS;
@@ -16,12 +16,10 @@ const shoot = async (page: Page, name: string) => {
 const line = (page: Page) => page.locator('[data-sync-line]');
 const toast = (page: Page) => page.locator('.toast');
 
-/** Setup › Sync: pick the folder (the browser's stand-in), then give this laptop its label. */
-async function joinBox(page: Page, label: string) {
+/** Setup › Sync: give this laptop its label. */
+async function nameLaptop(page: Page, label: string) {
   await page.keyboard.press('Control+4');
   await page.getByRole('button', { name: 'Sync', exact: true }).click();
-  await page.getByRole('button', { name: 'CHANGE…' }).click();
-  await expect(page.locator('[data-folder]')).toContainText('Browser storage');
   await page.locator('#sync-label').fill(label);
   await page.keyboard.press('Enter');
   await expect(page.locator('.lt-brand small')).toContainText(label);
@@ -42,16 +40,18 @@ async function laptops(browser: Browser) {
 test('two laptops log different results: both show the card with labels and operators, and a pick on one closes it on the other', async ({ browser }) => {
   test.setTimeout(180_000);
   const { A, B } = await laptops(browser);
-  await openApp(A, '?demo=1'); // Mina, on the 83-chip sample
-  await joinBox(A, 'DESK-1');
-  await openApp(B); // a new laptop: nothing yet
+  await openApp(A, '?demo=1&tabs=1'); // Mina, on the 83-chip sample
+  await nameLaptop(A, 'DESK-1');
+  await syncNow(A);
+  await openApp(B, '?tabs=1'); // a new laptop: reads everything DESK-1 published
   await B.getByRole('button', { name: 'SWITCH', exact: true }).click();
   await pickOperator(B, 'Sofia');
-  await joinBox(B, 'DESK-3'); // reads everything DESK-1 published
+  await nameLaptop(B, 'DESK-3');
+  await syncNow(B);
   await syncNow(A); // reads DESK-3's label
 
   // Board 14: each laptop lists the other by its label.
-  await expect(B.locator('[data-device="DESK-1"]')).toContainText('Box folder');
+  await expect(B.locator('[data-device="DESK-1"]')).toContainText('shared folder');
   await expect(B.locator('[data-device="DESK-3"]')).toContainText('this laptop');
   await shoot(B, '14-setup-sync');
 
@@ -88,7 +88,7 @@ test('two laptops log different results: both show the card with labels and oper
   }
   await shoot(A, '16-sync-card-two-outcomes');
   await A.locator('[data-sync-line]').click();
-  await expect(A.locator('.lt-side')).toContainText('DESK-1 · Box folder found · 1 other device');
+  await expect(A.locator('.lt-side')).toContainText('DESK-1 · Shared folder found · 1 other device');
   await shoot(A, '13-sync-status-top-bar-and-panel');
   await A.keyboard.press('Escape');
   await expect(A.locator('.lt-side')).toHaveCount(0);
@@ -147,7 +147,12 @@ test('a phone file: Export changes on the phone, Import a phone file on a laptop
 
   const { A } = await laptops(browser);
   await openApp(A);
-  await joinBox(A, 'DESK-2');
+  await nameLaptop(A, 'DESK-2');
+  // As installed: no shared folder, no way to pick one, and nothing on the screen tells anyone to use Box.
+  await expect(line(A)).toContainText('sync off');
+  for (const name of [/CHANGE/, /OPEN FOLDER/, /PUBLISH/, /SYNC NOW/]) await expect(A.getByRole('button', { name })).toHaveCount(0);
+  await expect(A.locator('.lt-sync')).not.toContainText(/Box/);
+  await shoot(A, '14-setup-sync-off');
   const chooser = A.waitForEvent('filechooser');
   await A.getByRole('button', { name: 'IMPORT A PHONE FILE…' }).click();
   await (await chooser).setFiles(path);
@@ -155,7 +160,7 @@ test('a phone file: Export changes on the phone, Import a phone file on a laptop
   await expect(side).toContainText('✓ Imported');
   await expect(side).toContainText(file.suggestedFilename());
   await expect(side).toContainText('File checked · whole and readable');
-  await expect(side).toContainText('Copied to Box for the other laptops');
+  await expect(side).toContainText('Kept on this laptop · not copied anywhere');
   await expect(side.locator('.stat').first()).toContainText(`Rows 1 to ${total}`);
   await expect(side.locator('.stat').nth(1)).toContainText('+0');
   await expect(side.locator('.stat').nth(2)).toContainText('0');

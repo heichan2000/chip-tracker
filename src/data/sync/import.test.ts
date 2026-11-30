@@ -26,6 +26,17 @@ describe('importing a phone file (G9)', () => {
     expect(await L.a.importSyncFile(file)).toMatchObject({ result: 'already imported', inserted: 0, newCards: 0 });
   });
 
+  it('on a laptop with no shared folder, the phone is listed as imported by file on this laptop', async () => {
+    const w = world();
+    const P = await w.device('Jin', { kind: 'phone', noFolder: true });
+    const L = await w.device('DESK-2', { noFolder: true });
+    await P.a.createChipTypeFromTemplate('lpdn2');
+    expect(await L.a.importSyncFile(await exportOf(P))).toMatchObject({ result: 'applied', relayed: false });
+    const s = await L.a.syncStatus();
+    expect(s.devices.find((d) => d.id === P.id)).toMatchObject({ via: 'file', importedOn: s.deviceLabel });
+    expect(w.folder.files.size).toBe(0);
+  });
+
   it('counts the cards it makes and the rows that wait for an earlier file', async () => {
     const w = world('2026-12-07T07:20:00Z');
     const P = await w.device('Jin', { kind: 'phone', noFolder: true });

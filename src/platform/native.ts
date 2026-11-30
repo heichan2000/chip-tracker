@@ -1,5 +1,3 @@
-import type { SyncFolder } from '../data/sync/folder';
-
 /**
  * Phone-only services. The Tauri implementation calls Rust commands and plugins;
  * the browser implementation reports `available: false` for what it cannot do.
@@ -36,12 +34,6 @@ export interface Native {
   /** The Windows computer name: where a laptop's device label starts. Null on the phone and in the browser. */
   deviceName(): Promise<string | null>;
 
-  /** Laptop: the folder picker for the team's Box folder. Null if cancelled. */
-  pickFolder(): Promise<string | null>;
-  /** Laptop: shows a folder in Explorer. */
-  openFolder(path: string): Promise<void>;
-  /** The shared sync folder inside the picked folder (Rust on Windows; this browser's storage in a browser). */
-  openSyncFolder(path: string): SyncFolder;
   /** Laptop: the file picker for a phone's .ctsync file. Null if cancelled. */
   pickSyncFile(): Promise<{ name: string; bytes: Uint8Array } | null>;
   /** Phone: saves a sync file where Jin picks. False if cancelled. */
@@ -64,6 +56,14 @@ export interface Native {
   /** Lets the user pick an .xlsx and returns the first sheet's cells. null if cancelled. */
   importXlsxFirstSheet(): Promise<(string | number | null)[][] | null>;
   readonly xlsxAvailable: boolean;
+
+  /** Laptop: replaces the one Excel file this laptop keeps. Its place is fixed; nothing picks it. If it fails, the old file stays. */
+  saveWorkbook(sheets: XlsxSheet[]): Promise<void>;
+  /** Laptop: where that file is. */
+  workbookPath(): Promise<string>;
+  /** Laptop: shows that file's folder in Explorer. */
+  openWorkbookFolder(): Promise<void>;
+  readonly workbookAvailable: boolean;
 
   vibrate(ms: number): void;
 }
