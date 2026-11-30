@@ -150,16 +150,17 @@ describe('migration 002 operators', () => {
     ]);
     const before = await t.query('SELECT * FROM chip_types');
 
-    const r = await migrate(t, native);
-    expect(r).toMatchObject({ from: 1, to: SCHEMA_VERSION });
+    const r = await migrate(t, native, MIGRATIONS.filter((m) => m.version <= 2));
+    expect(r).toMatchObject({ from: 1, to: 2 });
     expect(native.snapshots).toEqual(['pre-migration']);
-    expect(await userVersion(t)).toBe(SCHEMA_VERSION);
     const after = await t.query('SELECT * FROM chip_types');
     expect(after).toEqual(before.map((row) => ({ ...row, operator_id: null })));
     expect(await t.query("SELECT value FROM app_meta WHERE key = 'operator_id'")).toEqual([]);
 
+    expect(await migrate(t, native)).toMatchObject({ from: 2, to: SCHEMA_VERSION });
+    expect(await userVersion(t)).toBe(SCHEMA_VERSION);
     expect(await migrate(t, native)).toEqual({ from: SCHEMA_VERSION, to: SCHEMA_VERSION, snapshot: null });
-    expect(native.snapshots).toEqual(['pre-migration']);
+    expect(native.snapshots).toEqual(['pre-migration', 'pre-migration']);
 
     const a = await createDataAdapter({ transport: t, native, deviceId: 'phone' });
     expect((await a.operators()).current).toBeNull();

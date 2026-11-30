@@ -16,6 +16,7 @@ const GROUPS: readonly [ChipGroup, string][] = [
   ['rework', 'Rework'],
   ['done', 'Done'],
   ['fail_reject', 'Fail / reject'],
+  ['card', 'Has a sync card'],
 ];
 const SHOW = 300;
 
@@ -80,6 +81,7 @@ export function LaptopChips({ params }: ScreenProps<'Chips'> | ScreenProps<'Chip
                     <tr>
                       <th>Chip ID</th>
                       <th>Status</th>
+                      <th>Sync</th>
                       <th>Where now</th>
                       <th className="r">Updated</th>
                     </tr>
@@ -91,6 +93,7 @@ export function LaptopChips({ params }: ScreenProps<'Chips'> | ScreenProps<'Chip
                         <td>
                           <ChipBadge badge={r.badge} />
                         </td>
+                        <td>{r.card && <span className="mk card">Card</span>}</td>
                         <td>{r.now}</td>
                         <td className="r m">{formatWhen(r.updatedAt)}</td>
                       </tr>

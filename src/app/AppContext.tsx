@@ -50,3 +50,10 @@ export function useApp(): AppServices {
   if (!v) throw new Error('useApp() outside <AppProvider>');
   return v;
 }
+
+/** The same services with the adapter swapped: a provider below wraps the commands (the daily operator check). */
+export function AdapterOverride({ adapter, children }: { adapter: DataAdapter; children: ReactNode }) {
+  const app = useApp();
+  const value = useMemo(() => ({ ...app, adapter }), [app, adapter]);
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}

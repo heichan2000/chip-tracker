@@ -1,5 +1,5 @@
 import { fail } from './errors';
-import { touched, type Ctx } from './ctx';
+import type { Ctx } from './ctx';
 import { insert } from './sql';
 import type { Row, Statement } from './transport';
 import type { FieldDef, FieldInput, FieldValue, FieldValueView, RecordId } from './types';
@@ -126,10 +126,15 @@ export function planNewValues(
         record_id: recordId,
         field_def_id: def.id,
         ...stored,
+        first_num: stored.value_num,
+        first_text: stored.value_text,
+        first_ref: stored.value_ref,
         planned_num: differs && typeof preset === 'number' ? preset : null,
         planned_text: differs && typeof preset === 'string' ? preset : null,
         deviation_reason: differs ? (input.deviationReason ?? null) : null,
-        ...touched(ctx),
+        updated_at: ctx.now,
+        device_id: ctx.deviceId,
+        operator_id: ctx.operatorId,
       }),
     );
   }

@@ -51,6 +51,8 @@ export async function seedSampleData(adapter: DataAdapter): Promise<void> {
   } finally {
     internals.setNow(restore);
   }
+  // The demo opens as Mina confirmed today, so its first save does not ask "Still Mina?".
+  await adapter.setOperator((await adapter.operators()).current!.id);
 }
 
 /** Made-up operator names, as in the laptop mockups. The demo logs as Mina. */

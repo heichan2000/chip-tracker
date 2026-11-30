@@ -1,0 +1,116 @@
+/* Sync screens (design/2026-11-28-sync-v1, boards 13 to 23), after its src/sync.css. Tokens only. */
+
+/* ---------- top bar: the sync line (board 13) ---------- */
+.lt-status { cursor: pointer; background: none; color: var(--ink-2); }
+.lt-status:hover { background: var(--surface-2); }
+.lt-status.att { border-color: var(--amber); color: var(--amber); }
+.lt-status.att i { background: var(--amber); }
+.lt-status.ok i { background: var(--cyan); }
+
+/* ---------- side panel over the current screen (boards 13, 23) ---------- */
+.lt-side-scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 20; border: none; padding: 0; cursor: default; animation: fade var(--dur-scrim) ease-out both; }
+.lt-side { position: absolute; top: 0; right: 0; bottom: 0; width: var(--drawer-w); z-index: 21; display: flex; flex-direction: column; background: var(--surface-2); border-left: 2px solid var(--amber); box-shadow: var(--shadow-sheet); animation: inR var(--dur-sheet) var(--ease-out) both; }
+.nomotion .lt-side, .nomotion .lt-side-scrim { animation: none; }
+.lt-side-h { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3h) var(--space-4) var(--space-3); border-bottom: 1px solid var(--line); }
+.lt-side-h h3 { margin: 0; font: var(--font-screen-title); letter-spacing: var(--tracking-screen-title); text-transform: uppercase; color: var(--amber); }
+.lt-side-h .sub { font: var(--font-sub); letter-spacing: var(--tracking-sub); color: var(--ink-muted); margin-top: var(--space-half); overflow-wrap: anywhere; }
+.lt-side-b { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3h) var(--space-4); }
+.lt-side-f { display: flex; gap: var(--space-2h); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); }
+.lt-side-f > * { flex: 1; }
+.lt-side .kv { font: var(--font-body-sm); }
+.lt-side .dev { font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); color: var(--amber); }
+
+/* ---------- banner under the title bar (board 15) ---------- */
+.lt-banner { display: flex; align-items: center; gap: var(--space-3); min-height: var(--touch-min); padding: var(--space-1h) var(--space-4); background: var(--amber-tint); border-bottom: 1px solid var(--amber); font: var(--font-body-sm); color: var(--ink); flex-shrink: 0; }
+.lt-banner b { color: var(--amber); font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); text-transform: uppercase; white-space: nowrap; }
+.lt-banner .grow { flex: 1; min-width: 0; }
+
+.between { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+
+/* ---------- Home: the sync cards row (board 15) ---------- */
+.lt-cards-row { display: flex; align-items: center; gap: var(--space-3); width: 100%; padding: 0; border: none; background: none; color: var(--ink); text-align: left; cursor: pointer; min-height: var(--touch-min); }
+.lt-cards-row .n { width: var(--touch-min); text-align: center; }
+.lt-cards-row .n b { display: block; font: var(--font-count-lead); color: var(--amber); }
+.lt-cards-row .n small { display: block; font: var(--font-unit-display); letter-spacing: var(--tracking-unit-display); color: var(--ink-muted); margin-top: var(--space-1); }
+.lt-cards-row .grow { flex: 1; min-width: 0; }
+.lt-cards-row .t { font: var(--font-body); }
+.lt-cards-row .s { font: var(--font-sub); color: var(--ink-muted); }
+.lt-cards-row .go { color: var(--amber); }
+
+/* ---------- Sync cards: the list and one card (boards 16 to 21) ---------- */
+.lt-cards { grid-template-columns: minmax(0, 470fr) minmax(0, 620fr); }
+.lt-cards .seg .chip { flex: 0 0 auto; padding: 0 var(--space-2h); white-space: nowrap; }
+.crow { display: flex; align-items: flex-start; gap: var(--space-2h); width: 100%; min-height: calc(var(--row-h) + var(--space-2)); padding: var(--space-2) var(--space-2h); border: none; border-bottom: 1px solid var(--line-soft); background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.crow:hover { background: var(--surface-1); }
+.crow.on { background: var(--cyan-tint); box-shadow: inset 3px 0 0 var(--cyan); }
+.crow .grow { flex: 1; min-width: 0; }
+.crow .t { font: var(--font-body-sm); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crow .s { font: var(--font-sub); color: var(--ink-muted); margin-top: var(--space-half); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.crow .r { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1h); }
+.crow .w { font: var(--font-sub); color: var(--ink-muted); white-space: nowrap; }
+.ktag { display: block; font: var(--font-micro-display); letter-spacing: var(--tracking-micro-display); text-transform: uppercase; color: var(--amber); margin-bottom: var(--space-half); }
+/* The card scrolls itself, so its frame is an inset shadow and its corners sit at 0, as in who.css:
+   a bracket hung 1px out over a border overflows the scroll box and WebView2 draws scrollbars. */
+.lt-card { overflow-y: auto; border: 0; padding: calc(var(--space-3h) + 1px); box-shadow: inset 0 0 0 1px var(--line); }
+.lt-card::before { top: 0; left: 0; }
+.lt-card::after { bottom: 0; right: 0; }
+.lt-card .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-3); }
+.lt-card .head h2 { margin: 0; font: var(--font-screen-title); letter-spacing: var(--tracking-screen-title); color: var(--amber); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-card .head .sub { font: var(--font-sub); color: var(--ink-muted); }
+.lt-card .grow-space { flex: 1; }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2h); }
+.side { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--surface-1); border: 1px solid var(--line); min-width: 0; }
+.side.win { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); }
+.side .act { font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); text-transform: uppercase; color: var(--ink); }
+.side .act.rework { color: var(--amber); }
+.side .act.fail { color: var(--fail); }
+.side .act.pass { color: var(--cyan); }
+.side .big { font: var(--font-id-lg); color: var(--ink); font-variant-numeric: tabular-nums; }
+.side .big small { font: var(--font-label); color: var(--ink-muted); margin-left: var(--space-1); }
+.side .then { border-top: 1px dashed var(--line-strong); padding-top: var(--space-2); font: var(--font-sub); color: var(--ink-2); }
+.side .then b { color: var(--cyan); }
+.side .was { font: var(--font-body-sm); }
+.side .was s { color: var(--ink-muted); }
+.who2 { display: flex; align-items: center; gap: var(--space-2); font: var(--font-sub); color: var(--ink-2); min-width: 0; }
+.who2 .dv { color: var(--amber); font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); }
+.who2 .tm { color: var(--ink-muted); margin-left: auto; white-space: nowrap; }
+.who2.picked { border-top: 1px dashed var(--line-strong); padding-top: var(--space-2); }
+.who2.picked b { color: var(--ink); }
+.pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2h); margin-top: var(--space-3); }
+.pick .btn { width: 100%; }
+.btn.fail { background: var(--fail); }
+.lt-card .lt-tbl th { background: var(--surface-2); }
+.lt-card .lt-tbl td.amb { color: var(--amber); }
+
+/* ---------- Setup tabs and Setup › Sync (board 14) ---------- */
+.lt-setup-tabs { flex-shrink: 0; }
+.lt-setup-tabs .chip { flex: 0 0 auto; padding: 0 var(--space-3); white-space: nowrap; }
+.lt-sync { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lt-sync .path { display: flex; align-items: center; min-height: var(--input-h); padding: 0 var(--space-3); background: var(--surface-0); border: 1px solid var(--line-strong); font: var(--font-body-sm); color: var(--ink); overflow-wrap: anywhere; }
+.lt-sync .path.none { color: var(--ink-muted); }
+.lt-sync .devrow { padding: var(--space-1h) var(--space-1); border-bottom: 1px solid var(--line-soft); }
+.lt-sync .devrow .s { font: var(--font-sub); color: var(--ink-muted); margin-top: var(--space-half); }
+.lt-sync .devrow .k { font: var(--font-sub); color: var(--ink-muted); }
+.lt-sync ul { margin: 0 0 var(--space-2); padding-left: var(--space-4); font: var(--font-sub); color: var(--ink-2); }
+.lt-sync li { margin-bottom: var(--space-1); }
+.lt-sync .stack > .sec, .lt-sync .stack > .btn { width: 100%; }
+
+/* ---------- Import a phone file (board 23) ---------- */
+.steps { display: flex; flex-direction: column; }
+.steps .st { display: flex; align-items: center; gap: var(--space-2h); min-height: calc(var(--row-dense) + var(--space-1)); border-bottom: 1px solid var(--line-soft); font: var(--font-body-sm); }
+.steps .st i { width: var(--space-5); height: var(--space-5); display: inline-flex; align-items: center; justify-content: center; background: var(--cyan); color: var(--ink-on-accent); font: var(--font-badge); font-style: normal; flex-shrink: 0; }
+.steps .st.no i { background: var(--fail); }
+.steps .st .r { margin-left: auto; font: var(--font-sub); color: var(--ink-muted); text-align: right; }
+.stat { background: var(--surface-1); padding: var(--space-2) var(--space-2h); }
+.stat .big-n { font: var(--font-count-lead); color: var(--amber); }
+.stat .lb { margin: var(--space-half) 0 0; }
+.done-h { font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); color: var(--cyan); text-transform: uppercase; }
+.done-h.no { color: var(--fail); }
+
+/* ---------- shared bits ---------- */
+.lt .cy { color: var(--cyan); }
+.lt-sync .dev { font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); color: var(--amber); }
+/* A Setup tab with no laptop board yet: the phone screen's body, without its own title bar. */
+.lt-tabpane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.lt-tabpane > .bar, .lt-tabpane > .sweep { display: none; }
+.lt-tabpane > .body { padding-left: var(--space-4); padding-right: calc(100% - var(--drawer-w) - var(--rail-w)); padding-bottom: var(--space-5); }

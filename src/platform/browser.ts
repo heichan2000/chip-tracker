@@ -1,4 +1,7 @@
-import type { Native, SavedPhoto } from './native';
+import type { Native, SavedPhoto, XlsxSheet } from './native';
+
+/** The stand-in shared folder of `?tabs=1`: this browser's storage, shared by its tabs. */
+export const BROWSER_FOLDER = 'Browser storage (shared by this browser’s tabs)';
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
@@ -15,6 +18,9 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 /** Playwright can stand in for the camera: `window.__cameraScan = async () => 'CODE'`. */
 const cameraStub = () => (globalThis as { __cameraScan?: () => Promise<string | null> }).__cameraScan;
 
+/** Playwright can stand in for the laptop's Excel file: `window.__saveWorkbook = async (sheets) => {}`. */
+const workbookStub = () => (globalThis as { __saveWorkbook?: (sheets: XlsxSheet[]) => Promise<void> }).__saveWorkbook;
+
 /**
  * Browser dev and Playwright. No snapshots, camera scan or xlsx files; photos live in memory as
  * object URLs for the session.
@@ -26,6 +32,29 @@ export function createBrowserNative(): Native {
     device: 'browser',
     async sqliteVersion() {
       return 'sql.js';
+    },
+    async deviceName() {
+      return null;
+    },
+    pickSyncFile: () =>
+      new Promise((resolve) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.ctsync';
+        input.addEventListener('change', async () => {
+          const f = input.files?.[0];
+          resolve(f ? { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) } : null);
+        });
+        input.addEventListener('cancel', () => resolve(null));
+        input.click();
+      }),
+    async saveSyncFile(fileName, bytes) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes as unknown as BlobPart], { type: 'application/octet-stream' }));
+      a.download = fileName;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      return true;
     },
     async snapshot() {
       return null;
@@ -63,6 +92,18 @@ export function createBrowserNative(): Native {
       return null;
     },
     xlsxAvailable: false,
+    async saveWorkbook(sheets) {
+      const stub = workbookStub();
+      if (!stub) throw new Error('The Excel file works in the laptop app.');
+      return stub(sheets);
+    },
+    async workbookPath() {
+      return 'Browser preview';
+    },
+    async openWorkbookFolder() {},
+    get workbookAvailable() {
+      return workbookStub() != null;
+    },
     vibrate(ms: number) {
       try {
         globalThis.navigator?.vibrate?.(ms);

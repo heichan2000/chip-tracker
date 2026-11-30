@@ -13,6 +13,7 @@
  * - Commands throw `DataError` (./errors.ts) with a `code` the UI can switch on.
  */
 import type { SavedPhoto, XlsxSheet } from '../platform/native';
+import type { ExcelSave } from './excelSave';
 
 // ---------- IDs ----------
 
@@ -94,6 +95,8 @@ export interface ChoiceOption {
   key: string;
   label: string;
   hidden: boolean;
+  /** An old key, logged before sync, that stands for the item with this key. Always hidden. */
+  aliasOf?: string;
 }
 
 /** One field definition, as the field-type registry renders it. */
@@ -702,7 +705,7 @@ export interface FinalInspectionResult {
 
 // ---------- Chips, detail, scan ----------
 
-export type ChipGroup = 'all' | 'in_progress' | 'rework' | 'done' | 'fail_reject';
+export type ChipGroup = 'all' | 'in_progress' | 'rework' | 'done' | 'fail_reject' | 'card';
 
 export interface ChipsFilter {
   chipTypeId?: ChipTypeId | 'all';
@@ -721,6 +724,8 @@ export interface ChipRow {
   /** "FX-LP-01 · slot 1 · 41.8 µm left", "Rework · waiting to mount", … */
   now: string;
   updatedAt: string;
+  /** An open sync card is on this chip. */
+  card: boolean;
 }
 
 export interface ChipsView {
@@ -761,6 +766,14 @@ export interface TimelineItem {
   /** mounted: the run and this chip's passes on it. */
   runId?: RunId;
   passes?: TimelinePass[];
+  /** G8, a chip event: its id, where it was logged, and how the merge counts it (only applied events count). */
+  eventId?: string;
+  device?: string;
+  mergeState?: 'applied' | 'duplicate' | 'conflict' | 'waiting' | 'invalid';
+  /** A duplicate: the operator of the event it repeats ("Same as Arjun's"). */
+  duplicateOf?: string | null;
+  /** A side of an open sync card: the card's key. */
+  cardKey?: string | null;
 }
 
 export interface PhotoView {
@@ -794,6 +807,8 @@ export interface ChipDetailView {
   photos: PhotoView[];
   /** Values logged at per-chip steps (latest visit), by step. */
   steps: { role: StepRole; name: string; values: FieldValueView[] }[];
+  /** The open sync card on this chip (two outcomes, or deleted then logged), else null. */
+  card: string | null;
 }
 
 export type ScanResult =
@@ -886,11 +901,198 @@ export interface Operator {
 export interface OperatorsView {
   /** The device's pick; null until someone picks (then every command fails with operator_required). */
   current: Operator | null;
+  /** When this device last picked `current` (first pick, Switch, or "Yes, it's me"); null if never. Device-local, never synced. */
+  confirmedAt: string | null;
   /** Shown operators: the most recent loggers first, then by name. */
   list: Operator[];
 }
 
 // ---------- Settings ----------
+
+/** A sync conflict. `detail` holds both sides with device, operator and time; `choices` are what resolveCard takes. */
+export interface SyncCard {
+  key: string;
+  kind: 'register' | 'fork' | 'value' | 'deleted';
+  tbl: string;
+  rowId: string;
+  col: string | null;
+  detail: Record<string, unknown>;
+  choices: string[];
+}
+
+/** Who logged one side of a card, where and when (G1, G5). operator: null for rows logged before operators. */
+export interface SyncWho {
+  device: string;
+  operator: string | null;
+  at: string;
+}
+
+/** One way a card can go. `choice` is what resolveCard takes; `stands` marks the side that counts until someone picks. */
+interface SyncSideBase {
+  choice: string;
+  stands: boolean;
+}
+
+/** A chip's story forked: two results logged on the same state (boards 16, 19). */
+export interface SyncForkSide extends SyncSideBase {
+  /** "Final inspection · Pass", "Removed after pass 4 · Rework". */
+  label: string;
+  /** For the buttons: "Keep Pass". */
+  short: string;
+  /** What it does to the chip: pass, rework or fail; other for any other step. */
+  tone: 'pass' | 'rework' | 'fail' | 'other';
+  /** The event type, for the screen's "If kept" line. */
+  type: string;
+  reason: string | null;
+  /** The event and its duplicates on other devices. */
+  events: SyncWho[];
+  /** G6: what was logged after it on this side, oldest first. */
+  then: string[];
+  /** G6: the picks that chose this side. */
+  picks: SyncWho[];
+}
+
+/** One reading fixed two ways (board 17). */
+export interface SyncValueSide extends SyncSideBase {
+  value: string;
+  num: number | null;
+  heads: SyncWho[];
+  /** A pass reading: what the pass would remove from this chip, and its average, with this value. */
+  removal: number | null;
+  passAverage: number | null;
+}
+
+/** A value people set, set two ways (boards 18, 20). */
+export interface SyncRegisterSide extends SyncSideBase {
+  value: string;
+  heads: SyncWho[];
+  /** A setup version: "From the LPDN2 template" or "Made on Jin's phone", and the chips logged with it. */
+  origin: string | null;
+  chips: number | null;
+}
+
+export type SyncCardView =
+  | {
+      kind: 'fork';
+      key: string;
+      at: string;
+      chipId: ChipId;
+      chipCode: string;
+      chipType: string;
+      /** What both sides were logged after ("Stand By (pass 8, FX-ICE-02 slot 4)"); null when they are the chip's first events. */
+      after: string | null;
+      how: 'provisional' | 'picked' | 'picks disagree';
+      sides: SyncForkSide[];
+    }
+  | { kind: 'value'; key: string; at: string; chipId: ChipId | null; chipCode: string | null; what: string; field: string; unit: string | null; old: string | null; sides: SyncValueSide[] }
+  | {
+      kind: 'register';
+      key: string;
+      at: string;
+      /** "FX-LP-02", "LPDN2". */
+      what: string;
+      /** "slots", "current setup version", "name". */
+      field: string;
+      chipType: string | null;
+      setup: boolean;
+      /** A fixture: how many runs it has, so the screen can say whether a pick changes logged data. */
+      runs: number | null;
+      sides: SyncRegisterSide[];
+      /** A setup version card: every version of the chip type, with where it was made. */
+      history: { version: string; madeOn: string; at: string }[] | null;
+    }
+  | {
+      kind: 'deleted';
+      key: string;
+      at: string;
+      chipId: ChipId;
+      chipCode: string;
+      chipType: string;
+      deleted: SyncWho & { sawUpTo: string | null };
+      after: SyncWho & { label: string };
+      sides: SyncSideBase[];
+    };
+
+/** A file Sync status names: waiting for Box, damaged, held for a newer schema, or failed to merge. */
+export interface SyncFileView {
+  path: string;
+  error: string | null;
+  /** The label of the device whose rows it holds, and those outbox rows ("DESK-3 rows 641 to 702"); null for an unknown name. */
+  device: string | null;
+  from: number | null;
+  to: number | null;
+}
+
+/** What importing a phone file did (G9, board 23). */
+export interface SyncImportResult {
+  result: 'applied' | 'already imported' | 'held' | 'error';
+  /** Why it could not be merged; null otherwise. */
+  error: string | null;
+  /** Whose rows the file holds, and which ("rows 413 to 498"); null when the file can't be read. */
+  device: string | null;
+  deviceId: string | null;
+  from: number | null;
+  to: number | null;
+  rows: number | null;
+  /** Rows that went in, rows that still wait for earlier rows, and the cards this import opened. */
+  inserted: number;
+  waiting: number;
+  newCards: number;
+  /** A copy is in the Box folder for the other laptops. */
+  relayed: boolean;
+  at: string;
+}
+
+/** A device this one has read (G4), or this one. */
+export interface SyncDevice {
+  id: string;
+  label: string;
+  me: boolean;
+  /** self: this device. folder: its own files in the Box folder. file: a phone's files, imported on a laptop. */
+  via: 'self' | 'folder' | 'file';
+  /** via file: the label of the laptop that imported them. */
+  importedOn: string | null;
+  /** self: the last publish. Others: when the last of their files was merged here. */
+  lastAt: string | null;
+  /** self: rows published. Others: their rows merged here. */
+  rows: number;
+}
+
+/** Sync status (design sections 4 and 11). Information only: nothing waits on a gap or a damaged file. */
+export interface SyncStatus {
+  /** 'none': no shared folder picked (the phone, a new laptop). 'missing': picked, but it can't be listed (Box signed out, folder gone). */
+  folder: 'ok' | 'missing' | 'none';
+  /** The Box folder picked on this device (a local setting), or null. */
+  folderPath: string | null;
+  deviceId: string;
+  /** This device's label (G1): what every record and every other device shows for it. */
+  deviceLabel: string;
+  /** G3: the last publish to the folder, the last file merged from another device, the last saved phone export. */
+  lastPublishAt: string | null;
+  lastMergeAt: string | null;
+  lastExportAt: string | null;
+  /** G4: this device first, then every device it has read, by label. */
+  devices: SyncDevice[];
+  epoch: string;
+  /** The last outbox row, and how far files and exports have taken them. */
+  outbox: number;
+  publishedTo: number;
+  exportedTo: number;
+  /** Rows that wait for their parents, e.g. "4 rows wait for rows from Jin's phone". */
+  parked: number;
+  cards: number;
+  waiting: SyncFileView[];
+  damaged: SyncFileView[];
+  held: SyncFileView[];
+  errors: SyncFileView[];
+  /** Box conflict copies, partial files and anything else that is not a sync file. */
+  ignored: number;
+  /** "Waiting for Jin's phone rows 301 to 412". */
+  gaps: { device: string; label: string; epoch: string; from: number; to: number }[];
+  /** How far the newest stamps from other devices are ahead of this clock (a warning over 5 min). */
+  filesAheadMs: number;
+  log: string[];
+}
 
 export interface Settings {
   motion: boolean;
@@ -928,7 +1130,7 @@ export interface DataAdapter {
   createChipTypeFromTemplate(templateKey: string): Promise<ChipTypeId>;
   listChipTypes(): Promise<ChipTypeSummary[]>;
   /** Current setup (or a given version) with steps, phases, fields, lists, fixtures. */
-  getSetup(chipTypeId: ChipTypeId, version?: number): Promise<SetupView>;
+  getSetup(chipTypeId: ChipTypeId, version?: number | SetupVersionId): Promise<SetupView>;
   /** Applies setup edits as one new version. Old records keep their version. */
   saveSetup(chipTypeId: ChipTypeId, changes: SetupChange[], notes?: string): Promise<{ version: number; versionId: SetupVersionId }>;
   addFixture(chipTypeId: ChipTypeId, label: string, slots: number): Promise<FixtureId>;
@@ -985,7 +1187,7 @@ export interface DataAdapter {
   operators(): Promise<OperatorsView>;
   /** Adds a name (or finds the same name, any case or spacing); returns its id. Does not pick it. */
   addOperator(name: string): Promise<OperatorId>;
-  /** The device's pick, remembered until someone switches. */
+  /** The device's pick, remembered until someone switches. Picking the same name again confirms it (confirmedAt). */
   setOperator(id: OperatorId): Promise<void>;
   /** Hidden operators leave the picker; their names stay on their records. */
   setOperatorHidden(id: OperatorId, hidden: boolean): Promise<void>;
@@ -995,4 +1197,28 @@ export interface DataAdapter {
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   /** One sheet per chip type (chips × fields, reason, final result), one passes sheet per chip type, Events, Edits, raw values, field definitions. */
   buildExportSheets(): Promise<XlsxSheet[]>;
+  /** The Excel file this laptop keeps: its end-of-day save, and how the last save went. */
+  excelSave(): Promise<ExcelSave>;
+  setExcelSave(patch: { auto?: boolean; at?: string }): Promise<ExcelSave>;
+  /** Replaces that file with all current data. A failed write is the result's `error`, never a rejection. */
+  saveExcel(): Promise<ExcelSave>;
+
+  // Sync (docs/2026-11-24-sync-and-operators-design.md). Screens need designs first (rule 6).
+  /** Open conflicts: two heads of a register or a correction, a fork in a chip's story, a chip logged on after a delete. */
+  syncCards(): Promise<SyncCard[]>;
+  /** The open cards as the Sync cards screen shows them (G5 to G7): chip codes, labels, operators and every side, newest first. */
+  syncCardsView(): Promise<SyncCardView[]>;
+  /** Resolves a card with one of its choices. The choice is a fact, so every device closes the card when it merges it. */
+  resolveCard(key: string, choice: string): Promise<void>;
+  syncStatus(): Promise<SyncStatus>;
+  /** Publish this device's new rows to the shared folder and merge every file not read yet. */
+  syncNow(): Promise<SyncStatus>;
+  /** Phone: the rows since the last export (or everything). `save` hands the file to the share sheet; the export only counts when it returns true. */
+  exportSyncFile(opts: { everything?: boolean; save: (fileName: string, bytes: Uint8Array) => Promise<boolean> }): Promise<{ saved: boolean; rows: number }>;
+  /** Laptop: import a phone file, relay it to the shared folder and merge it. Importing again is safe. */
+  importSyncFile(bytes: Uint8Array): Promise<SyncImportResult>;
+  /** Browser dev and tests only: keeps the path, opens it and syncs. Null forgets it. The installed app has no shared folder and rejects a path. */
+  setSyncFolder(path: string | null): Promise<SyncStatus>;
+  /** Setup › Sync › This laptop: the label every device shows for this one (G1). */
+  setDeviceLabel(label: string): Promise<void>;
 }

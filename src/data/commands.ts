@@ -2,13 +2,14 @@
  * Pure planners: (current state, input) → the statements of one transaction.
  * The adapter loads the state, calls one planner and runs `transport.tx` once.
  */
-import { sync, touched, type Ctx } from './ctx';
+import { stamped, sync, touched, type Ctx } from './ctx';
 import { fail } from './errors';
+import { ids, nameKey } from './identity';
 import { transition, type TransitionName } from './lifecycle';
 import type { ChipData, RunData } from './queries';
 import { lastPassNo, runningSlots } from './queries';
 import { listFor, stepOf, type Recipe, type Setup } from './setup';
-import { insert, update } from './sql';
+import { insert, set, update } from './sql';
 import type { Row, SqlValue, Statement } from './transport';
 import type {
   CheckInInput,
@@ -43,7 +44,7 @@ interface EventExtra {
 }
 
 /** One status change: validates the transition, writes chip_events and the new status. */
-export function planTransition(ctx: Ctx, chip: { id: ChipId; status: ChipStatus | null }, name: TransitionName, extra: EventExtra = {}): { to: ChipStatus; statements: Statement[] } {
+export function planTransition(ctx: Ctx, chip: { id: ChipId; status: ChipStatus | null }, name: TransitionName, versionId: string, extra: EventExtra = {}): { to: ChipStatus; statements: Statement[] } {
   const to = transition(chip.status, name, extra.reasonKey ?? null);
   const set: Record<string, SqlValue> = { status: to, ...touched(ctx) };
   if (extra.place === 'clear') Object.assign(set, { run_id: null, slot: null });
@@ -62,6 +63,7 @@ export function planTransition(ctx: Ctx, chip: { id: ChipId; status: ChipStatus 
       pass_no: extra.passNo ?? null,
       step_record_id: extra.stepRecordId ?? null,
       at: ctx.now,
+      setup_version_id: versionId,
       ...sync(ctx),
     }),
   ];
@@ -83,8 +85,8 @@ function stepFields(setup: Setup, scope: FieldScope, role: FieldDef['stepRole'])
   return setup.fields.filter((f) => f.scope === scope && f.stepRole === role && f.type !== 'calc');
 }
 
-function newRecord(ctx: Ctx, setup: Setup, r: { kind: string; parentId?: string | null; chipId?: string | null; defKey?: string | null; seq?: number | null }): { id: string; statement: Statement } {
-  const id = ctx.id();
+function newRecord(ctx: Ctx, setup: Setup, r: { id?: string; kind: string; parentId?: string | null; chipId?: string | null; defKey?: string | null; seq?: number | null }): { id: string; statement: Statement } {
+  const id = r.id ?? ctx.id();
   return {
     id,
     statement: insert('records', {
@@ -102,11 +104,11 @@ function newRecord(ctx: Ctx, setup: Setup, r: { kind: string; parentId?: string 
 }
 
 function newChip(ctx: Ctx, setup: Setup, code: string, name: string | null, status: ChipStatus): { id: ChipId; statements: Statement[] } {
-  const rec = newRecord(ctx, setup, { kind: 'chip' });
-  return {
-    id: rec.id as ChipId,
-    statements: [rec.statement, insert('chips', { record_id: rec.id, chip_code: code, chip_name: name, status, run_id: null, slot: null, recipe_id: null, ...touched(ctx) })],
-  };
+  // A chip's id comes from its code (design section 3), so two devices that check one chip in hold one chip.
+  const rec = newRecord(ctx, setup, { id: ids.chip(code), kind: 'chip' });
+  const statements = [rec.statement, insert('chips', { record_id: rec.id, chip_code: code, chip_name: name, status, run_id: null, slot: null, recipe_id: null, ...stamped(ctx) }), set(ctx, 'chips', rec.id, 'chip_code', code)];
+  if (name != null) statements.push(set(ctx, 'chips', rec.id, 'chip_name', name));
+  return { id: rec.id as ChipId, statements };
 }
 
 // ---------- Expected list import ----------
@@ -135,24 +137,30 @@ export function parseExpectedCells(cells: (string | number | null)[][]): { colum
   return { column, headerMatched: hit >= 0, codes, blanks };
 }
 
-export function planImport(ctx: Ctx, setup: Setup, listName: string, codes: string[], known: Set<string>): { statements: Statement[]; imported: string[]; duplicates: number } {
-  const listId = ctx.id();
-  const out: Statement[] = [insert('expected_lists', { id: listId, chip_type_id: setup.chipType.id, name: listName.trim() || 'Expected list', imported_at: ctx.now, ...sync(ctx) })];
-  const seen = new Set(known);
+/**
+ * An expected list is the file (design section 3): its id comes from its codes in file order, and every
+ * code gets its row at its position, known to this device or not. Only an unknown code gets a new chip.
+ * known: chip ids by nameKey(code).
+ */
+export function planImport(ctx: Ctx, setup: Setup, listName: string, codes: string[], known: Map<string, ChipId>): { statements: Statement[]; imported: string[]; duplicates: number } {
+  const inFile = new Set<string>();
+  const unique = codes.filter((c) => !inFile.has(nameKey(c)) && !!inFile.add(nameKey(c)));
+  const listId = ids.expectedList(setup.chipType.id, unique);
+  const name = listName.trim() || 'Expected list';
+  const out: Statement[] = [insert('expected_lists', { id: listId, chip_type_id: setup.chipType.id, name, imported_at: ctx.now, ...sync(ctx) }), set(ctx, 'expected_lists', listId, 'name', name)];
   const imported: string[] = [];
-  let duplicates = 0;
-  for (const code of codes) {
-    const k = code.toLowerCase();
-    if (seen.has(k)) {
-      duplicates++;
-      continue;
+  let duplicates = codes.length - unique.length;
+  unique.forEach((code, i) => {
+    let chipId = known.get(nameKey(code));
+    if (chipId) duplicates++;
+    else {
+      const chip = newChip(ctx, setup, code, null, 'expected');
+      chipId = chip.id;
+      out.push(...chip.statements, ...planTransition(ctx, { id: chip.id, status: null }, 'expect', setup.versionId).statements);
+      imported.push(code);
     }
-    seen.add(k);
-    const chip = newChip(ctx, setup, code, null, 'expected');
-    out.push(...chip.statements, ...planTransition(ctx, { id: chip.id, status: null }, 'expect').statements);
-    out.push(insert('expected_chips', { id: ctx.id(), list_id: listId, chip_id: chip.id, position: imported.length + 1, checked_in_at: null, ...sync(ctx) }));
-    imported.push(code);
-  }
+    out.push(insert('expected_chips', { id: ids.expectedChip(listId, chipId), list_id: listId, chip_id: chipId, position: i + 1, checked_in_at: null, ...sync(ctx) }));
+  });
   return { statements: out, imported, duplicates };
 }
 
@@ -171,7 +179,8 @@ export function planCheckIn(ctx: Ctx, setup: Setup, existing: ChipData | null, e
   if (existing) {
     chipId = existing.id;
     from = existing.status;
-    if (input.chipName != null) out.push(update('chips', { chip_name: input.chipName, ...touched(ctx) }, { record_id: chipId }));
+    if (existing.deleted) out.push(set(ctx, 'records', chipId, 'deleted', 0));
+    if (input.chipName != null) out.push(set(ctx, 'chips', chipId, 'chip_name', input.chipName));
   } else {
     const to = transition(null, name, reasonKey);
     const chip = newChip(ctx, setup, code, input.chipName ?? null, to);
@@ -181,7 +190,7 @@ export function planCheckIn(ctx: Ctx, setup: Setup, existing: ChipData | null, e
   const step = newRecord(ctx, setup, { kind: 'step', parentId: chipId, chipId, defKey: stepOf(setup, 'check_in').stableKey });
   out.push(step.statement);
   out.push(...planNewValues(ctx, step.id as RecordId, defMap(stepFields(setup, 'step', 'check_in')), input.values));
-  const t = planTransition(ctx, { id: chipId, status: from }, name, { reasonKey, stepRecordId: step.id as RecordId });
+  const t = planTransition(ctx, { id: chipId, status: from }, name, setup.versionId, { reasonKey, stepRecordId: step.id as RecordId });
   out.push(...t.statements);
   if (expectedRowId) out.push(update('expected_chips', { checked_in_at: ctx.now, ...touched(ctx) }, { id: expectedRowId }));
   return { chipId, stepRecordId: step.id as RecordId, status: t.to, statements: out };
@@ -208,13 +217,14 @@ export function planStartRun(
   const runId = run.id as RunId;
   const out: Statement[] = [
     run.statement,
-    insert('runs', { id: runId, fixture_id: fixture.id, chip_type_id: setup.chipType.id, recipe_id: recipe?.id ?? null, phase_key: firstPhase, started_at: ctx.now, ended_at: null, ...touched(ctx) }),
+    insert('runs', { id: runId, fixture_id: fixture.id, chip_type_id: setup.chipType.id, recipe_id: recipe?.id ?? null, phase_key: firstPhase, started_at: ctx.now, ended_at: null, ...stamped(ctx) }),
   ];
+  if (firstPhase) out.push(set(ctx, 'runs', runId, 'phase_key', firstPhase));
   for (const p of placed) {
     const chip = chips.get(p.id) ?? fail('not_found', 'chip not found');
     if (chip.chipTypeId !== setup.chipType.id) fail('invalid_input', `${chip.code} is not a ${setup.chipType.name} chip`);
-    out.push(insert('run_slots', { run_id: runId, slot: p.slot, chip_id: p.id, off_status: null, off_after_pass: null, off_at: null, ...touched(ctx) }));
-    out.push(...planTransition(ctx, { id: chip.id, status: chip.status }, 'mount', { runId, slot: p.slot, place: { runId, slot: p.slot, recipeId: recipe?.id ?? null } }).statements);
+    out.push(insert('run_slots', { run_id: runId, slot: p.slot, chip_id: p.id, off_status: null, off_after_pass: null, off_at: null, ...stamped(ctx) }));
+    out.push(...planTransition(ctx, { id: chip.id, status: chip.status }, 'mount', setup.versionId, { runId, slot: p.slot, place: { runId, slot: p.slot, recipeId: recipe?.id ?? null } }).statements);
   }
   return { runId, statements: out, chips: placed.length };
 }
@@ -260,7 +270,7 @@ export function planPass(
     const rec = newRecord(ctx, setup, { kind: 'slot_reading', parentId: pass.id, chipId: s.chipId, seq: r.slot });
     out.push(rec.statement, ...planNewValues(ctx, rec.id as RecordId, slotDefs, r.values));
   }
-  out.push(update('runs', { phase_key: input.phaseKey, ...touched(ctx) }, { id: run.id }));
+  if (run.phaseKey !== input.phaseKey) out.push(set(ctx, 'runs', run.id, 'phase_key', input.phaseKey));
   return { passId: pass.id as PassId, passNo, statements: out };
 }
 
@@ -282,7 +292,7 @@ export function planUnmount(ctx: Ctx, run: RunData, chips: Map<ChipId, ChipData>
     if (except.has(s.slot)) continue;
     const chip = chips.get(s.chipId) ?? fail('not_found', 'chip not found');
     out.push(planOff(ctx, run, s.slot, 'unmounted'));
-    out.push(...planTransition(ctx, chip, 'unmount', { runId: run.id, slot: s.slot, passNo: lastPassNo(run) || null, place: 'clear' }).statements);
+    out.push(...planTransition(ctx, chip, 'unmount', run.setupVersionId, { runId: run.id, slot: s.slot, passNo: lastPassNo(run) || null, place: 'clear' }).statements);
     moved++;
   }
   out.push(planEndRun(ctx, run));
@@ -305,7 +315,7 @@ export function planRemove(ctx: Ctx, setup: Setup, run: RunData, chips: Map<Chip
   const name: TransitionName = input.outcome === 'stand_by' ? 'stand_by' : input.outcome === 'rework' ? 'remove_rework' : 'remove_fail';
   const reasonKey = input.outcome === 'stand_by' ? null : (input.reasonKey ?? null);
   checkReason(setup, 'fail_reason', reasonKey);
-  const t = planTransition(ctx, chip, name, { reasonKey, note: input.note ?? null, runId: run.id, slot: input.slot, passNo: lastPassNo(run) || null, place: 'clear' });
+  const t = planTransition(ctx, chip, name, setup.versionId, { reasonKey, note: input.note ?? null, runId: run.id, slot: input.slot, passNo: lastPassNo(run) || null, place: 'clear' });
   const out: Statement[] = [planOff(ctx, run, input.slot, input.outcome), ...t.statements];
   const left = runningSlots(run).filter((s) => s.slot !== input.slot);
   let runEnded = false;
@@ -331,7 +341,7 @@ export function planFinal(ctx: Ctx, setup: Setup, chip: ChipData, input: FinalIn
   checkReason(setup, 'fail_reason', reasonKey);
   const step = newRecord(ctx, setup, { kind: 'step', parentId: chip.id, chipId: chip.id, defKey: stepOf(setup, 'final').stableKey });
   const out: Statement[] = [step.statement, ...planNewValues(ctx, step.id as RecordId, defMap(stepFields(setup, 'step', 'final')), input.values)];
-  const t = planTransition(ctx, chip, name, { reasonKey, stepRecordId: step.id as RecordId });
+  const t = planTransition(ctx, chip, name, setup.versionId, { reasonKey, stepRecordId: step.id as RecordId });
   out.push(...t.statements);
   return { statements: out, status: t.to };
 }
@@ -368,7 +378,8 @@ export function planCorrections(ctx: Ctx, targets: (CorrectionTarget & { recordK
     const old = t.existing?.row;
     const defId = t.existing?.fieldDefId ?? t.def.id;
     if (t.existing) out.push(update('field_values', { ...next, ...touched(ctx) }, { record_id: t.recordId, field_def_id: defId }));
-    else out.push(insert('field_values', { record_id: t.recordId, field_def_id: defId, ...next, planned_num: null, planned_text: null, deviation_reason: null, ...touched(ctx) }));
+    // A first value for a blank field is a correction: the edit below is the fact, this row only caches it.
+    else out.push(insert('field_values', { record_id: t.recordId, field_def_id: defId, ...next, planned_num: null, planned_text: null, deviation_reason: null, updated_at: ctx.now, device_id: ctx.deviceId, operator_id: ctx.operatorId }, { cache: true }));
     out.push(
       insert('value_edits', {
         id: ctx.id(),
@@ -383,6 +394,7 @@ export function planCorrections(ctx: Ctx, targets: (CorrectionTarget & { recordK
         edited_at: ctx.now,
         device_id: ctx.deviceId,
         operator_id: ctx.operatorId,
+        hlc: ctx.hlc(),
       }),
     );
     if (!touchedRecords.has(t.recordId)) {
