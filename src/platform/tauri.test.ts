@@ -65,4 +65,33 @@ describe('createTauriNative', () => {
     );
     expect(calls.at(-1)).toEqual(['photo_path', { relPath: 'photos/ab.jpg' }]);
   });
+
+  it('has no camera scan on Windows and never touches the mobile-only plugins', async () => {
+    vi.stubGlobal('navigator', {
+      userAgent:
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0',
+    });
+    try {
+      const native = createTauriNative();
+      expect(native.cameraScanAvailable).toBe(false);
+      await expect(native.scanBarcode()).resolves.toBeNull();
+      const scanner = await import('@tauri-apps/plugin-barcode-scanner');
+      const app = await import('@tauri-apps/api/app');
+      expect(scanner.requestPermissions).not.toHaveBeenCalled();
+      expect(scanner.scan).not.toHaveBeenCalled();
+      expect(app.onBackButtonPress).not.toHaveBeenCalled();
+      expect(calls).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('offers camera scan in the Android WebView', () => {
+    vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 Chrome/142.0 Mobile Safari/537.36' });
+    try {
+      expect(createTauriNative().cameraScanAvailable).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

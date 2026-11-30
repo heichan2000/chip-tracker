@@ -1,21 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
 import { version } from '../../package.json';
 import { useApp } from '../app/AppContext';
+import { useIsLaptop } from '../app/layout';
+import { useOperator } from '../app/operator';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
-import type { ChipTypeId } from '../data';
-import type { SnapshotInfo } from '../platform/native';
+import type { ChipTypeId, OperatorId } from '../data';
+import { ExcelFile } from '../laptop/ExcelFile';
+import { deviceNoun, type SnapshotInfo } from '../platform/native';
 import { Body, Button, Caption, Field, Hint, KV, Panel, Row, SaveButton, Screen, Segmented, ToggleRow, useHaptic, useToast } from '../ui';
 import { BarcodeInput, formatWhen, localDay } from './lookupParts';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function Settings(_props: ScreenProps<'Settings'>) {
-  const { settings, setSettings } = useApp();
+  const { settings, setSettings, native } = useApp();
+  const laptop = useIsLaptop() || native.device === 'laptop';
   return (
-    <Screen title="Settings" sub="Backup, export, scanner, display" back>
+    <Screen title="Settings" sub={laptop ? 'Backup, export, scanner, display' : 'Sync, backup, export, scanner'} back>
       <Body>
+        {!laptop && <PhoneSync />}
+        <WhoIsLoggingPanel />
         <Backup />
+        {native.workbookAvailable && <ExcelFile />}
         <Excel />
         <Panel title="Scanner" delay={2}>
           <ScannerTest />
@@ -27,7 +34,7 @@ export function Settings(_props: ScreenProps<'Settings'>) {
           </ToggleRow>
         </Panel>
         <Panel title="Display" delay={3}>
-          <ToggleRow on={settings.motion} onChange={(motion) => setSettings({ motion })} sub="Also off when the phone asks for reduced motion">
+          <ToggleRow on={settings.motion} onChange={(motion) => setSettings({ motion })} sub={`Also off when ${native.device === 'laptop' ? 'Windows' : 'the phone'} asks for reduced motion`}>
             Motion and transitions
           </ToggleRow>
         </Panel>
@@ -43,6 +50,43 @@ export function Settings(_props: ScreenProps<'Settings'>) {
   );
 }
 
+/**
+ * The phone joins the laptops by file (design section 9; sync-v1 board 24, Jin's answer 6: no per-kind
+ * breakdown). The export counts only once the file is saved: cancel and the rows stay new.
+ */
+function PhoneSync() {
+  const { adapter, native } = useApp();
+  const toast = useToast();
+  const status = useView((a) => a.syncStatus(), []);
+  const s = status.data;
+  const fresh = s ? Math.max(0, s.outbox - s.exportedTo) : 0;
+  const exportFile = async (everything: boolean) => {
+    try {
+      let name = '';
+      const r = await adapter.exportSyncFile({ everything, save: (n, bytes) => ((name = n), native.saveSyncFile(n, bytes)) });
+      toast(r.saved ? `✓ Saved ${name}` : 'Export cancelled · the rows stay new');
+      status.reload();
+    } catch (e) {
+      toast(message(e));
+    }
+  };
+  return (
+    <Panel title="Sync with the laptops" right={<span className="ok">BY FILE</span>}>
+      <KV k="Last export" v={s?.lastExportAt ? formatWhen(s.lastExportAt) : '—'} />
+      <KV k="New since then" v={<><b className="amb">{fresh}</b> rows</>} />
+      <div className="stack mt">
+        <Button full onClick={() => void exportFile(false)} disabled={!s || fresh === 0}>
+          EXPORT CHANGES · {fresh} ROWS
+        </Button>
+        <Button variant="secondary" className="wfull" onClick={() => void exportFile(true)} disabled={!s || s.outbox === 0}>
+          EXPORT EVERYTHING · {s?.outbox ?? 0} ROWS
+        </Button>
+      </div>
+      <p className="cap mt">Saves a file for a laptop to import in Setup › Sync. Use a USB cable or drive. Export everything when a laptop says rows from this phone are missing.</p>
+    </Panel>
+  );
+}
+
 /** Snapshots on the phone: list, back up, copy out, restore. The browser build has none. */
 function useSnapshots() {
   const { native } = useApp();
@@ -55,6 +99,57 @@ function useSnapshots() {
   }, [native]);
   useEffect(reload, [reload]);
   return { list, reload };
+}
+
+/**
+ * Who's logging on this device, and the operators it knows. Every record saved here carries the picked
+ * name until someone switches. Hiding takes a name off the picker; its records keep it. design: laptop-v1 board 11.
+ */
+function WhoIsLoggingPanel() {
+  const { adapter } = useApp();
+  const toast = useToast();
+  const { view, switchOperator } = useOperator();
+  const hide = async (id: OperatorId, name: string) => {
+    try {
+      await adapter.setOperatorHidden(id, true);
+      toast(`${name} is off the picker. Their records keep the name.`);
+    } catch (e) {
+      toast(message(e));
+    }
+  };
+  return (
+    <Panel title="Who's logging" right={view ? `${view.list.length} ${view.list.length === 1 ? 'OPERATOR' : 'OPERATORS'} · NAMES, NOT LOGINS` : undefined}>
+      <div className="withbtn">
+        <div style={{ flex: 1 }}>
+          <KV k="Logging as" v={view?.current?.name ?? '—'} />
+        </div>
+        <Button variant="secondary" onClick={switchOperator}>
+          SWITCH
+        </Button>
+      </div>
+      {view?.list.map((o) => (
+        <Row
+          key={o.id}
+          title={o.name}
+          sub={o.lastAt ? `Last logged ${formatWhen(o.lastAt)}` : 'Not logged yet'}
+          right={
+            o.id === view.current?.id ? (
+              <span className="cap">NOW</span>
+            ) : (
+              <button type="button" className="chip" aria-label={`Hide ${o.name}`} onClick={() => void hide(o.id, o.name)}>
+                HIDE
+              </button>
+            )
+          }
+        />
+      ))}
+      <div className="mt">
+        <Button variant="ghost" onClick={switchOperator}>
+          + ADD OPERATOR
+        </Button>
+      </div>
+    </Panel>
+  );
 }
 
 function Backup() {
@@ -119,7 +214,7 @@ function Backup() {
             </div>
           )}
           {restoring && restoring !== 'pick' && <ConfirmRestore s={restoring} onCancel={() => setRestoring(null)} />}
-          <Caption>Snapshots are kept on this phone: the newest 10 plus one per week.</Caption>
+          <Caption>Snapshots are kept on {deviceNoun(native.device)}: the newest 10 plus one per week.</Caption>
         </>
       ) : (
         <div className="mt">
@@ -209,13 +304,14 @@ function Excel() {
 }
 
 function ScannerTest() {
+  const { native } = useApp();
   const haptic = useHaptic();
   const [text, setText] = useState('');
   const [reads, setReads] = useState<string[]>([]);
   const last = reads[0];
   return (
     <div>
-      <Field label="Test the USB-C scanner">
+      <Field label={native.device === 'laptop' ? 'Test the USB scanner' : 'Test the USB-C scanner'}>
         {(id) => (
           <BarcodeInput
             id={id}
@@ -243,10 +339,10 @@ function Privacy() {
   const { native } = useApp();
   return (
     <Panel title="Privacy" delay={4}>
-      <KV k="Data location" v={native.kind === 'tauri' ? 'This phone only' : 'This browser tab only'} />
+      <KV k="Data location" v={`${deviceNoun(native.device).replace(/^t/, 'T')} only`} />
       <KV k="Cloud features" v="OFF" />
       <div className="mt">
-        <Caption>Nothing leaves the phone unless you export it or turn on a cloud feature later.</Caption>
+        <Caption>Nothing leaves {deviceNoun(native.device)} unless you export it or turn on a cloud feature later.</Caption>
       </div>
     </Panel>
   );

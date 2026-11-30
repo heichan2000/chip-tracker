@@ -8,13 +8,13 @@ import { Body, Button, Caption, CountLead, DividerLabel, IconButton, Panel, Row,
 const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
 
 /** "2026-11-23" → "Mon Nov 23" (local date, no time zone shift). */
-function dayLabel(iso: string): string {
+export function dayLabel(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y!, m! - 1, d!).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
 }
 
 /** What each route step opens and its one-line description. Step names come from the setup. */
-const STEP: Record<StepRole, { screen: ScreenId; sub: (h: HomeView) => string; waiting: string }> = {
+export const STEP: Record<StepRole, { screen: ScreenId; sub: (h: HomeView) => string; waiting: string }> = {
   check_in: { screen: 'CheckIn', sub: () => 'Inspect + pre-measure', waiting: 'waiting' },
   mount: { screen: 'Mount', sub: () => 'Accepted · ready for a fixture', waiting: 'waiting' },
   run: {

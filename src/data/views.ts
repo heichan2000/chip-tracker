@@ -24,6 +24,9 @@ import {
 } from './queries';
 import { entryFields, fieldByBinding, listFor, loadRecipes, phaseViews, reasonLabel, stepViews, type Recipe, type Setup } from './setup';
 import { num, numOrNull, str, strOrNull } from './sql';
+import type { Labels } from './sync/labels';
+import { isOpenCard } from './sync/recompute';
+import type { Row } from './transport';
 import type {
   AnalyzeView,
   ChipDetailView,
@@ -31,6 +34,7 @@ import type {
   ChipRow,
   ChipsFilter,
   ChipsView,
+  ChoiceOption,
   ChipTypeId,
   ChipTypeSummary,
   CheckInSessionRow,
@@ -65,6 +69,7 @@ import type {
   RunSlotView,
   ScanResult,
   SetupView,
+  SetupVersionId,
   StepRole,
   TimelineItem,
   ToolId,
@@ -88,7 +93,7 @@ function startOfLocalDay(d: Date): string {
 }
 
 async function chipTypeIds(db: Db): Promise<ChipTypeId[]> {
-  const rows = await db.q('SELECT id FROM chip_types WHERE deleted = 0 ORDER BY created_at, rowid');
+  const rows = await db.q('SELECT id FROM chip_types WHERE deleted = 0 ORDER BY created_at, id');
   return rows.map((r) => str(r, 'id') as ChipTypeId);
 }
 
@@ -119,22 +124,32 @@ async function fixtures(db: Db, chipTypeId?: ChipTypeId): Promise<(FixtureView &
 
 // ---------- Setup ----------
 
-export async function setupView(db: Db, chipTypeId: ChipTypeId, version?: number): Promise<SetupView> {
-  let versionId;
-  if (version !== undefined) {
-    const rows = await db.q('SELECT id FROM setup_versions WHERE chip_type_id = ? AND version = ?', [chipTypeId, version]);
-    versionId = rows[0] ? (str(rows[0], 'id') as SetupView['versionId']) : fail('not_found', `no setup v${version}`);
+/**
+ * A setup by version id, or by number. Two devices can make the same number (design section 3), so a number
+ * names the current version when it has that number, else the earliest version with it.
+ */
+export async function setupView(db: Db, chipTypeId: ChipTypeId, version?: number | SetupVersionId): Promise<SetupView> {
+  let versionId: SetupVersionId | undefined;
+  if (typeof version === 'string') versionId = version;
+  else if (version !== undefined) {
+    const rows = await db.q(
+      'SELECT v.id FROM setup_versions v JOIN chip_types ct ON ct.id = v.chip_type_id WHERE v.chip_type_id = ? AND v.version = ? ORDER BY v.id = ct.current_setup_version_id DESC, v.hlc, v.device_id',
+      [chipTypeId, version],
+    );
+    versionId = rows[0] ? (str(rows[0], 'id') as SetupVersionId) : fail('not_found', `no setup v${version}`);
   }
   const s = await db.setup(chipTypeId, versionId);
+  // Old item keys resolve inside the data layer; screens see only the items.
+  const shown = (items: ChoiceOption[]) => items.filter((i) => !i.aliasOf);
   const mats = await db.q('SELECT id, name FROM materials WHERE deleted = 0 ORDER BY name');
   return {
     chipType: s.chipType,
     versionId: s.versionId,
     version: s.version,
     steps: stepViews(s),
-    fields: s.fields,
+    fields: s.fields.map((f) => ({ ...f, options: shown(f.options) })),
     layers: s.layers,
-    choiceLists: s.lists,
+    choiceLists: s.lists.map((l) => ({ ...l, items: shown(l.items) })),
     fixtures: (await fixtures(db, chipTypeId)).map(({ chipTypeId: _c, ...f }) => f),
     materials: mats.map((m) => ({ id: str(m, 'id') as SetupView['materials'][number]['id'], name: str(m, 'name') })),
     recipe: s.recipe ? { id: s.recipe.id, version: s.recipe.version, label: s.recipe.label } : null,
@@ -285,7 +300,7 @@ export async function home(db: Db, now: Date): Promise<HomeView> {
   const byStatus = new Map(statusRows.map((r) => [str(r, 'status'), num(r, 'n')]));
   const rw = await db.q(
     `SELECT COUNT(*) AS n FROM chips c JOIN records r ON r.id = c.record_id WHERE r.deleted = 0 AND c.status = 'waiting_mount'
-     AND EXISTS (SELECT 1 FROM chip_events e WHERE e.chip_id = c.record_id AND e.deleted = 0 AND e.type IN ('remove_rework','final_rework'))`,
+     AND EXISTS (SELECT 1 FROM chip_events e WHERE e.chip_id = c.record_id AND e.deleted = 0 AND e.merge_state = 'applied' AND e.type IN ('remove_rework','final_rework'))`,
   );
   const failedForRework = num(rw[0]!, 'n');
   const names = { ...DEFAULT_STEP_NAMES };
@@ -324,21 +339,26 @@ async function expectedRows(db: Db, chipTypeId?: ChipTypeId): Promise<ExpectedRo
     `SELECT ec.id, ec.list_id, l.name, ec.chip_id, c.chip_code, c.status FROM expected_chips ec
      JOIN expected_lists l ON l.id = ec.list_id JOIN chips c ON c.record_id = ec.chip_id JOIN records r ON r.id = ec.chip_id
      WHERE ec.deleted = 0 AND l.deleted = 0 AND r.deleted = 0 ${chipTypeId ? 'AND l.chip_type_id = ?' : ''}
-     ORDER BY l.imported_at, l.rowid, ec.position`,
+     ORDER BY l.imported_at, l.id, ec.position`,
     chipTypeId ? [chipTypeId] : [],
   );
   return rows.map((r) => ({ rowId: str(r, 'id'), listId: str(r, 'list_id'), listName: str(r, 'name'), chipId: str(r, 'chip_id') as ChipId, chipCode: str(r, 'chip_code'), status: str(r, 'status') }));
 }
 
-export async function expectedProgress(db: Db, chipTypeId: ChipTypeId): Promise<{ current: ExpectedChipRef | null; progress: { done: number; total: number } | null; allDone: boolean }> {
+export async function expectedProgress(
+  db: Db,
+  chipTypeId: ChipTypeId,
+): Promise<{ current: ExpectedChipRef | null; upcoming: ExpectedChipRef[]; progress: { done: number; total: number } | null; allDone: boolean }> {
   const rows = await expectedRows(db, chipTypeId);
   const cur = rows.find((r) => r.status === 'expected');
   const listId = cur?.listId ?? rows[rows.length - 1]?.listId;
-  if (!listId) return { current: null, progress: null, allDone: false };
+  if (!listId) return { current: null, upcoming: [], progress: null, allDone: false };
   const inList = rows.filter((r) => r.listId === listId);
   const done = inList.filter((r) => r.status !== 'expected').length;
+  const ref = (r: (typeof rows)[number]): ExpectedChipRef => ({ chipId: r.chipId, chipCode: r.chipCode, listName: r.listName });
   return {
-    current: cur ? { chipId: cur.chipId, chipCode: cur.chipCode, listName: cur.listName } : null,
+    current: cur ? ref(cur) : null,
+    upcoming: inList.filter((r) => r.status === 'expected').map(ref),
     progress: { done, total: inList.length },
     allDone: !cur,
   };
@@ -352,7 +372,7 @@ async function sessionRows(db: Db, setup: Setup, where: string, params: (string 
   const rows = await db.q(
     `SELECT e.id, e.chip_id, e.type, e.reason_key, e.at, e.step_record_id, c.chip_code FROM chip_events e
      JOIN chips c ON c.record_id = e.chip_id JOIN records r ON r.id = e.chip_id
-     WHERE r.deleted = 0 AND e.deleted = 0 AND e.type IN ('accept','reject') AND ${where} ORDER BY e.at DESC, e.rowid DESC`,
+     WHERE r.deleted = 0 AND e.deleted = 0 AND e.type IN ('accept','reject') AND ${where} ORDER BY e.at DESC, e.hlc DESC, e.id DESC`,
     params,
   );
   const startDef = fieldByBinding(setup, 'start_um');
@@ -385,7 +405,7 @@ export async function defaultCheckInType(db: Db): Promise<ChipTypeId | null> {
 
 export async function checkInView(db: Db, now: Date, chipTypeId?: ChipTypeId): Promise<CheckInView> {
   const typeId = chipTypeId ?? (await defaultCheckInType(db));
-  if (!typeId) return { chipType: null, current: null, progress: null, allDone: false, fields: [], rejectReasons: [], rejectReasonListId: null, session: [] };
+  if (!typeId) return { chipType: null, current: null, upcoming: [], progress: null, allDone: false, fields: [], rejectReasons: [], rejectReasonListId: null, session: [] };
   const setup = await db.setup(typeId);
   const p = await expectedProgress(db, typeId);
   const list = listFor(setup, 'reject_reason');
@@ -457,6 +477,9 @@ async function passSummaries(db: Db, c: RunContext): Promise<PassSummary[]> {
   const vals = await loadValues(db.q, c.run.passes.map((p) => p.id));
   const tools = await toolLabels(db.q);
   const batchDefs = c.setup.fields.filter((f) => f.scope === 'pass_batch');
+  const by = new Map(
+    (await queryIn(db.q, `SELECT r.id, op.name FROM records r JOIN operators op ON op.id = r.operator_id WHERE r.id IN (%)`, c.run.passes.map((p) => p.id as string))).map((r) => [str(r, 'id'), str(r, 'name')]),
+  );
   return [...c.run.passes].reverse().map((p) => {
     const phase = c.phases.find((x) => x.key === p.phaseKey);
     return {
@@ -470,6 +493,7 @@ async function passSummaries(db: Db, c: RunContext): Promise<PassSummary[]> {
       edited: c.run.edited.has(p.id),
       oneAtATime: !!phase?.oneAtATime && p.readings.length === 1,
       batch: valuesFor(p.id as string as RecordId, batchDefs, vals.get(p.id), tools),
+      by: by.get(p.id) ?? null,
     };
   });
 }
@@ -569,7 +593,8 @@ export async function passEntryView(db: Db, runId: RunId): Promise<PassEntryView
 async function editLog(db: Db, setup: Setup, recordIds: string[], slotOf: Map<string, number>): Promise<EditLogEntry[]> {
   const rows = await queryIn(
     db.q,
-    `SELECT e.*, fd.stable_key FROM value_edits e JOIN field_defs fd ON fd.id = e.field_def_id WHERE e.record_id IN (%) ORDER BY e.edited_at DESC, e.rowid DESC`,
+    `SELECT e.*, fd.stable_key, op.name AS operator_name FROM value_edits e JOIN field_defs fd ON fd.id = e.field_def_id LEFT JOIN operators op ON op.id = e.operator_id
+     WHERE e.record_id IN (%) ORDER BY e.edited_at DESC, e.hlc DESC, e.id DESC`,
     recordIds,
   );
   const tools = await toolLabels(db.q);
@@ -590,6 +615,7 @@ async function editLog(db: Db, setup: Setup, recordIds: string[], slotOf: Map<st
       new: n,
       oldDisplay: displayValue(def, o, (id) => tools.get(id)),
       newDisplay: displayValue(def, n, (id) => tools.get(id)),
+      by: strOrNull(r, 'operator_name'),
     });
   }
   return out;
@@ -700,9 +726,12 @@ export async function chipsView(db: Db, filter: ChipsFilter = {}): Promise<Chips
   const q = (filter.query ?? '').trim().toLowerCase();
   const group = filter.group ?? 'all';
   let chips = await loadChips(db.q, filter.chipTypeId && filter.chipTypeId !== 'all' ? 'r.chip_type_id = ?' : '', filter.chipTypeId && filter.chipTypeId !== 'all' ? [filter.chipTypeId] : []);
+  const withCard = (await chipCards(db)).byChip;
   chips = chips.filter((c) => {
     if (q && !c.code.toLowerCase().includes(q) && !(c.name ?? '').toLowerCase().includes(q)) return false;
     switch (group) {
+      case 'card':
+        return withCard.has(c.id);
       case 'in_progress':
         return IN_PROGRESS.includes(c.status);
       case 'rework':
@@ -734,6 +763,7 @@ export async function chipsView(db: Db, filter: ChipsFilter = {}): Promise<Chips
       badge: badgeOf(c.status, c.reworkCount),
       now: nowText(setup, c, { fixtureLabel: c.runId ? fxLabels.get(c.runId) : null, last }),
       updatedAt: c.updatedAt,
+      card: withCard.has(c.id),
     };
   });
   return { total: rows.length, rows };
@@ -755,28 +785,44 @@ const EVENT_KIND: Record<string, TimelineItem['kind']> = {
   check_out: 'checked_out',
 };
 
-export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView> {
+/** Open cards on chips (two outcomes, deleted then logged): chip id → card key, and fork member event → card key. */
+async function chipCards(db: Db, chipId?: ChipId): Promise<{ byChip: Map<string, string>; byEvent: Map<string, string> }> {
+  const rows = await db.q(`SELECT key, kind, row_id, detail FROM sync_cards WHERE kind IN ('fork', 'deleted')${chipId ? ' AND row_id = ?' : ''} ORDER BY key`, chipId ? [chipId] : []);
+  const byChip = new Map<string, string>();
+  const byEvent = new Map<string, string>();
+  for (const r of rows) {
+    const detail = JSON.parse(str(r, 'detail')) as Record<string, unknown>;
+    if (!isOpenCard(str(r, 'kind'), detail)) continue;
+    if (!byChip.has(str(r, 'row_id'))) byChip.set(str(r, 'row_id'), str(r, 'key'));
+    for (const g of (detail['groups'] as { id: string }[][] | undefined) ?? []) for (const e of g) byEvent.set(e.id, str(r, 'key'));
+  }
+  return { byChip, byEvent };
+}
+
+export async function chipDetail(db: Db, chipId: ChipId, labels: Labels): Promise<ChipDetailView> {
   const chip = await loadChip(db.q, chipId);
+  const cards = await chipCards(db, chipId);
   const setup = await db.setup(chip.chipTypeId);
   const chipSetup = await db.setup(chip.chipTypeId, chip.setupVersionId);
   const heights = (await loadHeights(db.q, [chipId])).get(chipId);
   const events = await db.q(
-    `SELECT e.*, f.label AS fixture_label, ru.recipe_id, ru.started_at AS run_started_at FROM chip_events e
-     LEFT JOIN runs ru ON ru.id = e.run_id LEFT JOIN fixtures f ON f.id = ru.fixture_id
-     WHERE e.chip_id = ? AND e.deleted = 0 ORDER BY e.at, e.rowid`,
+    `SELECT e.*, f.label AS fixture_label, ru.recipe_id, ru.started_at AS run_started_at, op.name AS operator_name FROM chip_events e
+     LEFT JOIN runs ru ON ru.id = e.run_id LEFT JOIN fixtures f ON f.id = ru.fixture_id LEFT JOIN operators op ON op.id = e.operator_id
+     WHERE e.chip_id = ? AND e.deleted = 0 ORDER BY e.at, e.hlc, e.id`,
     [chipId],
   );
   const recipes = await loadRecipes(db.q, chip.chipTypeId);
   const phases = phaseViews(setup, null);
   const readings = await db.q(
     `SELECT sr.id, sr.seq AS slot, p.id AS pass_id, p.seq AS pass_no, p.def_key, p.created_at, p.parent_id AS run_id,
+       (SELECT name FROM operators op WHERE op.id = p.operator_id) AS operator_name,
        (SELECT COUNT(*) FROM records o WHERE o.parent_id = p.id AND o.kind = 'slot_reading' AND o.deleted = 0) AS n_readings,
        (SELECT COUNT(*) FROM value_edits ve WHERE ve.record_id = sr.id) AS n_edits
      FROM records sr JOIN records p ON p.id = sr.parent_id
-     WHERE sr.kind = 'slot_reading' AND sr.chip_id = ? AND sr.deleted = 0 AND p.deleted = 0 ORDER BY p.created_at, p.seq`,
+     WHERE sr.kind = 'slot_reading' AND sr.chip_id = ? AND sr.deleted = 0 AND p.deleted = 0 ORDER BY p.created_at, p.seq, p.id`,
     [chipId],
   );
-  const stepRecs = await db.q("SELECT id, def_key, created_at FROM records WHERE kind = 'step' AND chip_id = ? AND deleted = 0 ORDER BY created_at", [chipId]);
+  const stepRecs = await db.q("SELECT id, def_key, created_at FROM records WHERE kind = 'step' AND chip_id = ? AND deleted = 0 ORDER BY created_at, hlc, id", [chipId]);
   const vals = await loadValues(db.q, [...stepRecs.map((r) => str(r, 'id')), ...readings.map((r) => str(r, 'id'))]);
   const tools = await toolLabels(db.q);
   const readingDef = fieldByBinding(setup, 'remaining_um');
@@ -786,6 +832,8 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
 
   const timeline: TimelineItem[] = [];
   let reworksSoFar = 0;
+  const sameAs = (e: Row) =>
+    events.find((x) => x['merge_state'] === 'applied' && x['type'] === e['type'] && x['run_id'] === e['run_id'] && x['slot'] === e['slot'] && x['reason_key'] === e['reason_key']);
   for (const e of events) {
     const type = str(e, 'type');
     const kind = EVENT_KIND[type] ?? 'expected';
@@ -793,7 +841,19 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
     const after = passNo ? ` after pass ${passNo}` : '';
     const failReason = reasonLabel(setup, 'fail_reason', strOrNull(e, 'reason_key'));
     let text = '';
-    const item: TimelineItem = { at: str(e, 'at'), kind, text: '', tone: kind === 'rework' ? 'rework' : kind === 'fail' || kind === 'rejected' ? 'fail' : 'normal' };
+    const state = str(e, 'merge_state') as NonNullable<TimelineItem['mergeState']>;
+    const item: TimelineItem = {
+      at: str(e, 'at'),
+      kind,
+      text: '',
+      tone: kind === 'rework' ? 'rework' : kind === 'fail' || kind === 'rejected' ? 'fail' : 'normal',
+      by: strOrNull(e, 'operator_name'),
+      eventId: str(e, 'id'),
+      device: labels(str(e, 'device_id')),
+      mergeState: state,
+      duplicateOf: state === 'duplicate' ? (strOrNull(sameAs(e) ?? {}, 'operator_name') ?? null) : null,
+      cardKey: cards.byEvent.get(str(e, 'id')) ?? null,
+    };
     switch (type) {
       case 'expect':
         text = 'On the expected list';
@@ -837,6 +897,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
               removal,
               oneAtATime: !!ph?.oneAtATime && num(r, 'n_readings') === 1,
               edited: num(r, 'n_edits') > 0,
+              by: strOrNull(r, 'operator_name'),
             };
           });
         break;
@@ -869,7 +930,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
         text = 'Checked out · logged in MES';
         break;
     }
-    if (type === 'remove_rework' || type === 'final_rework') reworksSoFar++;
+    if ((type === 'remove_rework' || type === 'final_rework') && state === 'applied') reworksSoFar++;
     item.text = text;
     timeline.push(item);
   }
@@ -877,13 +938,13 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
   const slotPass = new Map(readings.map((r) => [str(r, 'id'), num(r, 'pass_no')]));
   for (const e of await editLog(db, setup, [...stepRecs.map((r) => str(r, 'id')), ...readings.map((r) => str(r, 'id'))], new Map())) {
     const p = slotPass.get(e.recordId);
-    timeline.push({ at: e.at, kind: 'corrected', tone: 'normal', text: `${p ? `Pass ${p} reading` : e.fieldLabel} corrected · ${e.oldDisplay} → ${e.newDisplay}` });
+    timeline.push({ at: e.at, kind: 'corrected', tone: 'normal', by: e.by, text: `${p ? `Pass ${p} reading` : e.fieldLabel} corrected · ${e.oldDisplay} → ${e.newDisplay}` });
   }
   timeline.sort((a, b) => a.at.localeCompare(b.at));
 
   const photoRows = await db.q(
     `SELECT ph.*, (SELECT p.seq FROM records x JOIN records p ON p.id = CASE WHEN x.kind = 'pass' THEN x.id ELSE x.parent_id END WHERE x.id = ph.record_id AND x.kind IN ('pass','slot_reading')) AS after_pass
-     FROM photos ph WHERE ph.chip_id = ? AND ph.deleted = 0 ORDER BY ph.taken_at`,
+     FROM photos ph WHERE ph.chip_id = ? AND ph.deleted = 0 ORDER BY ph.taken_at, ph.id`,
     [chipId],
   );
   const fxLabels = await fixtureLabelsByRun(db);
@@ -933,6 +994,7 @@ export async function chipDetail(db: Db, chipId: ChipId): Promise<ChipDetailView
       const rid = (rec ? str(rec, 'id') : chipId) as RecordId;
       return { role: s.role, name: s.name, values: valuesFor(rid, setup.fields.filter((f) => f.scope === 'step' && f.stepRole === s.role), rec ? vals.get(str(rec, 'id')) : undefined, tools) };
     }),
+    card: cards.byChip.get(chipId) ?? null,
   };
 }
 
@@ -972,12 +1034,14 @@ export async function analyze(db: Db, chipTypeId: ChipTypeId): Promise<AnalyzeVi
     });
   const events = await db.q(
     `SELECT e.reason_key FROM chip_events e JOIN records r ON r.id = e.chip_id
-     WHERE r.chip_type_id = ? AND r.deleted = 0 AND e.deleted = 0 AND e.type IN (${FAIL_EVENTS.map((x) => `'${x}'`).join(', ')})`,
+     WHERE r.chip_type_id = ? AND r.deleted = 0 AND e.deleted = 0 AND e.merge_state = 'applied' AND e.type IN (${FAIL_EVENTS.map((x) => `'${x}'`).join(', ')})`,
     [chipTypeId],
   );
   const byReason = new Map<string | null, number>();
+  const failItems = listFor(setup, 'fail_reason')?.items ?? [];
   for (const e of events) {
-    const k = strOrNull(e, 'reason_key');
+    const logged = strOrNull(e, 'reason_key');
+    const k = failItems.find((i) => i.key === logged)?.aliasOf ?? logged;
     byReason.set(k, (byReason.get(k) ?? 0) + 1);
   }
   let cum = 0;

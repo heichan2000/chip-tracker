@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Chip Tracker",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "identifier": "app.chiptracker.jin",
   "build": {
     "frontendDist": "../dist",
@@ -13,8 +13,11 @@
     "windows": [
       {
         "title": "Chip Tracker",
-        "width": 412,
-        "height": 915,
+        "width": 1280,
+        "height": 720,
+        "minWidth": 1024,
+        "minHeight": 600,
+        "center": true,
         "resizable": true,
         "fullscreen": false
       }
@@ -23,13 +26,14 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["$APPDATA/photos/**"]
+        "scope": ["$APPLOCALDATA/photos/**"]
       }
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Chip Tracker",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -39,6 +43,15 @@
     ],
     "android": {
       "minSdkVersion": 31
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      },
+      "wix": {
+        "language": "en-US",
+        "upgradeCode": "e7c2a9af-7897-5199-8431-b2c9d8702dc8"
+      }
     }
   }
 }

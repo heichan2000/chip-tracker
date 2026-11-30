@@ -18,13 +18,15 @@ export interface FilmFieldProps {
   onAdded: () => void;
   /** Show "· n uses" after each label. */
   showUses?: boolean;
+  /** One row (laptop): "+" beside the scan button instead of a full-width add button below. */
+  compact?: boolean;
 }
 
 /**
  * Pick the film used, or add one where it is used (Tools & films comes later): "+ Add film" asks for
  * the label and adds it to the current phase; scanning a label that is not in the app offers the same.
  */
-export function FilmField({ field, phase, tools, typeName, value, onChange, onAdded, showUses }: FilmFieldProps) {
+export function FilmField({ field, phase, tools, typeName, value, onChange, onAdded, showUses, compact }: FilmFieldProps) {
   const { adapter } = useApp();
   const toast = useToast();
   const kind = typeName.toLowerCase();
@@ -77,11 +79,14 @@ export function FilmField({ field, phase, tools, typeName, value, onChange, onAd
               <input id={id} className="in" readOnly value={phase ? `No ${phase.label} ${kind} yet` : '—'} />
             )}
             <IconButton icon="scan" label={`Scan ${kind} label`} large onClick={() => void scan()} />
+            {compact && adding == null && <IconButton icon="plus" label={`Add a ${kind}`} large onClick={() => startAdd('', null)} />}
           </div>
           {adding == null ? (
+            compact ? null : (
             <Button variant="ghost" onClick={() => startAdd('', null)}>
               + ADD {typeName.toUpperCase()}
             </Button>
+            )
           ) : (
             <>
               {note && <p className="cap">{note}</p>}

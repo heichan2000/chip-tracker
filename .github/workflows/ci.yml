@@ -40,3 +40,28 @@ jobs:
           workspaces: src-tauri
       - run: cargo test --locked
         working-directory: src-tauri
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - name: Build installers (unsigned)
+        run: node scripts/build-windows.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chip-tracker-windows
+          path: out/windows/
+          if-no-files-found: error

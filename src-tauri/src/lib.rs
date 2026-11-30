@@ -1,6 +1,8 @@
 mod db;
 mod photos;
 mod snapshots;
+mod sync_folder;
+mod workbook;
 mod xlsx;
 
 use std::io::Write;
@@ -121,6 +123,32 @@ mod tests {
     }
 }
 
+// ---------- Sync by file. No command lists, reads or writes a shared folder: the company Box Drive is
+// shared with the client (src/platform/no-shared-folder.test.ts).
+
+/// Setup › Sync › Import a phone file…: the picked .ctsync file's name and bytes. None when cancelled.
+#[tauri::command]
+async fn sync_pick_file(app: AppHandle) -> Res<Option<(String, Vec<u8>)>> {
+    let Some(path) = app.dialog().file().add_filter("Chip Tracker sync file", &["ctsync"]).blocking_pick_file() else {
+        return Ok(None);
+    };
+    let name = path.as_path().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "phone file".into());
+    Ok(Some((name, read_picked(&app, path)?)))
+}
+
+/// Phone: Settings › Export changes. The bytes are the invoke body; the file name comes percent-encoded in a header.
+#[tauri::command]
+async fn sync_save_file(app: AppHandle, request: Request<'_>) -> Res<bool> {
+    let name = request.headers().get("file-name").ok_or("missing file-name header")?.to_str().map_err(|e| e.to_string())?;
+    save_as(&app, &sync_folder::percent_decode(name)?, ("Chip Tracker sync file", &["ctsync"]), &body_bytes(request.body())?)
+}
+
+/// The Windows computer name: where a laptop's device label starts (design section 7). None elsewhere.
+#[tauri::command]
+fn computer_name() -> Option<String> {
+    std::env::var("COMPUTERNAME").ok().filter(|n| !n.trim().is_empty())
+}
+
 /// Absolute path of a saved photo; the webview turns it into a URL with convertFileSrc.
 #[tauri::command]
 async fn photo_path(state: State<'_, AppState>, rel_path: String) -> Res<String> {
@@ -148,6 +176,31 @@ async fn xlsx_import_first_sheet(app: AppHandle) -> Res<Option<Vec<Vec<Cell>>>> 
     xlsx::read_first_sheet(bytes).map(Some)
 }
 
+// ---------- The one Excel file this laptop keeps. No command takes a path (workbook.rs).
+
+#[tauri::command]
+async fn workbook_save(state: State<'_, AppState>, sheets: Vec<Sheet>) -> Res<()> {
+    workbook::save(&state.data_dir, &xlsx::write(&sheets)?)
+}
+
+#[tauri::command]
+fn workbook_path(state: State<'_, AppState>) -> String {
+    workbook::path(&state.data_dir).to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+async fn workbook_open_folder(state: State<'_, AppState>) -> Res<()> {
+    let dir = workbook::dir(&state.data_dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer").arg(&dir).spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    Err("opening the folder works on Windows".into())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_fs::init());
@@ -158,7 +211,9 @@ pub fn run() {
             if cfg!(debug_assertions) {
                 app.handle().plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())?;
             }
-            let data_dir = app.path().app_data_dir()?;
+            // Local, not Roaming, AppData on Windows: roamed or redirected folders break SQLite WAL.
+            // Android resolves both to the same directory.
+            let data_dir = app.path().app_local_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
             let db = Db::open(data_dir.join("chip-tracker.db"))?;
             app.manage(AppState { db, data_dir });
@@ -176,6 +231,12 @@ pub fn run() {
             photo_path,
             xlsx_export,
             xlsx_import_first_sheet,
+            workbook_save,
+            workbook_path,
+            workbook_open_folder,
+            computer_name,
+            sync_pick_file,
+            sync_save_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Chip Tracker");

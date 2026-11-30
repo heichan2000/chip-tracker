@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { expectNoUppercaseMu, expectScreen, openApp } from './helpers';
+import { expectNoUppercaseMu, expectScreen, expectStatusTagsReadable, openApp } from './helpers';
 
 const tab = (page: Page, name: string) => page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name });
 const listTitle = (page: Page) => page.locator('.list .ph h2');
@@ -41,6 +41,11 @@ test('Chips: filters by chip type and status, search narrows, counts match the r
   await expect(page.getByText('No chips match.')).toBeVisible();
   await expect(chipRows(page)).toHaveCount(0);
   await expectNoUppercaseMu(page);
+});
+
+test('Chips: every status tag reads at 4.5:1 against its fill', async ({ page }) => {
+  await openChips(page);
+  expect(await expectStatusTagsReadable(page)).toEqual(['fail', 'pass', 'rework', 'run', 'wait']);
 });
 
 test('Chip detail: status, readings, route, timeline with runs that expand to their passes', async ({ page }) => {

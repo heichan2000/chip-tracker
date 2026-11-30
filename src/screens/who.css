@@ -1,0 +1,47 @@
+/* Who's logging? (laptop-v1 board 02). Portaled to <body>, so it carries its own base styles. Tokens only. */
+.who-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; }
+.who {
+  position: fixed; z-index: 41; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(calc(100vw - 2 * var(--space-4)), calc(2 * var(--drawer-w) - var(--space-7) * 3));
+  max-height: calc(100vh - 2 * var(--space-4)); overflow-y: auto; box-sizing: border-box;
+  padding: var(--space-5) var(--space-7) var(--space-7); background: var(--surface-2);
+  /* The frame line is an inset shadow, not a border, so the corner brackets sit at 0 inside this scroll
+     box: a bracket hung 1px out over a border overflows it and WebView2 draws both scrollbars. */
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-dialog); color: var(--ink); font: var(--font-body); outline: none;
+}
+.who::before, .who::after { content: ''; position: absolute; width: var(--space-7); height: var(--space-7); pointer-events: none; }
+.who::before { top: 0; left: 0; border-top: 2px solid var(--amber); border-left: 2px solid var(--amber); }
+.who::after { bottom: 0; right: 0; border-bottom: 2px solid var(--amber); border-right: 2px solid var(--amber); }
+.who-h { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
+.who-t { margin: 0; font: var(--font-dialog-title); letter-spacing: var(--tracking-dialog-title); color: var(--amber); text-transform: uppercase; }
+.who-sub { margin: var(--space-1h) 0 var(--space-5); font: var(--font-sub); letter-spacing: var(--tracking-sub); color: var(--ink-2); }
+.who-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--rail-w) - var(--space-7) * 3), 1fr)); gap: var(--space-2h); margin-bottom: var(--space-5); }
+.who-card {
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1h);
+  min-height: calc(var(--slot-h) + var(--space-7) * 2); padding: var(--space-3); box-sizing: border-box;
+  background: var(--surface-1); border: 1px solid var(--line); color: var(--ink); text-align: left; cursor: pointer; font: inherit;
+}
+.who-card:hover { border-color: var(--line-strong); background: var(--surface-3); }
+.who-card.on { border-color: var(--cyan); box-shadow: inset 0 0 0 1px var(--cyan); background: var(--cyan-tint); }
+.who-card:focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+.who-ini {
+  width: var(--touch-min); height: var(--touch-min); display: inline-flex; align-items: center; justify-content: center;
+  background: var(--surface-3); color: var(--amber); font: var(--font-control); letter-spacing: var(--tracking-badge);
+  clip-path: polygon(var(--cut-sm) 0, 100% 0, 100% calc(100% - var(--cut-sm)), calc(100% - var(--cut-sm)) 100%, 0 100%, 0 var(--cut-sm));
+  margin-bottom: var(--space-2);
+}
+.who-k { position: absolute; top: var(--space-3); right: var(--space-3); min-width: var(--space-5); text-align: center; font: var(--font-micro); color: var(--ink-2); background: var(--surface-3); border-bottom: 2px solid var(--line-strong); padding: var(--space-half) var(--space-1); }
+.who-card b { font: var(--font-control); }
+.who-last { font: var(--font-sub); color: var(--ink-muted); }
+.who .lb { display: block; font: var(--font-label); letter-spacing: var(--tracking-label); color: var(--ink-muted); margin-bottom: var(--space-1h); text-transform: uppercase; }
+.who .in.who-in { border-color: var(--amber); border-left-width: 3px; }
+.who-err { margin: var(--space-2) 0 0; font: var(--font-sub); color: var(--fail); }
+.who-f { display: flex; align-items: center; gap: var(--space-4); margin-top: var(--space-5); flex-wrap: wrap; }
+.who-hint { margin-left: auto; font: var(--font-sub); color: var(--ink-2); }
+.who-go { height: var(--action-h); padding: 0 var(--space-5); }
+.who-add + .who-go { margin-left: auto; }
+.who-hint + .who-go { margin-left: 0; }
+.who .kbd { font: var(--font-micro); border-bottom: 2px solid currentColor; padding: 0 var(--space-1); margin-left: var(--space-2); position: relative; }
+/* Still <name>? : the same frame, one question wide. */
+.who.still { width: min(calc(100vw - 2 * var(--space-4)), var(--drawer-w)); }
+.who.still .who-go { margin-left: auto; }

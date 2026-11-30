@@ -3,6 +3,10 @@ import { useEffect, useRef } from 'react';
 /** Keys a USB scanner sends after the code. Most end with Enter; some are set to Tab. */
 export const isScanEnd = (e: { key: string; shiftKey: boolean }) => e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey);
 
+let screensListening = 0;
+/** A screen on show takes scans that arrive with no field focused. Otherwise the laptop scan box takes them. */
+export const screenTakesScans = (): boolean => screensListening > 0;
+
 /**
  * The USB-C scanner types like a keyboard and ends with Enter (or Tab). When no text field has
  * focus (the WebView often has none until the first tap), collect those keys, show them as they
@@ -32,6 +36,10 @@ export function useScannerKeys(onCode: (code: string) => void, onType?: (partial
       }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    screensListening++;
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      screensListening--;
+    };
   }, []);
 }

@@ -63,5 +63,6 @@ Node 22.12+ (26 LTS on the dev PC), Rust stable, JDK 21, Android SDK + NDK (`AND
 | Design tokens → CSS | `npm run tokens` (dev and build run it too) |
 | Android APKs, signed with the permanent key | `node scripts/build-android.mjs [phone\|emulator]` → `out/android/` |
 | Install on a device | `adb install -r out/android/chip-tracker-<version>-phone-arm64-v8a.apk` |
+| Windows installers, unsigned | `node scripts/build-windows.mjs` → `out/windows/` (`-x64-setup.exe` per-user NSIS, no admin; `-x64.msi` per-machine for IT) |
 
-The release keystore lives outside the repo in `C:\Users\shado\.chip-tracker-keys\` (see its README.txt). The app id `app.chiptracker.jin` and that key must never change, or updates can't install over the phone's data. Windows build: v2.
+The release keystore lives outside the repo in `C:\Users\shado\.chip-tracker-keys\` (see its README.txt). The app id `app.chiptracker.jin` and that key must never change, or updates can't install over the phone's data. On Windows the app keeps its data in `%LOCALAPPDATA%\app.chiptracker.jin\` (per Windows user; never Roaming). Keep the MSI `upgradeCode` in `tauri.conf.json` fixed.

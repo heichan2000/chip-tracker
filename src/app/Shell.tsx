@@ -31,7 +31,7 @@ function usePrefersReducedMotion(): boolean {
  * The app frame: hazard stripe, one screen at a time, tab bar, scan FAB, sheet, toast.
  * Also provides the UI environment (motion, haptics, toast, sheet portal) to every component.
  */
-export function AppFrame({ motion, haptic, children, overlay }: { motion: boolean; haptic: () => void; children: ReactNode; overlay?: (toast: string | null) => ReactNode }) {
+export function AppFrame({ motion, haptic, children, overlay, className }: { motion: boolean; haptic: () => void; children: ReactNode; overlay?: (toast: string | null) => ReactNode; className?: string }) {
   const [portal, setPortal] = useState<HTMLElement | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -44,7 +44,7 @@ export function AppFrame({ motion, haptic, children, overlay }: { motion: boolea
   const env = useMemo<UiEnv>(() => ({ motion, haptic, toast: showToast, portal }), [motion, haptic, showToast, portal]);
   return (
     <UiEnvProvider value={env}>
-      <div className={motion ? 'app' : 'app nomotion'} ref={setPortal}>
+      <div className={['app', motion ? '' : 'nomotion', className ?? ''].join(' ').replace(/\s+/g, ' ').trim()} ref={setPortal}>
         <div className="hz" aria-hidden="true" />
         {children}
         {overlay?.(toast)}

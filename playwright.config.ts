@@ -16,7 +16,14 @@ export default defineConfig({
   projects: [
     {
       name: 'phone',
+      testIgnore: /laptop[^/]*\.spec\.ts$/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true },
+    },
+    {
+      // The Windows app at the microscope desk: keyboard, mouse and a USB scanner (design/2026-11-24-laptop-v1).
+      name: 'laptop',
+      testMatch: /laptop[^/]*\.spec\.ts$/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } },
     },
   ],
   webServer: {
