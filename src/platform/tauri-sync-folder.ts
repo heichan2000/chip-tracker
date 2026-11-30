@@ -4,7 +4,8 @@ import { NotReady, type SyncFolder } from '../data/sync/folder';
 
 /**
  * The shared folder through Rust (src-tauri/src/sync_folder.rs). `root` is the absolute path of the
- * chip-tracker-sync folder inside the Box folder picked in Settings › Sync.
+ * chip-tracker-sync folder. Nothing in the app uses this, and the Rust commands it calls are not registered:
+ * the company Box Drive is shared with the client (no-shared-folder.test.ts).
  */
 export function createTauriSyncFolder(root: string): SyncFolder {
   const call = async <T>(cmd: string, args: Record<string, unknown> | Uint8Array, options?: { headers: Record<string, string> }): Promise<T> => {

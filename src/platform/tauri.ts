@@ -50,6 +50,18 @@ export function createTauriNative(): Native {
     kind: 'tauri',
     device: isMobile ? 'phone' : 'laptop',
     sqliteVersion: () => call<string>('sqlite_version'),
+    deviceName: () => (isMobile ? Promise.resolve(null) : call<string | null>('computer_name')),
+    pickSyncFile: async () => {
+      const r = await call<[string, number[]] | null>('sync_pick_file');
+      return r ? { name: r[0], bytes: new Uint8Array(r[1]) } : null;
+    },
+    saveSyncFile: async (fileName, bytes) => {
+      try {
+        return await invoke<boolean>('sync_save_file', bytes, { headers: { 'file-name': encodeURIComponent(fileName) } });
+      } catch (e) {
+        throw toError(e);
+      }
+    },
 
     snapshot: (reason) => call<SnapshotInfo>('db_snapshot', { reason }),
     listSnapshots: () => call<SnapshotInfo[]>('db_list_snapshots'),
@@ -91,6 +103,10 @@ export function createTauriNative(): Native {
     xlsxAvailable: true,
     exportXlsx: (fileName: string, sheets: XlsxSheet[]) => call<boolean>('xlsx_export', { fileName, sheets }),
     importXlsxFirstSheet: () => call<(string | number | null)[][] | null>('xlsx_import_first_sheet'),
+    saveWorkbook: (sheets) => call<void>('workbook_save', { sheets }),
+    workbookPath: () => call<string>('workbook_path'),
+    openWorkbookFolder: () => call<void>('workbook_open_folder'),
+    workbookAvailable: !isMobile,
 
     vibrate: (ms) => {
       navigator.vibrate?.(ms);

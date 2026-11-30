@@ -3,6 +3,9 @@
 //! metadata only, so it never downloads a Box online-only file. A read that fails or takes too long is
 //! "not ready": the webview tries again on the next poll.
 
+// The app registers no command that calls these (lib.rs): only the tests do, and lib.rs uses percent_decode.
+#![allow(dead_code)]
+
 use std::fs;
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -46,6 +49,10 @@ pub fn resolve(root: &Path, rel: &str) -> Result<PathBuf, String> {
 /// Every file under `dir` (relative to the root; "" is the root), with its size and modified time.
 pub fn list(root: &Path, dir: &str) -> Result<Vec<Entry>, String> {
     if !root.is_dir() {
+        // The first publish makes the app's folder inside the picked Box folder; until then it is empty.
+        if root.parent().is_some_and(Path::is_dir) {
+            return Ok(Vec::new());
+        }
         return Err(format!("{NOT_READY} sync folder not found: {}", root.display()));
     }
     let base = if dir.trim_end_matches('/').is_empty() { root.to_path_buf() } else { resolve(root, dir.trim_end_matches('/'))? };
@@ -180,7 +187,10 @@ mod tests {
         let (_d, r) = root();
         assert!(read(&r, "devices/a/nope.ctsync", Duration::from_secs(5)).unwrap_err().starts_with(NOT_READY));
         assert_eq!(list(&r, "devices/").unwrap(), vec![]);
-        assert!(list(&r.join("gone"), "").unwrap_err().starts_with(NOT_READY));
+        // The picked Box folder is there but the app has not made its folder in it yet: empty.
+        assert_eq!(list(&r.join("chip-tracker-sync"), "devices/").unwrap(), vec![]);
+        // The picked Box folder itself is gone (Box signed out, folder deleted): not ready.
+        assert!(list(&r.join("gone").join("chip-tracker-sync"), "").unwrap_err().starts_with(NOT_READY));
     }
 
     #[test]

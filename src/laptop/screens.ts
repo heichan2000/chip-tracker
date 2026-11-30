@@ -5,6 +5,8 @@ import { LaptopChips } from './LaptopChips';
 import { LaptopFinal } from './LaptopFinal';
 import { LaptopHome } from './LaptopHome';
 import { LaptopRun } from './LaptopRun';
+import { LaptopSetup } from './LaptopSetup';
+import { LaptopSyncCards } from './LaptopSyncCards';
 
 type LaptopScreens = { [S in ScreenId]?: ComponentType<ScreenProps<S>> };
 
@@ -17,6 +19,8 @@ export const LAPTOP_SCREENS: LaptopScreens = {
   FixtureRun: LaptopRun,
   Home: LaptopHome,
   PassEntry: LaptopRun,
+  Setup: LaptopSetup,
+  SyncCards: LaptopSyncCards,
 };
 
 /** Screens that open as a side panel over the screen below them (Esc or the scrim closes it). design: boards 07, 08. */

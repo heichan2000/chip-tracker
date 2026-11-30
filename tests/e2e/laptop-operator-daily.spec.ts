@@ -55,6 +55,31 @@ test('the first save of a new day asks "Still Mina?"; Enter saves it as Mina, an
   await expect(still(page)).toHaveCount(0);
 });
 
+/** The dialog fits without a scrollbar: WebView2 draws one for even a pixel of overflow. */
+async function expectNoScroll(page: Page) {
+  const box = await still(page).evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight, sw: el.scrollWidth, cw: el.clientWidth }));
+  expect(box.sh, 'scrollHeight <= clientHeight').toBeLessThanOrEqual(box.ch);
+  expect(box.sw, 'scrollWidth <= clientWidth').toBeLessThanOrEqual(box.cw);
+}
+
+for (const { width, height } of [
+  { width: 1280, height: 720 }, // the installed Windows window
+  { width: 1024, height: 640 }, // the narrowest laptop layout
+]) {
+  test(`at ${width}x${height} "Still Mina?" fits without scrolling, keeps 44px targets, and Enter on Yes saves`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await typePassNextDay(page);
+    await expectNoScroll(page);
+    for (const b of await still(page).getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // It opened over the focused Slot 4 reading; focus moved to Yes, so Enter answers it.
+    await expect(still(page).getByRole('button', { name: /YES, IT'S ME/ })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(still(page)).toBeHidden();
+    await expect(page.locator('.toast')).toContainText('Pass 5 logged for 4 chips');
+    await expect(history(page)).toContainText('Mina');
+  });
+}
+
 test('Switch opens the picker; the pass is stamped with the new name', async ({ page }) => {
   await typePassNextDay(page);
   await still(page).getByRole('button', { name: 'SWITCH' }).click();

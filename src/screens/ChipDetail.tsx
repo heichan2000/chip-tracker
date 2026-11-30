@@ -33,6 +33,8 @@ function Detail({ d, reload }: { d: ChipDetailView; reload: () => void }) {
   const checkIn = d.route[0]?.label ?? 'Check-In';
   const a = d.nextAction;
   const lastMount = d.timeline.map((t) => t.kind).lastIndexOf('mounted');
+  // The device shows once the chip was logged on more than one (a laptop team); the phone alone never shows it.
+  const devices = new Set(d.timeline.map((t) => t.device).filter(Boolean)).size;
   // A per-chip step shows once the chip has been through it, or once anything was logged there.
   const reached = new Set(d.route.filter((r) => r.state === 'done').map((r) => r.role));
   const steps = d.steps.filter((s) => s.values.length > 0 && (reached.has(s.role) || s.values.some((v) => v.value != null)));
@@ -43,6 +45,7 @@ function Detail({ d, reload }: { d: ChipDetailView; reload: () => void }) {
         <div className="ph">
           <ChipBadge badge={d.badge} />
           {isDemo() && <span className="tag">SAMPLE DATA</span>}
+          {d.card && <span className="mk card">Sync card · provisional</span>}
         </div>
         <KV k="Now" v={d.now} />
         {d.start && <KV k={`${d.start.label} at ${checkIn}`} v={<Value n={d.start.value} unit={d.start.unit} />} />}
@@ -62,7 +65,7 @@ function Detail({ d, reload }: { d: ChipDetailView; reload: () => void }) {
           </div>
         </div>
         {a && (
-          <div className="mt">
+          <div className={d.card ? 'mt grid2' : 'mt'}>
             {a.kind === 'check_out' ? (
               <SaveButton
                 onSave={() => adapter.checkOut(d.chipId)}
@@ -78,6 +81,12 @@ function Detail({ d, reload }: { d: ChipDetailView; reload: () => void }) {
                 {a.label}
               </Button>
             )}
+            {d.card && <OpenCard cardKey={d.card} />}
+          </div>
+        )}
+        {!a && d.card && (
+          <div className="mt">
+            <OpenCard cardKey={d.card} />
           </div>
         )}
       </Panel>
@@ -85,7 +94,7 @@ function Detail({ d, reload }: { d: ChipDetailView; reload: () => void }) {
       <Panel title="History" delay={1}>
         <div className="tlr">
           {d.timeline.map((t, i) => (
-            <Event key={i} t={t} open={i === lastMount} />
+            <Event key={i} t={t} open={i === lastMount} showDevice={devices > 1} />
           ))}
           {a && (
             <div className="ev now">
@@ -125,27 +134,49 @@ function Value({ n, unit }: { n: number | null; unit: string | null }) {
   );
 }
 
-/** When and who: "Today 07:48 · Mina". Rows from before operators existed show no name (rule 8). */
-const when = (t: TimelineItem) => (t.by ? `${formatWhen(t.at)} · ${t.by}` : formatWhen(t.at));
+/** When, who and where: "Today 07:48 · Mina · DESK-1". Rows from before operators existed show no name (rule 8). */
+const when = (t: TimelineItem, showDevice: boolean) => [formatWhen(t.at), t.by, showDevice ? t.device : null].filter(Boolean).join(' · ');
 
-function Event({ t, open: initiallyOpen }: { t: TimelineItem; open: boolean }) {
+/** Both sides of a sync card stay in the history, marked (Jin's answer 5); only applied events count. design: sync-v1 board 22. */
+const MARK = { duplicate: 'dup', conflict: 'cf', waiting: 'dup', invalid: 'cf' } as const;
+function Marks({ t }: { t: TimelineItem }) {
+  if (t.mergeState === 'duplicate') return <div className="mks"><span className="mk dup">Duplicate</span>{t.duplicateOf ? `Same as ${t.duplicateOf}’s · counted once` : 'Counted once'}</div>;
+  if (t.mergeState === 'conflict') return <div className="mks"><span className="mk cf">Conflict</span>Not counted unless picked</div>;
+  if (t.mergeState === 'waiting') return <div className="mks"><span className="mk">Waiting</span>Its earlier rows have not arrived</div>;
+  if (t.mergeState === 'invalid') return <div className="mks"><span className="mk cf">Not counted</span>It does not follow the chip’s story</div>;
+  if (t.cardKey) return <div className="mks"><span className="mk prov">Provisional</span>Stands until a pick</div>;
+  return null;
+}
+
+function OpenCard({ cardKey }: { cardKey: string }) {
+  const nav = useNav();
+  return (
+    <Button variant="secondary" onClick={() => nav.goto('home', [{ screen: 'Home' }, { screen: 'SyncCards', params: { key: cardKey } }])}>
+      OPEN CARD
+    </Button>
+  );
+}
+
+function Event({ t, open: initiallyOpen, showDevice }: { t: TimelineItem; open: boolean; showDevice: boolean }) {
   const [open, setOpen] = useState(initiallyOpen);
-  const cls = ['ev', t.tone !== 'normal' ? t.tone : ''].join(' ').trim();
+  const mark = t.mergeState && t.mergeState !== 'applied' ? MARK[t.mergeState] : t.cardKey ? 'pv' : '';
+  const cls = ['ev', t.tone !== 'normal' ? t.tone : '', mark].join(' ').trim();
   const passes = t.passes;
   if (!passes) {
     return (
       <div className={cls}>
-        <div className="w1">{when(t)}</div>
+        <div className="w1">{when(t, showDevice)}</div>
         <div className="w2">
           <MuText>{t.text}</MuText>
         </div>
+        <Marks t={t} />
       </div>
     );
   }
   const phases = [...new Set(passes.map((p) => p.phaseLabel))].join(' · ');
   return (
     <div className={cls}>
-      <div className="w1">{when(t)}</div>
+      <div className="w1">{when(t, showDevice)}</div>
       <button type="button" className="xp" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span>
           <MuText>{t.text}</MuText>
@@ -157,6 +188,7 @@ function Event({ t, open: initiallyOpen }: { t: TimelineItem; open: boolean }) {
       <div className="w3">
         <MuText>{passes.length ? `${passes.length} ${passes.length === 1 ? 'pass' : 'passes'} · ${phases}` : 'No passes yet'}</MuText>
       </div>
+      <Marks t={t} />
       {open && passes.length > 0 && (
         <div className="passes pop" role="table" aria-label="Passes on this run">
           <div className="kv hd" role="row">

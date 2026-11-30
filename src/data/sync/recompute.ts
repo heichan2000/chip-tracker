@@ -33,6 +33,9 @@ export interface Card {
   detail: string;
 }
 
+/** A fork picked one way stays a card row, so the timeline can mark its sides, but it no longer asks anyone anything. */
+export const isOpenCard = (kind: string, detail: Record<string, unknown>) => !(kind === 'fork' && detail['how'] === 'picked');
+
 export interface Recomputed {
   caches: Caches;
   /** Cache-only field_values rows a correction needs where the record's first value was blank. */

@@ -49,6 +49,8 @@ function t(spec: Partial<TableSpec> & Pick<TableSpec, 'file'>): TableSpec {
 
 export const SYNCED: Record<string, TableSpec> = {
   operators: t({ identity: true, file: ['id'], registers: [{ col: 'name', quiet: sameName }, { col: 'hidden', dflt: 0 }, deleted] }),
+  // One row per device, its id the device id; only that device writes its label (G1).
+  devices: t({ identity: true, file: ['id'], registers: [{ col: 'label' }, deleted] }),
   chip_types: t({
     identity: true,
     file: ['id'],
@@ -148,7 +150,7 @@ export const LOCAL_TABLES = ['app_meta', 'sync_outbox', 'sync_parked', 'sync_app
 
 /** Parents first, so an outbox copy of a whole database applies in one pass. */
 export const TABLE_ORDER = [
-  'operators', 'materials', 'tool_types', 'chip_types', 'setup_versions', 'step_defs', 'phase_defs', 'choice_lists', 'choice_items', 'choice_aliases',
+  'operators', 'devices', 'materials', 'tool_types', 'chip_types', 'setup_versions', 'step_defs', 'phase_defs', 'choice_lists', 'choice_items', 'choice_aliases',
   'field_defs', 'layer_defs', 'fixtures', 'tools', 'recipes', 'records', 'chips', 'runs', 'run_slots', 'chip_events', 'field_values', 'value_edits',
   'expected_lists', 'expected_chips', 'photos', 'saved_views', 'sync_sets',
 ];
