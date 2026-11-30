@@ -2,6 +2,7 @@ mod db;
 mod photos;
 mod snapshots;
 mod sync_folder;
+mod workbook;
 mod xlsx;
 
 use std::io::Write;
@@ -175,6 +176,31 @@ async fn xlsx_import_first_sheet(app: AppHandle) -> Res<Option<Vec<Vec<Cell>>>> 
     xlsx::read_first_sheet(bytes).map(Some)
 }
 
+// ---------- The one Excel file this laptop keeps. No command takes a path (workbook.rs).
+
+#[tauri::command]
+async fn workbook_save(state: State<'_, AppState>, sheets: Vec<Sheet>) -> Res<()> {
+    workbook::save(&state.data_dir, &xlsx::write(&sheets)?)
+}
+
+#[tauri::command]
+fn workbook_path(state: State<'_, AppState>) -> String {
+    workbook::path(&state.data_dir).to_string_lossy().into_owned()
+}
+
+#[tauri::command]
+async fn workbook_open_folder(state: State<'_, AppState>) -> Res<()> {
+    let dir = workbook::dir(&state.data_dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer").arg(&dir).spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    Err("opening the folder works on Windows".into())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_fs::init());
@@ -205,6 +231,9 @@ pub fn run() {
             photo_path,
             xlsx_export,
             xlsx_import_first_sheet,
+            workbook_save,
+            workbook_path,
+            workbook_open_folder,
             computer_name,
             sync_pick_file,
             sync_save_file,

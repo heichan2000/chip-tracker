@@ -56,6 +56,12 @@ export function testNative(opts: { device?: Native['device']; name?: string | nu
       return null;
     },
     xlsxAvailable: false,
+    async saveWorkbook() {},
+    async workbookPath() {
+      return '';
+    },
+    async openWorkbookFolder() {},
+    workbookAvailable: false,
     vibrate() {},
   };
 }
