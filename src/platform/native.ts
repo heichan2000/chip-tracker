@@ -57,5 +57,13 @@ export interface Native {
   importXlsxFirstSheet(): Promise<(string | number | null)[][] | null>;
   readonly xlsxAvailable: boolean;
 
+  /** Laptop: replaces the one Excel file this laptop keeps. Its place is fixed; nothing picks it. If it fails, the old file stays. */
+  saveWorkbook(sheets: XlsxSheet[]): Promise<void>;
+  /** Laptop: where that file is. */
+  workbookPath(): Promise<string>;
+  /** Laptop: shows that file's folder in Explorer. */
+  openWorkbookFolder(): Promise<void>;
+  readonly workbookAvailable: boolean;
+
   vibrate(ms: number): void;
 }

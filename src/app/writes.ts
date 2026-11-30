@@ -31,10 +31,13 @@ export const WRITES = [
 /** Sync commands that can change what the screens show: merged rows, a pick, a new label or folder. Not gated by the daily operator check. */
 export const SYNC_WRITES = ['syncNow', 'importSyncFile', 'resolveCard', 'setDeviceLabel', 'setSyncFolder'] as const satisfies readonly (keyof DataAdapter)[];
 
+/** The Excel file's settings and saves: they change what Setup and Home show about the file, not the records. */
+export const EXCEL_WRITES = ['setExcelSave', 'saveExcel'] as const satisfies readonly (keyof DataAdapter)[];
+
 /** The same adapter, calling `onWrite` after each command that wrote. Frame parts that stay on screen (rail counts, operator, sync status) reload on it. */
 export function watchWrites(adapter: DataAdapter, onWrite: () => void): DataAdapter {
   const out: DataAdapter = { ...adapter };
-  for (const name of [...WRITES, ...SYNC_WRITES]) {
+  for (const name of [...WRITES, ...SYNC_WRITES, ...EXCEL_WRITES]) {
     const command = adapter[name] as (...args: unknown[]) => Promise<unknown>;
     (out as unknown as Record<string, unknown>)[name] = async (...args: unknown[]) => {
       const result = await command.apply(adapter, args);
