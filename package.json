@@ -1,0 +1,41 @@
+{
+  "name": "chip-tracker",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "npm run tokens && vite",
+    "build": "npm run tokens && tsc -b && vite build",
+    "tokens": "node scripts/build-tokens.mjs",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/plugin-barcode-scanner": "2.5.3",
+    "@tauri-apps/plugin-dialog": "2.8.4",
+    "@tauri-apps/plugin-fs": "2.7.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sql.js": "1.17.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@tauri-apps/cli": "2.12.6",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/sql.js": "1.16.0",
+    "@vitejs/plugin-react": "6.3.0",
+    "style-dictionary": "5.8.0",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.1"
+  }
+}

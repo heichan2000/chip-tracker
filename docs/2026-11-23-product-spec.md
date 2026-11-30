@@ -88,6 +88,7 @@ Seconds per entry, gloves on: scan instead of type, batch inputs once per pass, 
 ## Excel
 
 - Export: one sheet per chip type in the team's column style, plus raw values and field definitions, so an export doubles as a backup.
+- Excel file (laptop, from v0.3.0): the main laptop keeps one workbook, `Chip Tracker.xlsx`, with everything an export holds. Each update replaces the whole file. **Update now** updates it at any time. The end-of-day switch is off at first. Once it is on, it updates the file at 5:00 PM laptop time, or at the time you set. If the app is closed or the laptop is asleep then, the update runs when the app is next open. If the file is open in Excel, the old file stays, Home and Setup show why, and the end-of-day update tries again every 5 minutes. The file is in the app's local data folder. Nothing can change its place or upload it, because the company Box Drive is shared with the client.
 - Import: the expected chip list; optionally the team's Iceman history (pending permission).
 
 ## Open questions
