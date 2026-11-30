@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { formatNum, formatUm, keypadInput, parseNum } from './format';
+import { formatNum, formatRemoval, formatUm, keypadInput, parseNum } from './format';
+
+describe('formatRemoval', () => {
+  it('shows material removed with a minus and a gain with a plus, never two signs', () => {
+    expect(formatRemoval(26)).toBe('−26.0');
+    expect(formatRemoval(-244.3)).toBe('+244.3');
+    expect(formatRemoval(0)).toBe('0.0');
+    expect(formatRemoval(-0.01)).toBe('0.0');
+    expect(formatRemoval(null)).toBe('—');
+  });
+});
 
 describe('formatNum', () => {
   it('renders missing values as an em dash, never a default', () => {

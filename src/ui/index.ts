@@ -4,7 +4,7 @@ export { Button, SaveButton, tokenMs, type ButtonProps, type SaveButtonProps } f
 export { Chip, ChipGroup, Field, NumberInput, PassFail, Segmented, Select, TextInput, ToggleRow, type Option, type PassFailValue } from './controls';
 export { BackLayerProvider, ScreenChromeProvider, UiEnvProvider, useBackLayer, useHaptic, useMotion, useScreenChrome, useToast, useUiEnv, type BackLayer, type ScreenChrome, type UiEnv } from './context';
 export { renderField, type ChoiceLike, type FieldDefLike, type FieldOptions, type FieldType, type FieldValue, type ToolLike } from './fields';
-export { BLANK, formatNum, formatUm, keypadInput, parseNum, type KeypadKey } from './format';
+export { BLANK, formatNum, formatRemoval, formatUm, keypadInput, parseNum, type KeypadKey } from './format';
 export { Icon, type IconName } from './Icon';
 export { Keypad, Readout } from './Keypad';
 export { CountLead, KV, Row, type RowProps } from './lists';

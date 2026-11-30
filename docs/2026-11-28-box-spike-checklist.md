@@ -1,5 +1,7 @@
 # Box spike checklist
 
+> **Do not run this checklist.** The company Box Drive is shared with the client. The checks put test files there, including 10,000 files in check 7. Jin ruled out Box on 2026-11-29. Since v0.2.1, the app has no shared folder. This document is kept only as history.
+
 2026-11-28 · For Jin, on two of the team's Windows laptops. About one hour. Build step 5 of `docs/2026-11-24-sync-and-operators-design.md` ends with this spike. The sync code is built and tested against a fake folder, and the Rust folder commands are tested on a local disk. This spike checks the one thing tests can't: how Box Drive behaves.
 
 It needs no Chip Tracker build. Every check uses Explorer and PowerShell on plain files, because the app does nothing more than that: it writes a file, renames it, lists folders and reads files.

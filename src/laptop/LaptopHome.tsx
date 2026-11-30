@@ -7,6 +7,7 @@ import { Button, Caption, CountLead, DividerLabel, Hint, Panel, Row } from '../u
 import { FixtureCard } from '../screens/GrindPolish';
 import { STEP, dayLabel } from '../screens/Home';
 import { LaptopBar } from './parts';
+import { ExcelBanner } from './ExcelFile';
 import { HomeSyncCards, SyncBanner } from './sync';
 import './home.css';
 
@@ -28,6 +29,7 @@ export function LaptopHome(_props: ScreenProps<'Home'>) {
     <>
       <LaptopBar title="Home" sub={h ? `${dayLabel(h.today)} · ${h.fixturesRunning} ${plural(h.fixturesRunning, 'fixture')} running` : ' '} />
       <SyncBanner />
+      <ExcelBanner />
       <div className="lt-body lt-home">
         {view.status === 'error' && <Hint>{view.error.message}</Hint>}
         {h && !noTypes && (

@@ -13,6 +13,7 @@
  * - Commands throw `DataError` (./errors.ts) with a `code` the UI can switch on.
  */
 import type { SavedPhoto, XlsxSheet } from '../platform/native';
+import type { ExcelSave } from './excelSave';
 
 // ---------- IDs ----------
 
@@ -1196,6 +1197,11 @@ export interface DataAdapter {
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
   /** One sheet per chip type (chips × fields, reason, final result), one passes sheet per chip type, Events, Edits, raw values, field definitions. */
   buildExportSheets(): Promise<XlsxSheet[]>;
+  /** The Excel file this laptop keeps: its end-of-day save, and how the last save went. */
+  excelSave(): Promise<ExcelSave>;
+  setExcelSave(patch: { auto?: boolean; at?: string }): Promise<ExcelSave>;
+  /** Replaces that file with all current data. A failed write is the result's `error`, never a rejection. */
+  saveExcel(): Promise<ExcelSave>;
 
   // Sync (docs/2026-11-24-sync-and-operators-design.md). Screens need designs first (rule 6).
   /** Open conflicts: two heads of a register or a correction, a fork in a chip's story, a chip logged on after a delete. */
@@ -1211,9 +1217,7 @@ export interface DataAdapter {
   exportSyncFile(opts: { everything?: boolean; save: (fileName: string, bytes: Uint8Array) => Promise<boolean> }): Promise<{ saved: boolean; rows: number }>;
   /** Laptop: import a phone file, relay it to the shared folder and merge it. Importing again is safe. */
   importSyncFile(bytes: Uint8Array): Promise<SyncImportResult>;
-  /** Settings › Sync › Publish everything I hold: one file any device can rebuild a lost folder from. */
-  publishEverything(): Promise<string | null>;
-  /** Setup › Sync › Box folder (G2): keeps the path on this device, opens it and syncs. Null forgets it. */
+  /** Browser dev and tests only: keeps the path, opens it and syncs. Null forgets it. The installed app has no shared folder and rejects a path. */
   setSyncFolder(path: string | null): Promise<SyncStatus>;
   /** Setup › Sync › This laptop: the label every device shows for this one (G1). */
   setDeviceLabel(label: string): Promise<void>;
