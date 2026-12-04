@@ -1,12 +1,12 @@
 /**
  * Several devices for the sync tests (design section 12, "The build suite"): each is createDataAdapter over
- * sql.js with a fixed device id, a clock offset and an operator picked. They share one test clock.
+ * sql.js with a fixed device id, a clock offset and an operator picked. They share one test clock, and pass
+ * rows to each other by file, as the phone and the laptop do.
  */
 import { adapterInternals, createDataAdapter, type AdapterInternals } from '../adapter';
 import { ids } from '../identity';
 import { createSqlJsTransport, type SqlJsTransport } from '../sqljs-transport';
 import { testNative, type TestNative } from '../test-helpers';
-import { FakeFolder } from './folder';
 import type { Row } from '../transport';
 import type { ChipId, ChipTypeId, DataAdapter, FixtureId, RunId } from '../types';
 import type { Line } from './merge';
@@ -15,7 +15,6 @@ import { pick } from './capture';
 
 export interface Dev {
   name: string;
-  folder: FakeFolder | null;
   native: TestNative;
   id: string;
   a: DataAdapter;
@@ -26,38 +25,42 @@ export interface Dev {
 export function world(start = '2026-12-01T08:00:00Z') {
   let T = Date.parse(start);
   let n = 0;
-  const folder = new FakeFolder();
-  folder.now = () => T;
   const clock = {
     now: () => T,
     tick(min = 1) {
       T += min * 60_000;
     },
   };
-  /** noFolder: the phone, which only exports and imports files. */
   /** A laptop whose computer name is `name`, unless kind is 'phone'. */
-  async function device(name: string, opts: { offsetMin?: number; operator?: string; id?: string; noFolder?: boolean; kind?: 'laptop' | 'phone' } = {}): Promise<Dev> {
+  async function device(name: string, opts: { offsetMin?: number; operator?: string; id?: string; kind?: 'laptop' | 'phone' } = {}): Promise<Dev> {
     const t = await createSqlJsTransport();
     const id = opts.id ?? `${String(++n).padStart(8, '0')}-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const offset = (opts.offsetMin ?? 0) * 60_000;
     const native = opts.kind === 'phone' ? testNative({ device: 'phone' }) : testNative({ device: 'laptop', name });
-    const f = opts.noFolder ? null : folder;
-    const a = await createDataAdapter({ transport: t, native, deviceId: id, now: () => new Date(T + offset), syncFolder: f });
-    await a.setOperator(await a.addOperator(opts.operator ?? name));
-    return { name, id, a, t, i: adapterInternals(a), folder: f, native };
+    const a = await createDataAdapter({ transport: t, native, deviceId: id, now: () => new Date(T + offset) });
+    const i = adapterInternals(a);
+    await i.setOperator(await i.addOperator(opts.operator ?? name));
+    return { name, id, a, t, i, native };
   }
-  return { clock, device, folder };
+  return { clock, device };
 }
 
 export async function linesOf(d: Dev): Promise<Line[]> {
   return (await d.i.outbox()).map((o) => JSON.parse(o.line) as Line);
 }
 
-/** Through the shared folder: every device publishes, then every device reads every file it has not read. */
+/** The rows since `d`'s last export, as a file, counted as exported. */
+export async function exportChanges(d: Dev): Promise<Uint8Array> {
+  const f = await d.i.engine.exportFile();
+  await d.i.engine.exported(f.to, f.epoch);
+  return f.bytes;
+}
+
+/** By file: every device exports everything it wrote, and every other device imports it. */
 export async function exchange(ds: Dev[], rounds = 2): Promise<void> {
   for (let i = 0; i < rounds; i++) {
-    for (const d of ds) await d.i.engine.publish();
-    for (const d of ds) await d.i.engine.read();
+    const files = await Promise.all(ds.map(async (d) => ({ d, bytes: (await d.i.engine.exportFile(true)).bytes })));
+    for (const to of ds) for (const f of files) if (f.d !== to) await to.i.engine.importFile(f.bytes);
   }
 }
 

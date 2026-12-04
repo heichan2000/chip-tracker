@@ -13,7 +13,7 @@ const root = createRoot(document.getElementById('root')!);
 if (params.has('gallery')) {
   root.render(<StrictMode><Gallery /></StrictMode>);
 } else {
-  openApp({ demo: params.get('demo') === 'sync' ? 'sync' : params.has('demo'), tabs: params.has('tabs') }).then(
+  openApp({ demo: params.has('demo') }).then(
     async ({ adapter, native }) => {
       const settings = await adapter.getSettings();
       root.render(<StrictMode><App adapter={adapter} native={native} settings={settings} /></StrictMode>);

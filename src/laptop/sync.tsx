@@ -1,23 +1,17 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../app/AppContext';
 import { useNav } from '../app/nav';
-import type { EntryInit } from '../app/navState';
-import { startSyncPoll } from '../app/syncPoll';
 import type { SyncImportResult, SyncStatus } from '../data';
-import { Button, Caption, Hint, IconButton, KV, MuText, Panel, useToast } from '../ui';
-import { plural, syncLine, when } from './syncText';
+import { Button, Hint, IconButton, KV, Panel, useToast } from '../ui';
+import { when } from './syncText';
 import './sync.css';
 
-type SidePanel = { kind: 'status' } | { kind: 'import'; name: string; result: SyncImportResult; gap: SyncStatus['gaps'][number] | null };
+type ImportShown = { name: string; result: SyncImportResult; gap: SyncStatus['gaps'][number] | null };
 
 interface SyncServices {
   status: SyncStatus | null;
-  /** Manual syncs finished (Sync now, F5): the e2e waits on it. */
-  runs: number;
-  syncNow(): Promise<void>;
   importFile(): Promise<void>;
-  panel: SidePanel | null;
-  openStatus(): void;
+  panel: ImportShown | null;
   close(): void;
 }
 
@@ -31,16 +25,12 @@ export function useSync(): SyncServices {
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/**
- * The laptop's sync loop and what the frame shows of it: Sync now (F5, the button, and every 30 s in front
- * or 2 min behind), the status the top bar sums up, and the side panels for status and imports.
- */
+/** What the laptop shows of the phone's files: the open card count, and Import a phone file with its result. */
 export function SyncProvider({ children }: { children: ReactNode }) {
   const { adapter, native, dataVersion } = useApp();
   const toast = useToast();
   const [status, setStatus] = useState<SyncStatus | null>(null);
-  const [panel, setPanel] = useState<SidePanel | null>(null);
-  const [runs, setRuns] = useState(0);
+  const [panel, setPanel] = useState<ImportShown | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -50,22 +40,6 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   }, [adapter, dataVersion]);
 
-  // On start, then on the poll: publish and read. Each run bumps dataVersion, which reloads the status.
-  useEffect(() => {
-    void adapter.syncNow().catch(() => {});
-    return startSyncPoll(() => adapter.syncNow(), () => document.hasFocus());
-  }, [adapter]);
-
-  const syncNow = useCallback(async () => {
-    try {
-      setStatus(await adapter.syncNow());
-    } catch (e) {
-      toast(message(e));
-    } finally {
-      setRuns((n) => n + 1);
-    }
-  }, [adapter, toast]);
-
   const importFile = useCallback(async () => {
     try {
       const picked = await native.pickSyncFile();
@@ -73,40 +47,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       const result = await adapter.importSyncFile(picked.bytes);
       const s = await adapter.syncStatus();
       setStatus(s);
-      setPanel({ kind: 'import', name: picked.name, result, gap: s.gaps.find((g) => g.device === result.deviceId) ?? null });
+      setPanel({ name: picked.name, result, gap: s.gaps.find((g) => g.device === result.deviceId) ?? null });
     } catch (e) {
       toast(message(e));
     }
   }, [adapter, native, toast]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'F5') return;
-      e.preventDefault(); // not a page reload: Sync now, from any screen
-      void syncNow();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [syncNow]);
-
-  const value = useMemo(
-    () => ({ status, runs, syncNow, importFile, panel, openStatus: () => setPanel({ kind: 'status' }), close: () => setPanel(null) }),
-    [status, runs, syncNow, importFile, panel],
-  );
+  const value = useMemo(() => ({ status, importFile, panel, close: () => setPanel(null) }), [status, importFile, panel]);
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
-}
-
-/** The top bar's sync line; it opens Sync status over the current screen (Jin's answer 1). */
-export function SyncLine() {
-  const { native } = useApp();
-  const { status, runs, openStatus } = useSync();
-  const line = syncLine(status, native.device === 'browser');
-  return (
-    <button type="button" className={`lt-status ${line.tone}`} onClick={openStatus} aria-label={`Sync status: ${line.text}`} data-sync-line data-runs={runs}>
-      <i aria-hidden="true" />
-      {line.text}
-    </button>
-  );
 }
 
 /** A side panel over the current screen, under the top bar. Esc or the scrim closes it. */
@@ -139,76 +87,13 @@ function Side({ title, sub, onClose, footer, children, label }: { title: string;
   );
 }
 
-/** Whichever side panel is open: Sync status (board 13) or an import's result (board 23). */
+/** An import's result (board 23), over the current screen. */
 export function SyncPanels() {
   const { panel } = useSync();
-  if (!panel) return null;
-  return panel.kind === 'status' ? <StatusPanel /> : <ImportPanel p={panel} />;
+  return panel ? <ImportPanel p={panel} /> : null;
 }
 
-const FOLDER: Record<SyncStatus['folder'], string> = { ok: 'Shared folder found', missing: 'Shared folder not found', none: 'Sync between laptops is off' };
-
-function StatusPanel() {
-  const nav = useNav();
-  const { status: s, close } = useSync();
-  if (!s) return null;
-  const others = s.devices.filter((d) => !d.me).length;
-  const viaFile = new Set(s.devices.filter((d) => d.via === 'file').map((d) => d.id));
-  const aheadMin = Math.round(s.filesAheadMs / 60_000);
-  const go = (tab: 'home' | 'setup', entries: EntryInit[]) => {
-    close();
-    nav.goto(tab, entries);
-  };
-  const fileRow = (f: SyncStatus['held'][number], tag: ReactNode) => (
-    <div className="kv" key={f.path}>
-      <span>
-        {f.device ? <b className="dev">{f.device}</b> : 'A file'} {f.from != null && <span>rows {f.from} to {f.to}</span>}
-      </span>
-      {tag}
-    </div>
-  );
-  return (
-    <Side
-      title="Sync status"
-      label="Sync status"
-      sub={`${s.deviceLabel} · ${FOLDER[s.folder]} · ${plural(others, 'other device')}`}
-      onClose={close}
-      footer={
-        <Button variant="secondary" onClick={() => go('setup', [{ screen: 'Setup', params: { tab: 'sync' } }])}>
-          SETUP › SYNC
-        </Button>
-      }
-    >
-      <Button variant="secondary" onClick={() => go('home', [{ screen: 'Home' }, { screen: 'SyncCards' }])}>
-        {plural(s.cards, 'SYNC CARD')} →
-      </Button>
-      <div>
-        <KV k="Last merge" v={when(s.lastMergeAt)} />
-        <KV k="Rows waiting for earlier rows" v={String(s.parked)} />
-      </div>
-      <div>
-        <span className="lb">Files</span>
-        {s.held.map((f) => fileRow(f, <span className="mk card">Update this laptop</span>))}
-        {s.waiting.map((f) => fileRow(f, <span className="mk">Not readable yet</span>))}
-        {s.damaged.map((f) => fileRow(f, <span className="mk cf">Can’t be read</span>))}
-        {s.errors.map((f) => fileRow(f, <span className="mk cf">Can’t be merged</span>))}
-        <KV k="Not sync files · ignored" v={s.ignored ? String(s.ignored) : '0'} />
-      </div>
-      <div className="stack">
-        <span className="lb">Missing rows</span>
-        {s.gaps.map((g) => (
-          <Hint key={`${g.device}-${g.from}`}>
-            Waiting for {g.label} rows {g.from} to {g.to}. {viaFile.has(g.device) ? <><b>Export everything</b> on the phone fills it.</> : <>They can’t arrive while sync between laptops is off.</>}
-          </Hint>
-        ))}
-        {aheadMin >= 5 && <Hint>Another device’s clock is {aheadMin} min ahead of this one.</Hint>}
-        {!s.gaps.length && aheadMin < 5 && <Caption>Nothing missing.</Caption>}
-      </div>
-    </Side>
-  );
-}
-
-function ImportPanel({ p }: { p: Extract<SidePanel, { kind: 'import' }> }) {
+function ImportPanel({ p }: { p: ImportShown }) {
   const nav = useNav();
   const { close, importFile } = useSync();
   const r = p.result;
@@ -252,8 +137,7 @@ function ImportPanel({ p }: { p: Extract<SidePanel, { kind: 'import' }> }) {
               <i>✓</i>Snapshot taken<span className="r">pre-import</span>
             </div>
             <div className="st">
-              <i>✓</i>
-              {r.relayed ? 'Copied to the shared folder' : 'Kept on this laptop · not copied anywhere'}
+              <i>✓</i>Kept on this laptop · not copied anywhere
             </div>
             <div className="st">
               <i>✓</i>
@@ -293,42 +177,7 @@ function ImportPanel({ p }: { p: Extract<SidePanel, { kind: 'import' }> }) {
   );
 }
 
-/** Something only this laptop can fix (board 15): a file that needs a newer app, or a shared folder that is gone. */
-export function SyncBanner() {
-  const nav = useNav();
-  const toast = useToast();
-  const { status: s } = useSync();
-  if (!s) return null;
-  const held = s.held[0];
-  if (held)
-    return (
-      <div className="lt-banner" role="status">
-        <b>Update this laptop</b>
-        <span className="grow">
-          A file from {held.device ?? 'another device'}
-          {held.from != null ? ` (rows ${held.from} to ${held.to})` : ''} needs a newer Chip Tracker. Its rows wait; everything else syncs.
-        </span>
-        <Button variant="secondary" onClick={() => toast('Install the newest Chip Tracker, then open it again. Nothing is lost meanwhile.')}>
-          HOW TO UPDATE
-        </Button>
-      </div>
-    );
-  if (s.folder === 'missing')
-    return (
-      <div className="lt-banner" role="status">
-        <b>Shared folder not found</b>
-        <span className="grow">
-          <MuText>{`${s.folderPath ?? 'The shared folder'} can’t be reached. Logging goes on; rows go out when it is back.`}</MuText>
-        </span>
-        <Button variant="secondary" onClick={() => nav.goto('setup', [{ screen: 'Setup', params: { tab: 'sync' } }])}>
-          SETUP › SYNC
-        </Button>
-      </div>
-    );
-  return null;
-}
-
-/** Home: the open card count at the end of the middle column (board 15). Every operator sees it (Jin's answer 3). */
+/** Home: the open card count at the end of the middle column (board 15). */
 export function HomeSyncCards() {
   const nav = useNav();
   const { status } = useSync();
@@ -344,7 +193,7 @@ export function HomeSyncCards() {
         <span className="grow">
           <span className="t">Sync cards</span>
           <span className="s" style={{ display: 'block' }}>
-            Two devices disagree · logging goes on
+            Phone and laptop disagree · logging goes on
           </span>
         </span>
         <span className="go" aria-hidden="true">

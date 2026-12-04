@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectNoUppercaseMu, expectStatusTagsReadable, openApp, pickOperator } from './helpers';
+import { expectNoUppercaseMu, expectStatusTagsReadable, openApp } from './helpers';
 
 /**
  * The laptop layout at 1366 × 768, driven like the microscope desk: keyboard, mouse and a USB scanner
@@ -26,11 +26,11 @@ async function openRun(page: Page) {
   await expect(reading(page, 1)).toBeFocused();
 }
 
-test('the laptop frame: rail with live counts, Ctrl+1-4, the operator in the top bar', async ({ page }) => {
+test('the laptop frame: rail with live counts, Ctrl+1-4, and no operator to pick', async ({ page }) => {
   await openApp(page, '?demo=1');
   await expect(page.locator('.lt-rail')).toBeVisible();
   await expect(page.locator('.tabbar, .fab')).toHaveCount(0);
-  await expect(page.locator('[data-operator]')).toHaveText('Mina');
+  await expect(page.getByRole('button', { name: 'SWITCH', exact: true })).toHaveCount(0);
   await expect(page.locator('[data-step="check_in"] .c')).toHaveText('5');
   await page.keyboard.press('Control+2');
   await expect(page.locator('.scr[data-screen="Chips"]')).toBeVisible();
@@ -39,16 +39,12 @@ test('the laptop frame: rail with live counts, Ctrl+1-4, the operator in the top
   await expectNoUppercaseMu(page);
 });
 
-test("Who's logging? at first start, then Switch: every row carries who saved it", async ({ page }) => {
-  await openApp(page); // empty app: the helper answers the picker as "Test operator"
-  await expect(page.locator('[data-operator]')).toHaveText('Test operator');
+test('a new laptop asks nobody who is logging: every row carries Jin', async ({ page }) => {
+  await openApp(page);
+  await expect(page.locator('[data-picker="operator"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'CREATE FIRST CHIP TYPE' }).click();
   await page.getByRole('button', { name: 'Create LPDN2 from its template' }).click();
   await expect(page.locator('.scr[data-screen="Home"] .lt-bar')).toBeVisible();
-
-  await page.getByRole('button', { name: 'SWITCH', exact: true }).click();
-  await pickOperator(page, 'Arjun');
-  await expect(page.locator('[data-operator]')).toHaveText('Arjun');
 
   await page.locator('[data-step="check_in"]').click();
   await page.getByRole('textbox', { name: 'Chip barcode' }).focus();
@@ -58,10 +54,7 @@ test("Who's logging? at first start, then Switch: every row carries who saved it
   await page.keyboard.press('Enter');
   await expect(page.locator('.lt-checkin .lt-tbl')).toContainText('NEW-0001');
   await page.locator('.lt-checkin .lt-tbl tbody tr').first().click();
-  await expect(page.locator('.lt-detail')).toContainText('· Arjun');
-  // The picker remembers names: Switch shows both, and 1 picks the first.
-  await page.getByRole('button', { name: 'SWITCH', exact: true }).click();
-  await expect(page.locator('.who-card')).toHaveCount(2);
+  await expect(page.locator('.lt-detail')).toContainText('· Jin');
 });
 
 test('Check-In: scan, type, Enter saves as Accept; R rejects with a typed reason', async ({ page }) => {
@@ -114,7 +107,7 @@ test('Board 06: Enter and Tab move slot to slot, Shift+Tab back, Ctrl+Enter save
   await expect(page.locator('.lt-bar h1')).toContainText('New pass 6');
   const history = page.locator('.lt-run .lt-tbl').first().locator('tbody tr').first();
   await expect(history).toContainText('Pass 5');
-  await expect(history).toContainText('Mina');
+  await expect(history).toContainText('Jin');
   await expect(reading(page, 1)).toHaveValue('');
 });
 

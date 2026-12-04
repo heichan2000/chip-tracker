@@ -47,9 +47,9 @@ describe('outbox capture', () => {
   it('every register column equals its latest write, and each write names the one it replaced', async () => {
     const h = await freshAdapter('2026-11-23T10:30:00Z');
     await seedSampleData(h.adapter);
-    const ops = await h.adapter.operators();
-    await h.adapter.setOperatorHidden(ops.list[0]!.id, true);
-    await h.adapter.setOperatorHidden(ops.list[0]!.id, false);
+    const tool = (await h.adapter.toolsView()).tools[0]!.toolId;
+    await h.adapter.setToolRetired(tool, true);
+    await h.adapter.setToolRetired(tool, false);
     const sets = await h.transport.query('SELECT * FROM sync_sets ORDER BY hlc');
     const latest = new Map<string, Row>();
     for (const s of sets) {
@@ -65,8 +65,7 @@ describe('outbox capture', () => {
       const cur = (await h.transport.query(`SELECT ${col} AS v FROM ${tbl} WHERE ${spec.pk[0]} = ?`, [row]))[0]!;
       expect(cur['v'], k).toEqual(JSON.parse(String(s['value'])));
     }
-    const hidden = [...latest.entries()].find(([k]) => k.endsWith('\u001fhidden'))!;
-    expect(JSON.parse(String(hidden[1]['value']))).toBe(0);
+    expect(JSON.parse(String(latest.get(`tools\u001f${tool}\u001fretired_at`)!['value']))).toBeNull();
   }, 120_000);
 
   it("each chip event names the chip's head when it was logged (expect events never are one), and the chip caches its head", async () => {

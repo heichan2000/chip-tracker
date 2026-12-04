@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Chip Tracker",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "app.chiptracker.jin",
   "build": {
     "frontendDist": "../dist",
@@ -47,10 +47,6 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser"
-      },
-      "wix": {
-        "language": "en-US",
-        "upgradeCode": "e7c2a9af-7897-5199-8431-b2c9d8702dc8"
       }
     }
   }

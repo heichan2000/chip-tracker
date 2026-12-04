@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDataAdapter } from './adapter';
+import { adapterInternals, createDataAdapter } from './adapter';
 import { nameKey, operatorIdOf } from './identity';
 import { MIGRATIONS, SCHEMA_VERSION, migrate, userVersion } from './migrations';
 import { createSqlJsTransport } from './sqljs-transport';
@@ -32,55 +32,40 @@ describe('operator identity', () => {
 });
 
 describe('operators', () => {
-  it('refuses to log with operator_required until someone is picked', async () => {
+  it('a new device writes nothing at start, then logs as Jin from its first write', async () => {
     const { adapter, transport } = await freshAdapter(undefined, { operator: null });
-    expect((await adapter.operators()).current).toBeNull();
-    await expect(adapter.createChipTypeFromTemplate('lpdn2')).rejects.toMatchObject({ code: 'operator_required' });
-    expect(await count(transport, 'SELECT COUNT(*) AS n FROM chip_types')).toBe(0);
-    const mei = await adapter.addOperator('Mei');
-    await adapter.setOperator(mei);
-    await expect(adapter.createChipTypeFromTemplate('lpdn2')).resolves.toBeTruthy();
+    expect(await count(transport, 'SELECT COUNT(*) AS n FROM operators')).toBe(0);
+    await lpdn2(adapter);
+    const jin = operatorIdOf('Jin');
+    expect(await transport.query('SELECT id, name FROM operators')).toEqual([{ id: jin, name: 'Jin' }]);
+    expect(await count(transport, 'SELECT COUNT(*) AS n FROM chip_types WHERE operator_id IS NOT ?', [jin])).toBe(0);
   });
 
-  it('adds a name once: the same name typed again is the same operator', async () => {
-    const { adapter } = await freshAdapter(undefined, { operator: null });
-    const a = await adapter.addOperator('Arjun');
-    const b = await adapter.addOperator('  arjun ');
-    expect(b).toBe(a);
-    await expect(adapter.addOperator('   ')).rejects.toMatchObject({ code: 'invalid_input' });
-    expect((await adapter.operators()).list.map((o) => o.name)).toEqual(['Arjun']);
-  });
-
-  it('remembers the pick across restarts until someone switches', async () => {
+  it('a device that picked an operator before keeps it across restarts, and makes no second one', async () => {
     const t = await createSqlJsTransport();
     const native = testNative();
     const first = await createDataAdapter({ transport: t, native, deviceId: 'd1' });
-    const sofia = await first.addOperator('Sofia');
-    await first.setOperator(sofia);
+    const i = adapterInternals(first);
+    await i.setOperator(await i.addOperator('Sofia'));
+    const sofia = operatorIdOf('Sofia');
     const again = await createDataAdapter({ transport: t, native, deviceId: 'd1' });
-    expect((await again.operators()).current).toMatchObject({ id: sofia, name: 'Sofia' });
-    const tomas = await again.addOperator('Tomas');
-    await again.setOperator(tomas);
-    expect((await again.operators()).current?.name).toBe('Tomas');
+    await lpdn2(again);
+    expect(await t.query('SELECT name FROM operators')).toEqual([{ name: 'Sofia' }]);
+    expect(await count(t, 'SELECT COUNT(*) AS n FROM chip_types WHERE operator_id IS NOT ?', [sofia])).toBe(0);
   });
 
-  it('hides an operator from the picker but keeps the name on old records', async () => {
-    const { adapter } = await freshAdapter(undefined, { operator: 'Mina' });
-    const { id } = await lpdn2(adapter);
-    const r = await checkInOne(adapter, id, 'A-1');
-    const mina = (await adapter.operators()).current!.id;
-    const arjun = await adapter.addOperator('Arjun');
-    await adapter.setOperator(arjun);
-    await adapter.setOperatorHidden(mina, true);
-    const ops = await adapter.operators();
-    expect(ops.list.map((o) => o.name)).toEqual(['Arjun']);
-    const detail = await adapter.chipDetail(r.chipId);
-    expect(detail.timeline.find((x) => x.kind === 'checked_in')?.by).toBe('Mina');
+  it('adds a name once: the same name typed again is the same operator', async () => {
+    const { adapter, transport } = await freshAdapter(undefined, { operator: null });
+    const i = adapterInternals(adapter);
+    const a = await i.addOperator('Arjun');
+    expect(await i.addOperator('  arjun ')).toBe(a);
+    await expect(i.addOperator('   ')).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(await transport.query('SELECT name FROM operators')).toEqual([{ name: 'Arjun' }]);
   });
 
   it('stamps every row a command writes with the picked operator, next to device_id', async () => {
     const { adapter, transport } = await freshAdapter(undefined, { operator: 'Mina' });
-    const mina = (await adapter.operators()).current!.id;
+    const mina = operatorIdOf('Mina');
     const { id } = await lpdn2(adapter);
     await checkInOne(adapter, id, 'A-1');
     for (const table of ['chip_types', 'setup_versions', 'field_defs', 'records', 'chips', 'chip_events', 'field_values']) {
@@ -92,8 +77,8 @@ describe('operators', () => {
     const { adapter } = await freshAdapter(undefined, { operator: 'Mina' });
     const { id } = await lpdn2(adapter);
     const r = await checkInOne(adapter, id, 'A-1');
-    const arjun = await adapter.addOperator('Arjun');
-    await adapter.setOperator(arjun);
+    const i = adapterInternals(adapter);
+    await i.setOperator(await i.addOperator('Arjun'));
     const step = (await adapter.chipDetail(r.chipId)).steps[0]!;
     const start = step.values.find((v) => v.value === 150)!;
     await adapter.correctValues([{ recordId: r.stepRecordId, fieldDefId: start.field.id, value: 151 }]);
@@ -162,7 +147,7 @@ describe('migration 002 operators', () => {
     expect(await migrate(t, native)).toEqual({ from: SCHEMA_VERSION, to: SCHEMA_VERSION, snapshot: null });
     expect(native.snapshots).toEqual(['pre-migration', 'pre-migration']);
 
-    const a = await createDataAdapter({ transport: t, native, deviceId: 'phone' });
-    expect((await a.operators()).current).toBeNull();
+    await createDataAdapter({ transport: t, native, deviceId: 'phone' });
+    expect(await count(t, 'SELECT COUNT(*) AS n FROM operators')).toBe(0);
   });
 });

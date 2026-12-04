@@ -2,10 +2,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { version } from '../../package.json';
 import { useApp } from '../app/AppContext';
 import { useIsLaptop } from '../app/layout';
-import { useOperator } from '../app/operator';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
-import type { ChipTypeId, OperatorId } from '../data';
+import type { ChipTypeId } from '../data';
 import { ExcelFile } from '../laptop/ExcelFile';
 import { deviceNoun, type SnapshotInfo } from '../platform/native';
 import { Body, Button, Caption, Field, Hint, KV, Panel, Row, SaveButton, Screen, Segmented, ToggleRow, useHaptic, useToast } from '../ui';
@@ -20,7 +19,6 @@ export function Settings(_props: ScreenProps<'Settings'>) {
     <Screen title="Settings" sub={laptop ? 'Backup, export, scanner, display' : 'Sync, backup, export, scanner'} back>
       <Body>
         {!laptop && <PhoneSync />}
-        <WhoIsLoggingPanel />
         <Backup />
         {native.workbookAvailable && <ExcelFile />}
         <Excel />
@@ -51,7 +49,7 @@ export function Settings(_props: ScreenProps<'Settings'>) {
 }
 
 /**
- * The phone joins the laptops by file (design section 9; sync-v1 board 24, Jin's answer 6: no per-kind
+ * The phone's records reach the laptop by file (design section 9; sync-v1 board 24, Jin's answer 6: no per-kind
  * breakdown). The export counts only once the file is saved: cancel and the rows stay new.
  */
 function PhoneSync() {
@@ -71,7 +69,7 @@ function PhoneSync() {
     }
   };
   return (
-    <Panel title="Sync with the laptops" right={<span className="ok">BY FILE</span>}>
+    <Panel title="Send to the laptop" right={<span className="ok">BY FILE</span>}>
       <KV k="Last export" v={s?.lastExportAt ? formatWhen(s.lastExportAt) : '—'} />
       <KV k="New since then" v={<><b className="amb">{fresh}</b> rows</>} />
       <div className="stack mt">
@@ -82,7 +80,7 @@ function PhoneSync() {
           EXPORT EVERYTHING · {s?.outbox ?? 0} ROWS
         </Button>
       </div>
-      <p className="cap mt">Saves a file for a laptop to import in Setup › Sync. Use a USB cable or drive. Export everything when a laptop says rows from this phone are missing.</p>
+      <p className="cap mt">Saves a file for the laptop to import in Setup › Phone files. Use a USB cable or drive. Export everything when the laptop says rows from this phone are missing.</p>
     </Panel>
   );
 }
@@ -99,57 +97,6 @@ function useSnapshots() {
   }, [native]);
   useEffect(reload, [reload]);
   return { list, reload };
-}
-
-/**
- * Who's logging on this device, and the operators it knows. Every record saved here carries the picked
- * name until someone switches. Hiding takes a name off the picker; its records keep it. design: laptop-v1 board 11.
- */
-function WhoIsLoggingPanel() {
-  const { adapter } = useApp();
-  const toast = useToast();
-  const { view, switchOperator } = useOperator();
-  const hide = async (id: OperatorId, name: string) => {
-    try {
-      await adapter.setOperatorHidden(id, true);
-      toast(`${name} is off the picker. Their records keep the name.`);
-    } catch (e) {
-      toast(message(e));
-    }
-  };
-  return (
-    <Panel title="Who's logging" right={view ? `${view.list.length} ${view.list.length === 1 ? 'OPERATOR' : 'OPERATORS'} · NAMES, NOT LOGINS` : undefined}>
-      <div className="withbtn">
-        <div style={{ flex: 1 }}>
-          <KV k="Logging as" v={view?.current?.name ?? '—'} />
-        </div>
-        <Button variant="secondary" onClick={switchOperator}>
-          SWITCH
-        </Button>
-      </div>
-      {view?.list.map((o) => (
-        <Row
-          key={o.id}
-          title={o.name}
-          sub={o.lastAt ? `Last logged ${formatWhen(o.lastAt)}` : 'Not logged yet'}
-          right={
-            o.id === view.current?.id ? (
-              <span className="cap">NOW</span>
-            ) : (
-              <button type="button" className="chip" aria-label={`Hide ${o.name}`} onClick={() => void hide(o.id, o.name)}>
-                HIDE
-              </button>
-            )
-          }
-        />
-      ))}
-      <div className="mt">
-        <Button variant="ghost" onClick={switchOperator}>
-          + ADD OPERATOR
-        </Button>
-      </div>
-    </Panel>
-  );
 }
 
 function Backup() {

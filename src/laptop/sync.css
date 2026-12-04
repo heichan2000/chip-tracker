@@ -1,11 +1,5 @@
 /* Sync screens (design/2026-11-28-sync-v1, boards 13 to 23), after its src/sync.css. Tokens only. */
 
-/* ---------- top bar: the sync line (board 13) ---------- */
-.lt-status { cursor: pointer; background: none; color: var(--ink-2); }
-.lt-status:hover { background: var(--surface-2); }
-.lt-status.att { border-color: var(--amber); color: var(--amber); }
-.lt-status.att i { background: var(--amber); }
-.lt-status.ok i { background: var(--cyan); }
 
 /* ---------- side panel over the current screen (boards 13, 23) ---------- */
 .lt-side-scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 20; border: none; padding: 0; cursor: default; animation: fade var(--dur-scrim) ease-out both; }
@@ -18,7 +12,6 @@
 .lt-side-f { display: flex; gap: var(--space-2h); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--line); }
 .lt-side-f > * { flex: 1; }
 .lt-side .kv { font: var(--font-body-sm); }
-.lt-side .dev { font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); color: var(--amber); }
 
 /* ---------- banner under the title bar (board 15) ---------- */
 .lt-banner { display: flex; align-items: center; gap: var(--space-3); min-height: var(--touch-min); padding: var(--space-1h) var(--space-4); background: var(--amber-tint); border-bottom: 1px solid var(--amber); font: var(--font-body-sm); color: var(--ink); flex-shrink: 0; }
@@ -88,9 +81,6 @@
 .lt-sync { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .lt-sync .path { display: flex; align-items: center; min-height: var(--input-h); padding: 0 var(--space-3); background: var(--surface-0); border: 1px solid var(--line-strong); font: var(--font-body-sm); color: var(--ink); overflow-wrap: anywhere; }
 .lt-sync .path.none { color: var(--ink-muted); }
-.lt-sync .devrow { padding: var(--space-1h) var(--space-1); border-bottom: 1px solid var(--line-soft); }
-.lt-sync .devrow .s { font: var(--font-sub); color: var(--ink-muted); margin-top: var(--space-half); }
-.lt-sync .devrow .k { font: var(--font-sub); color: var(--ink-muted); }
 .lt-sync ul { margin: 0 0 var(--space-2); padding-left: var(--space-4); font: var(--font-sub); color: var(--ink-2); }
 .lt-sync li { margin-bottom: var(--space-1); }
 .lt-sync .stack > .sec, .lt-sync .stack > .btn { width: 100%; }
@@ -109,7 +99,6 @@
 
 /* ---------- shared bits ---------- */
 .lt .cy { color: var(--cyan); }
-.lt-sync .dev { font: var(--font-panel-heading); letter-spacing: var(--tracking-panel-heading); color: var(--amber); }
 /* A Setup tab with no laptop board yet: the phone screen's body, without its own title bar. */
 .lt-tabpane { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 .lt-tabpane > .bar, .lt-tabpane > .sweep { display: none; }

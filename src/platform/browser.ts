@@ -1,8 +1,5 @@
 import type { Native, SavedPhoto, XlsxSheet } from './native';
 
-/** The stand-in shared folder of `?tabs=1`: this browser's storage, shared by its tabs. */
-export const BROWSER_FOLDER = 'Browser storage (shared by this browser’s tabs)';
-
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const subtle = globalThis.crypto?.subtle;
   if (subtle) {

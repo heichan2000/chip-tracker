@@ -1,7 +1,6 @@
 mod db;
 mod photos;
 mod snapshots;
-mod sync_folder;
 mod workbook;
 mod xlsx;
 
@@ -97,6 +96,24 @@ async fn save_photo(state: State<'_, AppState>, request: Request<'_>) -> Res<Sav
     photos::save(&state.data_dir, &body_bytes(request.body())?)
 }
 
+/// A header value as the web side percent-encoded it (file names may hold any letter).
+fn percent_decode(s: &str) -> Result<String, String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' {
+            let hex = s.get(i + 1..i + 3).ok_or("bad percent escape")?;
+            out.push(u8::from_str_radix(hex, 16).map_err(|_| "bad percent escape")?);
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|_| "not UTF-8".into())
+}
+
 fn body_bytes(body: &InvokeBody) -> Res<std::borrow::Cow<'_, [u8]>> {
     match body {
         InvokeBody::Raw(bytes) => Ok(bytes.into()),
@@ -121,12 +138,17 @@ mod tests {
         assert!(body_bytes(&InvokeBody::Json(serde_json::json!([256]))).is_err());
         assert!(body_bytes(&InvokeBody::Json(serde_json::json!({"0": 255}))).is_err());
     }
+
+    #[test]
+    fn headers_decode_percent_escapes() {
+        assert_eq!(percent_decode("chip-tracker-%EA%B2%80%EC%82%AC.ctsync").unwrap(), "chip-tracker-검사.ctsync");
+        assert!(percent_decode("%zz").is_err());
+    }
 }
 
-// ---------- Sync by file. No command lists, reads or writes a shared folder: the company Box Drive is
-// shared with the client (src/platform/no-shared-folder.test.ts).
+// ---------- Phone files: the phone saves its changes as a file, the laptop imports it. No shared folder.
 
-/// Setup › Sync › Import a phone file…: the picked .ctsync file's name and bytes. None when cancelled.
+/// Setup › Phone files › Import a phone file…: the picked .ctsync file's name and bytes. None when cancelled.
 #[tauri::command]
 async fn sync_pick_file(app: AppHandle) -> Res<Option<(String, Vec<u8>)>> {
     let Some(path) = app.dialog().file().add_filter("Chip Tracker sync file", &["ctsync"]).blocking_pick_file() else {
@@ -140,7 +162,7 @@ async fn sync_pick_file(app: AppHandle) -> Res<Option<(String, Vec<u8>)>> {
 #[tauri::command]
 async fn sync_save_file(app: AppHandle, request: Request<'_>) -> Res<bool> {
     let name = request.headers().get("file-name").ok_or("missing file-name header")?.to_str().map_err(|e| e.to_string())?;
-    save_as(&app, &sync_folder::percent_decode(name)?, ("Chip Tracker sync file", &["ctsync"]), &body_bytes(request.body())?)
+    save_as(&app, &percent_decode(name)?, ("Chip Tracker sync file", &["ctsync"]), &body_bytes(request.body())?)
 }
 
 /// The Windows computer name: where a laptop's device label starts (design section 7). None elsewhere.

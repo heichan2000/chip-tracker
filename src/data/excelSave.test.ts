@@ -2,7 +2,7 @@
 // of the day. Times are local; vitest runs in America/Los_Angeles.
 import { describe, expect, it } from 'vitest';
 import type { XlsxSheet } from '../platform/native';
-import { createDataAdapter } from './adapter';
+import { adapterInternals, createDataAdapter } from './adapter';
 import { isExcelDue, type ExcelSave } from './excelSave';
 import { createSqlJsTransport } from './sqljs-transport';
 import { testNative } from './test-helpers';
@@ -64,7 +64,7 @@ describe('the Excel file', () => {
     };
     const open = () => createDataAdapter({ transport, native, now: () => state.now });
     const a = await open();
-    await a.setOperator(await a.addOperator('Mina'));
+    await adapterInternals(a).setOperator(await adapterInternals(a).addOperator('Mina'));
     return { a, open, saved, state, transport };
   }
 

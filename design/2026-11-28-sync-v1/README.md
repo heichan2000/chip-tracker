@@ -1,6 +1,6 @@
 # Sync screens v1: mockups for review
 
-2026-11-28 · Status: **proposal, waiting for Jin's yes or no.** Nothing here is built.
+2026-11-28 · Status: built in v0.2.0. **Since 2026-12-03 (v0.4.0) only the phone-file parts hold:** the cards (boards 16 to 21), chip history marks (22), the import summary (23) and the phone export (24). The sync status line and panel (13), the shared-folder half of Setup › Sync (14, now Setup › Phone files) and the shared-folder banner (15) are gone.
 
 The sync engine is built on `wip/sync-build` (`docs/2026-11-24-sync-and-operators-design.md`). Its screens need designs first (rule 6). These boards draw them on the laptop v1 frame, plus one phone board. Each board shows only data the engine has, and marks the rest with a dashed **G** tag. The G numbers match the gap list below.
 

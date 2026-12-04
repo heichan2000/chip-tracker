@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { createDataAdapter } from '../adapter';
+import { adapterInternals, createDataAdapter } from '../adapter';
 import { ids } from '../identity';
 import { REWORK_EVENTS, type TransitionName } from '../lifecycle';
 import { migrate } from '../migrations';
@@ -165,7 +165,7 @@ describe('migration 003 repros (adversary B F3b, F4a, F4b) and legacy cases', ()
     expect(await t.query("SELECT COUNT(*) AS n FROM sync_sets WHERE tbl = 'chip_types' AND col = 'deleted' AND row_id = ?", [old])).toEqual([{ n: 1 }]);
     // Checking Z-1 in again finds the same chip, so it is restored or refused, never made twice.
     const a = await open(t);
-    await a.setOperator(await a.addOperator('Mei'));
+    await adapterInternals(a).setOperator(await adapterInternals(a).addOperator('Mei'));
     await expect(a.checkIn({ chipTypeId: ids.chipType('LPDN2') as never, chipCode: 'Z-1', result: 'accept', values: [] })).rejects.toMatchObject({ code: 'invalid_transition' });
     expect(await t.query("SELECT COUNT(*) AS n FROM records WHERE kind = 'chip'")).toEqual([{ n: 1 }]);
   });
@@ -225,7 +225,7 @@ describe('migration 003 repros (adversary B F3b, F4a, F4b) and legacy cases', ()
     const t = await loadFixture('v2-sample', { asV1Phone: true });
     await migrate(t, testNative());
     const phone = await createDataAdapter({ transport: t, native: testNative({ device: 'phone' }), deviceId: 'phone-1', now: () => new Date('2026-11-30T08:00:00Z') });
-    await phone.setOperator(await phone.addOperator('Jin'));
+    await adapterInternals(phone).setOperator(await adapterInternals(phone).addOperator('Jin'));
     const waiting = (await t.query("SELECT record_id FROM chips WHERE status = 'expected' LIMIT 1"))[0];
     expect(waiting).toBeDefined();
     await phone.deleteChip(String(waiting!['record_id']) as never);

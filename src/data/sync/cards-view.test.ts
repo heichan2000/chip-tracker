@@ -23,7 +23,7 @@ async function atFinal(ds: Dev[], code: string) {
 }
 
 describe('fork cards (G5, G6)', () => {
-  it('two outcomes: each side names its step, reason, device and operator; the earliest stands; a hidden operator keeps the name', async () => {
+  it('two outcomes: each side names its step, reason, device and operator; the earliest stands', async () => {
     const { ds, clock } = await team([['DESK-1', 'Arjun'], ['DESK-3', 'Sofia']]);
     const [A, B] = ds as [Dev, Dev];
     await atFinal(ds, 'ICE-0136');
@@ -33,7 +33,6 @@ describe('fork cards (G5, G6)', () => {
     const reason = await failReason(B);
     await B.a.finalInspection({ chipId: chip('ICE-0136'), result: 'rework', reasonKey: reason, values: [] });
     await exchange(ds);
-    await A.a.setOperatorHidden((await A.a.operators()).list.find((o) => o.name === 'Sofia')!.id, true);
 
     const [c] = await view(A, 'fork');
     const reasonLabel = (await A.a.getSetup(lp)).choiceLists.find((l) => l.purpose === 'fail_reason')!.items[0]!.label;

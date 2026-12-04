@@ -887,26 +887,6 @@ export interface RecipeView extends RecipeRef {
   reasons: { reason: string; count: number }[];
 }
 
-// ---------- Operators ----------
-
-/** A name, not a login: who saved a record on this device. */
-export interface Operator {
-  id: OperatorId;
-  name: string;
-  hidden: boolean;
-  /** The last time this operator logged a chip event on this device, null if never. */
-  lastAt: string | null;
-}
-
-export interface OperatorsView {
-  /** The device's pick; null until someone picks (then every command fails with operator_required). */
-  current: Operator | null;
-  /** When this device last picked `current` (first pick, Switch, or "Yes, it's me"); null if never. Device-local, never synced. */
-  confirmedAt: string | null;
-  /** Shown operators: the most recent loggers first, then by name. */
-  list: Operator[];
-}
-
 // ---------- Settings ----------
 
 /** A sync conflict. `detail` holds both sides with device, operator and time; `choices` are what resolveCard takes. */
@@ -1013,16 +993,6 @@ export type SyncCardView =
       sides: SyncSideBase[];
     };
 
-/** A file Sync status names: waiting for Box, damaged, held for a newer schema, or failed to merge. */
-export interface SyncFileView {
-  path: string;
-  error: string | null;
-  /** The label of the device whose rows it holds, and those outbox rows ("DESK-3 rows 641 to 702"); null for an unknown name. */
-  device: string | null;
-  from: number | null;
-  to: number | null;
-}
-
 /** What importing a phone file did (G9, board 23). */
 export interface SyncImportResult {
   result: 'applied' | 'already imported' | 'held' | 'error';
@@ -1038,60 +1008,24 @@ export interface SyncImportResult {
   inserted: number;
   waiting: number;
   newCards: number;
-  /** A copy is in the Box folder for the other laptops. */
-  relayed: boolean;
   at: string;
 }
 
-/** A device this one has read (G4), or this one. */
-export interface SyncDevice {
-  id: string;
-  label: string;
-  me: boolean;
-  /** self: this device. folder: its own files in the Box folder. file: a phone's files, imported on a laptop. */
-  via: 'self' | 'folder' | 'file';
-  /** via file: the label of the laptop that imported them. */
-  importedOn: string | null;
-  /** self: the last publish. Others: when the last of their files was merged here. */
-  lastAt: string | null;
-  /** self: rows published. Others: their rows merged here. */
-  rows: number;
-}
-
-/** Sync status (design sections 4 and 11). Information only: nothing waits on a gap or a damaged file. */
+/** What the phone and the laptop know about the files between them. Information only: nothing waits on a gap. */
 export interface SyncStatus {
-  /** 'none': no shared folder picked (the phone, a new laptop). 'missing': picked, but it can't be listed (Box signed out, folder gone). */
-  folder: 'ok' | 'missing' | 'none';
-  /** The Box folder picked on this device (a local setting), or null. */
-  folderPath: string | null;
   deviceId: string;
-  /** This device's label (G1): what every record and every other device shows for it. */
+  /** This device's label (G1): what records and cards show for it. */
   deviceLabel: string;
-  /** G3: the last publish to the folder, the last file merged from another device, the last saved phone export. */
-  lastPublishAt: string | null;
-  lastMergeAt: string | null;
+  /** The last saved phone export. */
   lastExportAt: string | null;
-  /** G4: this device first, then every device it has read, by label. */
-  devices: SyncDevice[];
-  epoch: string;
-  /** The last outbox row, and how far files and exports have taken them. */
+  /** The last outbox row, and how far exports have taken them. */
   outbox: number;
-  publishedTo: number;
   exportedTo: number;
-  /** Rows that wait for their parents, e.g. "4 rows wait for rows from Jin's phone". */
+  /** Rows that wait for their parents, e.g. rows from a phone file that came before an earlier one. */
   parked: number;
   cards: number;
-  waiting: SyncFileView[];
-  damaged: SyncFileView[];
-  held: SyncFileView[];
-  errors: SyncFileView[];
-  /** Box conflict copies, partial files and anything else that is not a sync file. */
-  ignored: number;
-  /** "Waiting for Jin's phone rows 301 to 412". */
+  /** "Waiting for Jin's phone rows 301 to 412": a phone file that was not imported. */
   gaps: { device: string; label: string; epoch: string; from: number; to: number }[];
-  /** How far the newest stamps from other devices are ahead of this clock (a warning over 5 min). */
-  filesAheadMs: number;
-  log: string[];
 }
 
 export interface Settings {
@@ -1183,15 +1117,6 @@ export interface DataAdapter {
   recipes(chipTypeId: ChipTypeId): Promise<RecipeView[]>;
   createRecipeVersion(chipTypeId: ChipTypeId, values: RecipeValues, changeNote: string): Promise<RecipeRef>;
 
-  // Operators
-  operators(): Promise<OperatorsView>;
-  /** Adds a name (or finds the same name, any case or spacing); returns its id. Does not pick it. */
-  addOperator(name: string): Promise<OperatorId>;
-  /** The device's pick, remembered until someone switches. Picking the same name again confirms it (confirmedAt). */
-  setOperator(id: OperatorId): Promise<void>;
-  /** Hidden operators leave the picker; their names stay on their records. */
-  setOperatorHidden(id: OperatorId, hidden: boolean): Promise<void>;
-
   // Settings and Excel
   getSettings(): Promise<Settings>;
   updateSettings(patch: Partial<Settings>): Promise<Settings>;
@@ -1211,14 +1136,8 @@ export interface DataAdapter {
   /** Resolves a card with one of its choices. The choice is a fact, so every device closes the card when it merges it. */
   resolveCard(key: string, choice: string): Promise<void>;
   syncStatus(): Promise<SyncStatus>;
-  /** Publish this device's new rows to the shared folder and merge every file not read yet. */
-  syncNow(): Promise<SyncStatus>;
   /** Phone: the rows since the last export (or everything). `save` hands the file to the share sheet; the export only counts when it returns true. */
   exportSyncFile(opts: { everything?: boolean; save: (fileName: string, bytes: Uint8Array) => Promise<boolean> }): Promise<{ saved: boolean; rows: number }>;
-  /** Laptop: import a phone file, relay it to the shared folder and merge it. Importing again is safe. */
+  /** Laptop: import a phone file and merge it. Importing again is safe. */
   importSyncFile(bytes: Uint8Array): Promise<SyncImportResult>;
-  /** Browser dev and tests only: keeps the path, opens it and syncs. Null forgets it. The installed app has no shared folder and rejects a path. */
-  setSyncFolder(path: string | null): Promise<SyncStatus>;
-  /** Setup › Sync › This laptop: the label every device shows for this one (G1). */
-  setDeviceLabel(label: string): Promise<void>;
 }

@@ -1,5 +1,5 @@
 import type { Native, SnapshotInfo } from '../platform/native';
-import { createDataAdapter } from './adapter';
+import { adapterInternals, createDataAdapter } from './adapter';
 import { createSqlJsTransport } from './sqljs-transport';
 import type { SqlTransport, Statement } from './transport';
 import type { DataAdapter, FieldDef, FieldInput, FieldValue, SetupView } from './types';
@@ -84,7 +84,7 @@ export function sabotage(t: SqlTransport): SqlTransport & { failNext(): void } {
   };
 }
 
-/** An empty app with `operator` picked (null: nobody picked yet, so commands fail with operator_required). */
+/** An empty app with `operator` picked (null: none picked, so the first write logs as the owner). */
 export async function freshAdapter(start = '2026-11-23T07:00:00Z', opts: { operator?: string | null } = {}) {
   const raw = await createSqlJsTransport();
   const transport = sabotage(raw);
@@ -92,7 +92,10 @@ export async function freshAdapter(start = '2026-11-23T07:00:00Z', opts: { opera
   let now = new Date(start);
   const adapter = await createDataAdapter({ transport, native, deviceId: 'test-device', now: () => now });
   const operator = opts.operator === undefined ? 'Test operator' : opts.operator;
-  if (operator) await adapter.setOperator(await adapter.addOperator(operator));
+  if (operator) {
+    const i = adapterInternals(adapter);
+    await i.setOperator(await i.addOperator(operator));
+  }
   return {
     adapter,
     transport,

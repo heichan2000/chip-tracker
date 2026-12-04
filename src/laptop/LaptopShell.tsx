@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType }
 import { useApp } from '../app/AppContext';
 import { useNav } from '../app/nav';
 import { topEntry, type Entry, type EntryInit } from '../app/navState';
-import { initials, useOperator } from '../app/operator';
 import { SCREENS, SHEETS, type ScreenId, type TabId } from '../app/screens';
 import { AppFrame, useMotionSetting } from '../app/Shell';
 import { useSnapshotOnClose } from '../app/snapshotOnClose';
@@ -13,7 +12,7 @@ import { screenTakesScans } from '../screens/useScannerKeys';
 import { openScanned } from './openScanned';
 import { isTextEntry } from './parts';
 import { DRAWER_SCREENS, LAPTOP_SCREENS } from './screens';
-import { SyncLine, SyncPanels, SyncProvider, useSync } from './sync';
+import { SyncPanels, SyncProvider, useSync } from './sync';
 import './laptop.css';
 
 const TABS: { tab: TabId; label: string; icon: IconName; root: ScreenId }[] = [
@@ -30,7 +29,7 @@ const STEP_OF: Partial<Record<ScreenId, StepRole>> = { CheckIn: 'check_in', Moun
 
 const dialogOpen = () => !!document.querySelector('[role="dialog"]');
 
-/** The laptop frame: brand, top bar (scan box, status, operator), left rail, content, side panels. design: laptop-v1 board 01. */
+/** The laptop frame: brand, top bar (scan box), left rail, content, side panels. design: laptop-v1 board 01. */
 export function LaptopShell() {
   const nav = useNav();
   const { settings, native } = useApp();
@@ -75,8 +74,6 @@ export function LaptopShell() {
           <header className="lt-top">
             <ScanBox inputRef={scanBox} />
             <span className="spacer" />
-            <SyncLine />
-            <Operator />
           </header>
           <Rail />
           <main className="lt-main">
@@ -96,7 +93,7 @@ export function LaptopShell() {
   );
 }
 
-/** "DESK-2 · LAPTOP": this device's label, as every other device shows it (G1). */
+/** "DESK-2 · LAPTOP": this device's label, as the cards show it (G1). */
 function Brand() {
   const { native } = useApp();
   const { status } = useSync();
@@ -120,29 +117,6 @@ function ScreenSlot({ entry, chrome, drawer }: { entry: Entry; chrome: { back: (
           <Screen params={entry.params} />
         </BackLayerProvider>
       </ScreenChromeProvider>
-    </div>
-  );
-}
-
-function Operator() {
-  const { view, switchOperator } = useOperator();
-  const name = view?.current?.name;
-  return (
-    <div className="lt-who">
-      {name && (
-        <span className="lt-avatar" aria-hidden="true">
-          {initials(name)}
-        </span>
-      )}
-      <span>
-        <span className="wl">Logging as</span>
-        <span className="wn" data-operator>
-          {name ?? '—'}
-        </span>
-      </span>
-      <Button variant="secondary" onClick={switchOperator}>
-        SWITCH
-      </Button>
     </div>
   );
 }

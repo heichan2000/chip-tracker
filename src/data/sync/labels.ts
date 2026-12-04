@@ -1,5 +1,5 @@
 /**
- * Device labels (G1) and who a file came from. A label is the `devices.label` register; a device that has
+ * Device labels (G1). A label is the `devices.label` register; a device that has
  * not synced its row yet shows "Device" and the start of its id. Two devices with one label add the first
  * four characters of their ids, as in "LAPTOP-7 · a1b2" (design section 7).
  */
@@ -24,12 +24,4 @@ export function defaultLabel(device: 'phone' | 'laptop' | 'browser', computerNam
   if (computerName?.trim()) return computerName.trim();
   if (device === 'phone') return operatorName ? `${operatorName}'s phone` : 'Phone';
   return device === 'laptop' ? 'Laptop' : 'This browser';
-}
-
-const FILE = /^devices\/([^/]+)\/(?:\d{4}-\d{2}|dump|relay\/([^/]+))\/(\d{10})-(\d{10})-[0-9a-f]{12}\.ctsync$/;
-
-/** Who wrote the rows of a sync file and which outbox rows it holds, from its name. Null for any other name. */
-export function fileOf(path: string): { device: string; from: number; to: number } | null {
-  const m = FILE.exec(path);
-  return m ? { device: m[2] ?? m[1]!, from: Number(m[3]), to: Number(m[4]) } : null;
 }

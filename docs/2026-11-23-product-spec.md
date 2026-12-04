@@ -15,8 +15,9 @@ Chip Tracker is a personal, local-first tracker builder. It logs every chip I wo
 **Scope of v1**
 
 - One universal app for every chip type, present and future.
-- **Phone only (Android), portrait.** The work laptop is v2 (pending IT/supervisor permission). Personal tracking, not an MES replacement.
-- Data stays on the phone. No cloud unless I turn a cloud feature on later.
+- **One user (me) on two devices: my Android phone (portrait) and one Windows laptop.** Personal data collection and backlog, not an MES replacement and not a team tool. The team keeps its Excel sheets. (Changed 2026-12-03.)
+- Data stays on my devices. The phone's records reach the laptop as an exported file that I import there. No Box, no shared folder, no cloud.
+- No operator picker: every record is stamped with my name.
 - Every chip I work on is logged, pass or fail.
 - Built in: chip ID (a barcode), chip name, chip type, timestamps, and the route/status workflow below. Every field, layer, material, check and choice list is defined by me in the app.
 - Input: a USB-C barcode scanner that types like a keyboard, with camera scan as fallback.
@@ -88,13 +89,12 @@ Seconds per entry, gloves on: scan instead of type, batch inputs once per pass, 
 ## Excel
 
 - Export: one sheet per chip type in the team's column style, plus raw values and field definitions, so an export doubles as a backup.
-- Excel file (laptop, from v0.3.0): the main laptop keeps one workbook, `Chip Tracker.xlsx`, with everything an export holds. Each update replaces the whole file. **Update now** updates it at any time. The end-of-day switch is off at first. Once it is on, it updates the file at 5:00 PM laptop time, or at the time you set. If the app is closed or the laptop is asleep then, the update runs when the app is next open. If the file is open in Excel, the old file stays, Home and Setup show why, and the end-of-day update tries again every 5 minutes. The file is in the app's local data folder. Nothing can change its place or upload it, because the company Box Drive is shared with the client.
+- Excel file (laptop, from v0.3.0): the laptop keeps one workbook, `Chip Tracker.xlsx`, with everything an export holds. Each update replaces the whole file. **Update now** updates it at any time. The end-of-day switch is off at first. Once it is on, it updates the file at 5:00 PM laptop time, or at the time you set. If the app is closed or the laptop is asleep then, the update runs when the app is next open. If the file is open in Excel, the old file stays, Home and Setup show why, and the end-of-day update tries again every 5 minutes. The file is in the app's local data folder. Nothing can change its place or upload it. This Excel file and the export are the app's only output.
 - Import: the expected chip list; optionally the team's Iceman history (pending permission).
 
 ## Open questions
 
 - [ ] Are photos allowed at work? (Photo screen is designed; can be turned off.)
-- [ ] Laptop at the desk (v2): permission from supervisor/IT.
 - [ ] Is it OK to import the team's Iceman Excel history?
 - [ ] Is 9 → 3 at 30 ± 10 µm and 3 → 0.5 at ~10 µm right for every chip type, or only the current recipes? (Kept as recipe values either way.)
 - [ ] Which phone exactly (affects the spike: USB-C OTG scanner, camera).
