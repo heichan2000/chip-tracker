@@ -1,14 +1,12 @@
 #!/usr/bin/env node
-// Builds the Windows installers into out/windows/.
+// Builds the Windows installer into out/windows/.
 //
 //   node scripts/build-windows.mjs
 //
-// Produces both, unsigned:
+// Produces, unsigned:
 //   chip-tracker-<version>-x64-setup.exe   NSIS, per-user (no admin), installs to %LOCALAPPDATA%\Chip Tracker
-//   chip-tracker-<version>-x64.msi         WiX, per-machine, for IT to deploy
 //
-// The first run downloads NSIS and WiX into %LOCALAPPDATA%\tauri. WiX needs the
-// VBScript Windows feature.
+// The first run downloads NSIS into %LOCALAPPDATA%\tauri.
 
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -26,17 +24,14 @@ const version = JSON.parse(readFileSync(join(tauriDir, 'tauri.conf.json'), 'utf8
 const bundleDir = join(tauriDir, 'target', triple, 'release', 'bundle');
 
 rmSync(bundleDir, { recursive: true, force: true });
-const cmd = `npx tauri build --ci --target ${triple} --bundles nsis,msi`;
+const cmd = `npx tauri build --ci --target ${triple} --bundles nsis`;
 console.log(`> ${cmd}`);
 const res = spawnSync(cmd, { cwd: root, stdio: 'inherit', shell: true });
 if (res.status !== 0) process.exit(res.status ?? 1);
 
 const outDir = join(root, 'out', 'windows');
 mkdirSync(outDir, { recursive: true });
-const built = [
-  ['nsis', '-setup.exe', `chip-tracker-${version}-x64-setup.exe`],
-  ['msi', '.msi', `chip-tracker-${version}-x64.msi`],
-].map(([dir, suffix, name]) => {
+const built = [['nsis', '-setup.exe', `chip-tracker-${version}-x64-setup.exe`]].map(([dir, suffix, name]) => {
   const from = join(bundleDir, dir);
   const file = existsSync(from) ? readdirSync(from).find((f) => f.endsWith(suffix)) : undefined;
   if (!file) throw new Error(`no ${suffix} in ${from}`);
