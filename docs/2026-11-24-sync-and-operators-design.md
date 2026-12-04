@@ -1,6 +1,6 @@
 # Multi-device sync and operators
 
-> **Box is ruled out (2026-11-29).** The company Box Drive is shared with the client. Since v0.2.1, the installed app has no shared folder, no folder picker, and no **Publish everything I hold**. It ignores a folder path that v0.2.0 saved. Phone files are still imported by hand and stay on the laptop that imports them. Do not follow the parts of this design that use a shared folder. `src/platform/no-shared-folder.test.ts` checks this.
+> **One user since 2026-12-03 (v0.4.0).** Chip Tracker is Jin's own log on one phone and one laptop. The team stays on Excel. The shared folder (publish, read, self-check, dump, clone detection), the Box spike, the operator picker, the daily "Still <name>?" check, device label editing and the Sync status panel are deleted from the code. What still holds: the `.ctsync` file format, the outbox, the merge and its cards, the phone's **Export changes** and the laptop's **Import a phone file**, and the operator stamp, which is now always the owner (Jin) unless a device picked a name before. Read the rest of this document for how those parts work, not as a plan to build.
 
 2026-11-24, revised 2026-11-28 · Build steps 1 to 5 are built, except the Box spike: see [Build notes](#build-notes-2026-11-28). This replaces "Later sync" (Backups, item 4) in `docs/2026-11-23-data-model.md`. A runnable model of every mechanism is in `docs/sync-proto/`. It is throwaway code, not product code.
 
@@ -487,7 +487,7 @@ Each step ends green on `npm test` and `cargo test` before the next one starts. 
 
 ## Build notes (2026-11-28)
 
-Steps 1 to 5 are built on `wip/sync-build`, except the Box spike, which is `docs/2026-11-28-box-spike-checklist.md`. The data layer is in `src/data/sync/`, migration 003 in `src/data/migrations/003-*.ts`, the Rust folder commands in `src-tauri/src/sync_folder.rs`. The DataAdapter methods of section 5 exist (`syncCards`, `resolveCard`, `syncStatus`, `syncNow`, `exportSyncFile`, `importSyncFile`, `publishEverything`), so screens can be built on them later. Building it changed the design in these places:
+Steps 1 to 5 are built on `wip/sync-build`, except the Box spike (its checklist was deleted on 2026-12-03). The data layer is in `src/data/sync/`, migration 003 in `src/data/migrations/003-*.ts`, the Rust folder commands in `src-tauri/src/sync_folder.rs`. The DataAdapter methods of section 5 exist (`syncCards`, `resolveCard`, `syncStatus`, `syncNow`, `exportSyncFile`, `importSyncFile`, `publishEverything`), so screens can be built on them later. Building it changed the design in these places:
 
 | Section | The design said | Built | Why |
 |---|---|---|---|

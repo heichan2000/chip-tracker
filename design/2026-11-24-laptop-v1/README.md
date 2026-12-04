@@ -1,8 +1,8 @@
 # Laptop layout v1: mockups for review
 
-2026-11-24 · Status: **proposal, waiting for Jin's yes or no.** Nothing here is built.
+2026-11-24 · Status: built in v0.1.0-laptop-preview. **Since 2026-12-03 (v0.4.0) the laptop is Jin's own, one laptop beside the phone:** Who's logging? (board 02), the operator in the top bar and the Operators tab (board 11) are gone. The rest of the layout holds.
 
-The team logs chips on shared Windows laptops at the microscope desk from next week. The phone app stays Jin-only. These mockups show the laptop layout: keyboard, mouse and a USB barcode scanner that types the code and presses Enter. There is no touch and no gloves.
+At first the team was to log chips on shared Windows laptops at the microscope desk. The phone app stays Jin's. These mockups show the laptop layout: keyboard, mouse and a USB barcode scanner that types the code and presses Enter. There is no touch and no gloves.
 
 ## Open the mockups
 
