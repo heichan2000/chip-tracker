@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useApp } from '../app/AppContext';
-import { initials } from '../app/operator';
 import type { ScreenProps } from '../app/screens';
 import { useView } from '../app/useView';
 import type { SyncCardView, SyncForkSide, SyncWho } from '../data';
@@ -49,10 +48,17 @@ function stateOf(c: SyncCardView): ReactNode {
   return <span className="mk prov">{s ? `${s.value}${c.kind === 'register' && c.field === 'slots' ? ' slots' : ''} shows` : 'Provisional'}</span>;
 }
 
+/** "MI" for Mina, "AL" for Ana Lu: the badge beside who logged a side. */
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/);
+  const letters = words.length > 1 ? words.map((w) => [...w][0]) : [...(words[0] ?? '')];
+  return letters.slice(0, 2).join('').toUpperCase();
+}
+
 /** Sync cards: the open cards on the left with kind filters, the selected card on the right. design: boards 16 to 21. */
 export function LaptopSyncCards({ params }: ScreenProps<'SyncCards'>) {
   const { adapter } = useApp();
-  const { openStatus } = useSync();
+  const { importFile } = useSync();
   const toast = useToast();
   const view = useView((a) => a.syncCardsView(), []);
   const [kind, setKind] = useState<Kind | 'all'>('all');
@@ -98,8 +104,8 @@ export function LaptopSyncCards({ params }: ScreenProps<'SyncCards'>) {
         title="Sync cards"
         sub={`${plural(all.length, 'open card')} · logging goes on · picks are saved on this laptop`}
         actions={
-          <Button variant="secondary" onClick={openStatus}>
-            SYNC STATUS
+          <Button variant="secondary" onClick={() => void importFile()}>
+            IMPORT A PHONE FILE…
           </Button>
         }
       />
@@ -209,7 +215,7 @@ function Fork({ c, onPick }: { c: Extract<SyncCardView, { kind: 'fork' }>; onPic
   const picks = c.sides.flatMap((s) => s.picks.map((p) => ({ ...p, side: s })));
   return (
     <>
-      <Head c={c} sub={`${c.chipType} · two laptops logged different results ${c.after ? `after ${c.after}` : 'at check-in'}`} mark={twoWays ? <span className="mk two">Picked two ways</span> : <span className="mk prov">Provisional</span>} />
+      <Head c={c} sub={`${c.chipType} · the phone and the laptop logged different results ${c.after ? `after ${c.after}` : 'at check-in'}`} mark={twoWays ? <span className="mk two">Picked two ways</span> : <span className="mk prov">Provisional</span>} />
       <div className="sides">
         {c.sides.map((s, i) => (
           <ForkSide key={i} s={s} picked={c.how !== 'provisional'} />
@@ -219,7 +225,7 @@ function Fork({ c, onPick }: { c: Extract<SyncCardView, { kind: 'fork' }>; onPic
         <Hint>
           {twoWays ? (
             <>
-              {picks.map((p, i) => `${i ? ' and ' : ''}${p.operator ?? 'Someone'} picked ${p.side.short} on ${p.device}`).join('')} before their laptops synced. The latest pick stands until a new pick that has seen both closes the card.
+              {picks.map((p, i) => `${i ? ' and ' : ''}${p.operator ?? 'Someone'} picked ${p.side.short} on ${p.device}`).join('')} on two devices. The latest pick stands until a new pick that has seen both closes the card.
             </>
           ) : (
             <>
@@ -262,7 +268,7 @@ function Value({ c, onPick }: { c: Extract<SyncCardView, { kind: 'value' }>; onP
   const u = c.unit ? ` ${c.unit}` : '';
   return (
     <>
-      <Head c={c} sub={`${c.chipCode ?? ''} · ${c.field} · the same reading was fixed on two laptops before they synced`} mark={<span className="mk prov">Provisional</span>} />
+      <Head c={c} sub={`${c.chipCode ?? ''} · ${c.field} · the same reading was fixed on the phone and on the laptop`} mark={<span className="mk prov">Provisional</span>} />
       <div className="sides">
         {c.sides.map((s, i) => (
           <div key={i} className={s.stands ? 'side win' : 'side'}>

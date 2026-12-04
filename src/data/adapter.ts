@@ -20,8 +20,7 @@ import { buildExportSheets } from './excel';
 import { EXCEL_DEFAULT_AT, isClockTime, type ExcelSave } from './excelSave';
 import { migrate, SCHEMA_VERSION } from './migrations';
 import { createEngine, type Engine } from './sync/engine';
-import type { SyncFolder } from './sync/folder';
-import { headerOf } from './sync/format';
+import { BadFile, headerOf } from './sync/format';
 import { createDb, findChipByCode, loadChip, loadChips, loadRun, loadValues, runningSlots, toolLabels, type ChipData } from './queries';
 import { applySetupChanges, parseTemplate, phaseViews, planChoiceItem, planCreateChipType, planFixture, planRecipe, planSetupVersion, stepOf, type ChipTypeTemplate } from './setup';
 import { insert, set, str, strOrNull, uuid } from './sql';
@@ -31,11 +30,10 @@ import { syncCardsView } from './syncCardsView';
 import { cacheUpdates, cardAndValueStatements, recompute, touchedBy } from './sync/recompute';
 import { mergeHlc, nextHlc } from './sync/hlc';
 import { MergeError, planMerge, type Line, type MergePlan } from './sync/merge';
-import { NotReady } from './sync/folder';
 import iceman from './templates/iceman.json';
 import lpdn2 from './templates/lpdn2.json';
 import type { SqlTransport, SqlValue, Statement } from './transport';
-import type { ChipId, ChipTypeId, DataAdapter, SyncCard, SyncImportResult, FieldValue, FixtureId, MaterialId, Operator, OperatorId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
+import type { ChipId, ChipTypeId, DataAdapter, SyncCard, FieldValue, FixtureId, MaterialId, OperatorId, PhotoId, RecipeRef, RecordId, Settings, ToolId } from './types';
 import { displayValue } from './values';
 import * as views from './views';
 
@@ -48,10 +46,6 @@ export interface AdapterOptions {
   deviceId?: string;
   /** Clock, injectable for tests and the sample seed. */
   now?: () => Date;
-  /** A shared folder, in tests. None: this device only exports and imports files, as every installed app does. */
-  syncFolder?: SyncFolder | null;
-  /** Opens the folder kept in app_meta. Browser dev and tests only: the installed app passes none, so a saved path is never opened. */
-  openSyncFolder?: (path: string) => SyncFolder;
 }
 
 /** Hooks for the sample seed and tests (not part of the screens' contract). */
@@ -67,7 +61,14 @@ export interface AdapterInternals {
   outbox(from?: number, to?: number): Promise<{ seq: number; line: string; hlc: number }[]>;
   /** The file layer, for tests that crash it at each step. */
   engine: Engine;
+  /** Adds a name (or finds the same name, any case or spacing) and returns its id. The sample seed and tests name operators. */
+  addOperator(name: string): Promise<OperatorId>;
+  /** Logs as this operator from now on. */
+  setOperator(id: OperatorId): Promise<void>;
 }
+
+/** Chip Tracker is Jin's own log: a device with no operator yet logs as Jin. */
+const OWNER = 'Jin';
 
 const internalsOf = new WeakMap<DataAdapter, AdapterInternals>();
 
@@ -86,7 +87,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
   const db = createDb((sql, params) => t.query(sql, params));
   let operatorId = await pickedOperator(t);
   let hlc = Number((await t.query("SELECT value FROM app_meta WHERE key = 'hlc'"))[0]?.['value'] ?? 0);
-  /** A context that may have no operator: only adding the first operator needs it. */
+  /** A context that may have no operator: only adding the operator needs it. */
   const anyCtx = (): Ctx => ({
     now: clock().toISOString(),
     deviceId,
@@ -95,7 +96,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     hlc: () => (hlc = nextHlc(hlc, clock().getTime())),
   });
   /** Every write starts here, so no row is ever logged without who logged it. */
-  const ctx = (): Ctx => ({ ...anyCtx(), operatorId: operatorId ?? fail('operator_required', "Pick who's logging first.") });
+  const ctx = (): Ctx => ({ ...anyCtx(), operatorId: operatorId ?? fail('operator_required', 'No operator on this device.') });
 
   /** One device, one writer: commands and merges run one at a time, so a merge never plans against a command in flight. */
   let queue: Promise<unknown> = Promise.resolve();
@@ -115,13 +116,8 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
   const engine = createEngine({
     q: (sql, params) => t.query(sql, params),
     tx: (s) => (s.length ? t.tx(s) : Promise.resolve()),
-    folder: opts.syncFolder ?? null,
     schema: SCHEMA_VERSION,
     device: () => deviceId,
-    async setDevice(id) {
-      await t.tx([{ sql: "INSERT INTO app_meta (key, value) VALUES ('device_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [id] }]);
-      deviceId = id;
-    },
     merge,
     snapshot: (reason) => native.snapshot(reason),
     now: () => clock().getTime(),
@@ -133,9 +129,6 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       await run([insert('devices', { id: deviceId, label: l, ...sync(c) }), set(c, 'devices', deviceId, 'label', l)]);
     },
   });
-
-  const pickedFolder = (await t.query("SELECT value FROM app_meta WHERE key = 'sync.folder_path'"))[0]?.['value'];
-  if (pickedFolder && opts.openSyncFolder) engine.setFolder(opts.openSyncFolder(String(pickedFolder)), String(pickedFolder));
 
   /** G1: the synced label, else one picked before this device took a new id, else where a label starts. */
   async function myLabel(): Promise<string> {
@@ -345,7 +338,7 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       const targets = await correctionTargets(edits);
       const plan = planCorrections(ctx(), targets);
       await run(plan.statements);
-      const operatorName = (await adapter.operators()).current?.name ?? null;
+      const operatorName = operatorId ? str((await t.query('SELECT name FROM operators WHERE id = ?', [operatorId]))[0]!, 'name') : null;
       const changed = plan.changed.map((x) => x.recordId as string);
       const rec = changed.length ? await t.query(`SELECT id, seq, kind FROM records WHERE id IN (${changed.map(() => '?').join(', ')})`, changed) : [];
       const slotOf = new Map(rec.filter((r) => r['kind'] === 'slot_reading').map((r) => [str(r, 'id'), Number(r['seq'])]));
@@ -501,40 +494,6 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
       return { id, version, label: 'v' + version } as RecipeRef;
     },
 
-    // ---------- Operators ----------
-    async operators() {
-      const rows = await t.query(
-        `SELECT o.id, o.name, o.hidden, (SELECT MAX(e.at) FROM chip_events e WHERE e.operator_id = o.id) AS last_at
-         FROM operators o WHERE o.deleted = 0 ORDER BY last_at IS NULL, last_at DESC, o.name COLLATE NOCASE`,
-      );
-      const all: Operator[] = rows.map((r) => ({ id: str(r, 'id') as OperatorId, name: str(r, 'name'), hidden: r['hidden'] === 1, lastAt: strOrNull(r, 'last_at') }));
-      const confirmed = (await t.query("SELECT value FROM app_meta WHERE key = 'operator_confirmed_at'"))[0]?.['value'];
-      return { current: all.find((o) => o.id === operatorId) ?? null, confirmedAt: confirmed ? String(confirmed) : null, list: all.filter((o) => !o.hidden) };
-    },
-
-    async addOperator(name) {
-      const n = name.normalize('NFC').trim().replace(/\s+/g, ' ');
-      if (!nameKey(n)) fail('invalid_input', 'Type a name.');
-      const id = operatorIdOf(n) as OperatorId;
-      const c = anyCtx();
-      // The same name again (any case or spacing) is the same operator; a hidden one comes back.
-      const have = (await t.query('SELECT hidden, deleted FROM operators WHERE id = ?', [id]))[0];
-      if (!have) await run([insert('operators', { id, name: n, hidden: 0, ...sync(c) }), set(c, 'operators', id, 'name', n)]);
-      else await run([...(have['hidden'] === 1 ? [set(c, 'operators', id, 'hidden', 0)] : []), ...(have['deleted'] === 1 ? [set(c, 'operators', id, 'deleted', 0)] : [])]);
-      return id;
-    },
-
-    async setOperator(id) {
-      if (!(await t.query('SELECT id FROM operators WHERE id = ? AND deleted = 0', [id])).length) fail('not_found', 'operator not found');
-      const meta = (key: string, value: string) => ({ sql: 'INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', params: [key, value] });
-      await run([meta('operator_id', id), meta('operator_confirmed_at', clock().toISOString())]);
-      operatorId = id;
-    },
-
-    async setOperatorHidden(id, hidden) {
-      await run([set(ctx(), 'operators', id, 'hidden', hidden ? 1 : 0)]);
-    },
-
     // ---------- Settings, Excel ----------
     getSettings: settings,
 
@@ -615,25 +574,20 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     },
 
     syncStatus: () => engine.status(),
-    syncNow: () => serial(() => engine.syncNow()),
     /** G9: what the import did, for the summary on board 23. A file that can't be read or merged changes nothing. */
     importSyncFile: (bytes) =>
       serial(async () => {
         const at = clock().toISOString();
         const before = await engine.status();
         let plan: MergePlan | null = null;
-        let relayed = false;
-        let result: SyncImportResult['result'];
-        let error: string | null = null;
+        let r: Awaited<ReturnType<Engine['importFile']>>;
         try {
-          result = await engine.importFile(bytes, { onPlan: (p) => (plan = p), onRelay: () => (relayed = true) });
+          r = await engine.importFile(bytes, { onPlan: (p) => (plan = p) });
         } catch (e) {
-          if (!(e instanceof NotReady || e instanceof MergeError)) throw e;
-          result = 'error';
-          error = `The file is damaged or not a Chip Tracker sync file (${e.message}).`;
+          if (!(e instanceof BadFile || e instanceof MergeError)) throw e;
+          r = { result: 'error', error: `The file is damaged or not a Chip Tracker sync file (${e.message}).` };
         }
         const after = await engine.status();
-        if (result === 'error' && !error) error = after.errors.at(-1)?.error ?? 'The file could not be merged.';
         let h: ReturnType<typeof headerOf> | null = null;
         try {
           h = headerOf(bytes);
@@ -643,8 +597,8 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
         const labels = await deviceLabels(t.query, deviceId, await myLabel());
         const merged = plan as MergePlan | null;
         return {
-          result,
-          error,
+          result: r.result,
+          error: r.result === 'error' ? r.error : null,
           device: h ? labels(h.device) : null,
           deviceId: h?.device ?? null,
           from: h ? h.from + 1 : null,
@@ -653,7 +607,6 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
           inserted: merged?.inserted ?? 0,
           waiting: merged?.parked ?? 0,
           newCards: Math.max(0, after.cards - before.cards),
-          relayed,
           at,
         };
       }),
@@ -665,42 +618,22 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
         if (saved) await engine.exported(f.to, f.epoch);
         return { saved, rows: h.rows };
       }),
-
-    setSyncFolder: (path) =>
-      serial(async () => {
-        const p = path?.trim() || null;
-        if (p && !opts.openSyncFolder) fail('invalid_input', 'This device has no shared folder.');
-        await t.tx([
-          p
-            ? { sql: "INSERT INTO app_meta (key, value) VALUES ('sync.folder_path', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [p] }
-            : { sql: "DELETE FROM app_meta WHERE key = 'sync.folder_path'" },
-        ]);
-        engine.setFolder(p ? opts.openSyncFolder!(p) : null, p);
-        return engine.syncNow();
-      }),
-
-    async setDeviceLabel(label) {
-      const l = label.normalize('NFC').trim().replace(/\s+/g, ' ');
-      if (!l) fail('invalid_input', 'Type a label.');
-      const c = anyCtx();
-      const have = (await t.query('SELECT 1 FROM devices WHERE id = ?', [deviceId])).length > 0;
-      await run([
-        ...(have ? [] : [insert('devices', { id: deviceId, label: l, ...sync(c) })]),
-        set(c, 'devices', deviceId, 'label', l),
-        { sql: "INSERT INTO app_meta (key, value) VALUES ('sync.label', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [l] },
-      ]);
-    },
   };
 
   // Every command that writes waits for the one before it, and for any merge.
   const writers = [
     'createChipTypeFromTemplate', 'saveSetup', 'addFixture', 'addChoiceItem', 'addMaterial', 'importExpectedList', 'checkIn', 'startRun', 'setRunPhase', 'logPass', 'correctValues',
-    'removeChip', 'polishOne', 'unmountRun', 'finalInspection', 'checkOut', 'deleteChip', 'addPhoto', 'addTool', 'setToolRetired', 'createRecipeVersion', 'addOperator', 'setOperator',
-    'setOperatorHidden', 'updateSettings', 'resolveCard', 'setDeviceLabel',
+    'removeChip', 'polishOne', 'unmountRun', 'finalInspection', 'checkOut', 'deleteChip', 'addPhoto', 'addTool', 'setToolRetired', 'createRecipeVersion',
+    'updateSettings', 'resolveCard',
   ] as const;
   for (const k of writers) {
     const f = adapter[k] as (...args: unknown[]) => Promise<unknown>;
-    (adapter as unknown as Record<string, unknown>)[k] = (...args: unknown[]) => serial(() => f(...args));
+    (adapter as unknown as Record<string, unknown>)[k] = (...args: unknown[]) =>
+      serial(async () => {
+        // A device logs as the operator it picked before; one that never did logs as the owner from its first write.
+        if (!operatorId) await setOperator(await addOperator(OWNER));
+        return f(...args);
+      });
   }
 
   internalsOf.set(adapter, {
@@ -714,10 +647,31 @@ export async function createDataAdapter(opts: AdapterOptions): Promise<DataAdapt
     },
     merge: (lines, src) => serial(() => merge(lines, src)),
     engine,
+    addOperator: (name) => serial(() => addOperator(name)),
+    setOperator: (id) => serial(() => setOperator(id)),
     async outbox(from = 0, to = Number.MAX_SAFE_INTEGER) {
       return (await t.query('SELECT seq, line, hlc FROM sync_outbox WHERE seq > ? AND seq <= ? ORDER BY seq', [from, to])).map((r) => ({ seq: Number(r['seq']), line: str(r, 'line'), hlc: Number(r['hlc']) }));
     },
   });
+
+  async function addOperator(name: string): Promise<OperatorId> {
+    const n = name.normalize('NFC').trim().replace(/\s+/g, ' ');
+    if (!nameKey(n)) fail('invalid_input', 'Type a name.');
+    const id = operatorIdOf(n) as OperatorId;
+    const c = anyCtx();
+    // The same name again (any case or spacing) is the same operator; a hidden one comes back.
+    const have = (await t.query('SELECT hidden, deleted FROM operators WHERE id = ?', [id]))[0];
+    if (!have) await run([insert('operators', { id, name: n, hidden: 0, ...sync(c) }), set(c, 'operators', id, 'name', n)]);
+    else await run([...(have['hidden'] === 1 ? [set(c, 'operators', id, 'hidden', 0)] : []), ...(have['deleted'] === 1 ? [set(c, 'operators', id, 'deleted', 0)] : [])]);
+    return id;
+  }
+
+  async function setOperator(id: OperatorId): Promise<void> {
+    if (!(await t.query('SELECT id FROM operators WHERE id = ? AND deleted = 0', [id])).length) fail('not_found', 'operator not found');
+    await run([{ sql: "INSERT INTO app_meta (key, value) VALUES ('operator_id', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", params: [id] }]);
+    operatorId = id;
+  }
+
   return adapter;
 }
 

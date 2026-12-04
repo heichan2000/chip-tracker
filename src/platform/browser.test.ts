@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDataAdapter } from '../data/adapter';
+import { adapterInternals, createDataAdapter } from '../data/adapter';
 import { createSqlJsTransport } from '../data/sqljs-transport';
 import { createBrowserNative } from './browser';
 
@@ -18,7 +18,7 @@ describe('browser native', () => {
 
   it('a photo attaches to a chip and fills its photo field', async () => {
     const adapter = await createDataAdapter({ transport: await createSqlJsTransport(), native: createBrowserNative() });
-    await adapter.setOperator(await adapter.addOperator('Mina'));
+    await adapterInternals(adapter).setOperator(await adapterInternals(adapter).addOperator('Mina'));
     const lp = await adapter.createChipTypeFromTemplate('lpdn2');
     const r = await adapter.checkIn({ chipTypeId: lp, chipCode: 'P-1', result: 'accept', values: [] });
     const setup = await adapter.getSetup(lp);

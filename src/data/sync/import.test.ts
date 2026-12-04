@@ -13,7 +13,7 @@ async function exportOf(d: Dev, everything = false): Promise<Uint8Array> {
 describe('importing a phone file (G9)', () => {
   it("names the phone and its rows; a second import of the same file is a no-op that says so", async () => {
     const w = world('2026-12-07T07:20:00Z');
-    const P = await w.device('Jin', { kind: 'phone', noFolder: true });
+    const P = await w.device('Jin', { kind: 'phone' });
     const L = await w.device('DESK-2');
     await P.a.createChipTypeFromTemplate('lpdn2');
     await checkIn(P, 'LP-1');
@@ -21,25 +21,13 @@ describe('importing a phone file (G9)', () => {
     const h = headerOf(file);
 
     const r = await L.a.importSyncFile(file);
-    expect(r).toMatchObject({ result: 'applied', error: null, device: "Jin's phone", deviceId: P.id, from: 1, to: h.to, rows: h.rows, inserted: h.rows, waiting: 0, newCards: 0, relayed: true, at: '2026-12-07T07:20:00.000Z' });
-    expect([...w.folder.files.keys()].some((p) => p.startsWith(`devices/${L.id}/relay/${P.id}/`))).toBe(true);
+    expect(r).toMatchObject({ result: 'applied', error: null, device: "Jin's phone", deviceId: P.id, from: 1, to: h.to, rows: h.rows, inserted: h.rows, waiting: 0, newCards: 0, at: '2026-12-07T07:20:00.000Z' });
     expect(await L.a.importSyncFile(file)).toMatchObject({ result: 'already imported', inserted: 0, newCards: 0 });
-  });
-
-  it('on a laptop with no shared folder, the phone is listed as imported by file on this laptop', async () => {
-    const w = world();
-    const P = await w.device('Jin', { kind: 'phone', noFolder: true });
-    const L = await w.device('DESK-2', { noFolder: true });
-    await P.a.createChipTypeFromTemplate('lpdn2');
-    expect(await L.a.importSyncFile(await exportOf(P))).toMatchObject({ result: 'applied', relayed: false });
-    const s = await L.a.syncStatus();
-    expect(s.devices.find((d) => d.id === P.id)).toMatchObject({ via: 'file', importedOn: s.deviceLabel });
-    expect(w.folder.files.size).toBe(0);
   });
 
   it('counts the cards it makes and the rows that wait for an earlier file', async () => {
     const w = world('2026-12-07T07:20:00Z');
-    const P = await w.device('Jin', { kind: 'phone', noFolder: true });
+    const P = await w.device('Jin', { kind: 'phone' });
     const L = await w.device('DESK-2');
     await P.a.createChipTypeFromTemplate('lpdn2');
     await L.a.createChipTypeFromTemplate('lpdn2');
@@ -59,13 +47,13 @@ describe('importing a phone file (G9)', () => {
 
   it("a damaged file changes nothing and says why", async () => {
     const w = world();
-    const P = await w.device('Jin', { kind: 'phone', noFolder: true });
+    const P = await w.device('Jin', { kind: 'phone' });
     const L = await w.device('DESK-2');
     await P.a.createChipTypeFromTemplate('lpdn2');
     const file = await exportOf(P);
     const cut = file.slice(0, file.length - 40);
     const r = await L.a.importSyncFile(cut);
-    expect(r).toMatchObject({ result: 'error', inserted: 0, newCards: 0, relayed: false });
+    expect(r).toMatchObject({ result: 'error', inserted: 0, newCards: 0 });
     expect(r.error).toMatch(/damaged/i);
     expect(await L.a.listChipTypes()).toEqual([]);
   });
